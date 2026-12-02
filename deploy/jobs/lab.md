@@ -1,7 +1,7 @@
 Run today's research cycle for the SHC Lab (the Savage Labs health app in __HOME__/Projects/savage-health-center). One specialist, then a blind methodologist, then (when a result is decisive) a blind devil's advocate, each a separate subagent. Never pass one subagent's reasoning to another.
 
 ## 0. Who is on today
-The job runs once a week, on Monday, so the ISO week number picks the specialist (`date +%V`, read as a decimal number, then mod 4): 0 → hypertrophy, 1 → recovery, 2 → conditioning, 3 → metabolic. On any other day (a manual run): pick the specialist whose most recent notebook entry is oldest (GET http://localhost:8000/api/research/team, `last_activity`).
+The job runs every day, and the date picks the specialist, so each one works every fourth day: `python3 -c 'import datetime; print(datetime.date.today().toordinal() % 4)'` gives 0 → hypertrophy, 1 → recovery, 2 → conditioning, 3 → metabolic. On a manual run: pick the specialist whose most recent notebook entry is oldest (GET http://localhost:8000/api/research/team, `last_activity`).
 
 ## 1. Check the Lab API is up
 `curl -sf -m 5 http://localhost:8000/api/research/beliefs >/dev/null`. If it fails, the API is a launchd service that restarts itself: wait up to 2 minutes for the same curl to succeed, and if it still fails, stop and report "Lab API down, cycle skipped" with the error. Do nothing else in that case.
