@@ -2,6 +2,7 @@
 
 import "./today.css";
 import { CheckinCard } from "@/components/checkin-card";
+import { CoachRun } from "@/components/coach-run";
 import { MiddaySessionCard } from "@/components/midday-session-card";
 import { SurfaceShell } from "@/components/surface-shell";
 import { Block, BodyCheck, SessionSheet, Tape, TheCall, WriteUp } from "@/components/today-brief";
@@ -25,6 +26,7 @@ export default function TodayPage() {
           <Tape />
         </Block>
         <Block id="session" n="03" title="The session" sub="Every lift with where today's load sits on its own history. Click a lift for its full progression.">
+          <CoachRun />
           <SessionSheet />
         </Block>
         <Block n="04" title="How you feel, and what the load says" sub="The check-in is the one input the wearables can't see. The load ratios are what the gates lock on.">

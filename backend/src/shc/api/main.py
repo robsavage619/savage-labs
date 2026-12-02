@@ -15,12 +15,13 @@ from shc.api.routers import (
     block_experiments,
     dashboard,
     events,
-    freshness,
     experiments,
+    freshness,
     healthspan,
     hevy,
     location,
     model,
+    phone,
     report,
     research,
     research_team,
@@ -75,6 +76,7 @@ app.include_router(apple.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(block_experiments.router, prefix="/api")
 app.include_router(healthspan.router, prefix="/api")
+app.include_router(phone.router, prefix="/api")
 app.include_router(model.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
 app.include_router(freshness.router, prefix="/api")

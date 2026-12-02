@@ -81,6 +81,18 @@ async function get<T>(path: string): Promise<T> {
   return res.json();
 }
 
+async function post(path: string, body?: unknown): Promise<void> {
+  const r = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: mutHeaders({ "Content-Type": "application/json" }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({}));
+    throw new Error(typeof err.detail === "string" ? err.detail : `${r.status} ${path}`);
+  }
+}
+
 export interface RecoveryToday {
   date: string;
   score: number;
@@ -1122,7 +1134,28 @@ export interface FeatureInfo {
   goal?: string;
 }
 
+export interface CoachStatus {
+  available: boolean;
+  running: boolean;
+  plan_due: boolean;
+  plan_hold: string | null;
+  grade_due: boolean;
+  last_run: { started: string; exit_code: number | null; reply: string } | null;
+}
+
+export interface HrTestRow {
+  date: string;
+  machine: string;
+  load: string;
+  mean_bpm: number;
+  note: string | null;
+}
+
 export const api = {
+  coachStatus: () => get<CoachStatus>("/api/jobs/coach"),
+  coachRun: () => post("/api/jobs/coach"),
+  hrTests: () => get<HrTestRow[]>("/api/hr-test"),
+  hrTestSave: (body: { machine: string; load: string; readings: number[]; note?: string }) => post("/api/hr-test", body),
   recoveryToday: () => get<RecoveryToday>("/api/recovery/today"),
   recoveryTrend: (days = 14) => get<RecoveryPoint[]>(`/api/recovery/trend?days=${days}`),
   hrvTrend: (days = 28) => get<HRVPoint[]>(`/api/hrv/trend?days=${days}`),
