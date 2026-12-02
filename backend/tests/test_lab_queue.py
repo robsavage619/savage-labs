@@ -93,7 +93,7 @@ def test_empty_queue_raises_a_lane_idle_note(conn) -> None:
     assert [n.split(".")[0] for n in lab_queue.idle_notes(conn, date(2026, 11, 25))] == [
         "Lane idle: weekly"
     ]
-    assert lab_queue.idle_notes(conn, date(2027, 2, 1))[-1].startswith("Lane idle: monthly")
+    assert lab_queue.idle_notes(conn, date(2027, 2, 8))[-1].startswith("Lane idle: monthly")
 
 
 def test_lanes_view_reports_each_state_including_block_not_started(conn) -> None:
@@ -106,5 +106,5 @@ def test_lanes_view_reports_each_state_including_block_not_started(conn) -> None
     assert [q["slug"] for q in by["daily"]["queue"]] == ["wait"]
     assert by["weekly"]["state"] == "idle"
     block = by["monthly"]["block"]
-    assert block["state"] == "not_started" and block["days_to_start"] == 5
+    assert block["state"] == "not_started" and block["days_to_start"] == 12
     assert block["verdict"] == "pending" and block["week_plan"]["phase"] == "placebo"

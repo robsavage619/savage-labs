@@ -592,6 +592,13 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         _assign = []
     lines.extend(trial_assignment_lines(_assign))
     try:
+        from shc.block_experiment import plan_lines
+        from shc.training.autoregulation import loggable_names
+
+        lines.extend(plan_lines(conn, planning_date, loggable_names(conn)))
+    except Exception as _exc:  # noqa: BLE001 — a missing block must not lose the plan
+        log.warning("biceps block context unavailable: %s", _exc)
+    try:
         from shc import selflab as _sl2
 
         _held = sorted(_sl2.held_benchmark_lifts(conn))

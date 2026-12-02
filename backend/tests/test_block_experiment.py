@@ -4,8 +4,9 @@ import hashlib
 from datetime import date, timedelta
 
 from shc import block_experiment as be
+from shc.ai.workout_planner import _planned_primary_sets_by_muscle, build_training_context
 
-AFTER = date(2027, 2, 1)
+AFTER = date(2027, 2, 8)
 L, R = be.EXERCISE["left"], be.EXERCISE["right"]
 BASE_KG = 20.0
 
@@ -73,7 +74,7 @@ def test_not_delivered(conn, seed) -> None:
 
 def test_pending_before_window_closes(conn, seed) -> None:
     _build(seed, final_gap=9.5)
-    out = be.score(conn, date(2027, 1, 31))
+    out = be.score(conn, date(2027, 2, 7))
     assert out["verdict"] == "pending" and out["reason"]
 
 
@@ -88,10 +89,10 @@ def test_deload_week_excluded(conn, seed) -> None:
 
 def test_session_missing_an_arm_is_skipped(conn, seed) -> None:
     _build(seed, final_gap=9.5)
-    seed.workout(date(2027, 1, 19), R, [(99.0, 10)], rpe=None)  # right only, odd weight
-    seed.workout(date(2027, 1, 20), L, [(1.0, 10)], rpe=None)  # left only
+    seed.workout(date(2027, 1, 26), R, [(99.0, 10)], rpe=None)  # right only, odd weight
+    seed.workout(date(2027, 1, 27), L, [(1.0, 10)], rpe=None)  # left only
     out = be.score(conn, AFTER)
-    last = next(r for r in out["weekly"] if r["week"] == "2027-01-18")
+    last = next(r for r in out["weekly"] if r["week"] == "2027-01-25")
     assert last["sessions_with_both_arms"] == 2
     assert out["change"] == 3.5
 
@@ -105,7 +106,7 @@ def test_sd_needs_two_placebo_sessions(conn, seed) -> None:
 
 def test_warmup_is_not_the_test_set(conn, seed) -> None:
     _build(seed, final_gap=9.5)
-    day = date(2027, 1, 19)
+    day = date(2027, 1, 26)
     seed.workout(day, L, [(5.0, 10)], rpe=None, is_warmup=True)
     seed.workout(day, R, [(5.0, 10)], rpe=None, is_warmup=True)
     assert be.score(conn, AFTER)["change"] == 3.5
@@ -131,3 +132,53 @@ def test_effort_adjustment_still_applies_when_both_arms_logged_rpe(conn, seed) -
     seed.workout(day, R, [(BASE_KG * 1.05, 10)], rpe=7.0)
     ((_, gap),) = be._gaps(be._test_set_e1rm(conn))
     assert abs(gap - 5.0) < 1e-6
+
+
+NAMES = set(be.EXERCISE.values())
+
+
+def _lines(conn, day: date, loggable: set[str] = NAMES) -> str:
+    return "\n".join(be.plan_lines(conn, day, loggable))
+
+
+def test_planner_is_silent_outside_the_block_and_on_deload(conn) -> None:
+    for day in (date(2026, 12, 3), date(2027, 1, 12), date(2027, 2, 9)):
+        assert _lines(conn, day) == ""
+
+
+def test_planner_doses_each_arm_by_phase(conn) -> None:
+    placebo = _lines(conn, date(2026, 12, 8))
+    assert placebo.count("4 sets") == 2 and "weight_lbs null" in placebo
+    dose = _lines(conn, date(2026, 12, 15))
+    assert f"{R}**: 7 sets" in dose and f"{L}**: 4 sets" in dose
+
+
+def test_planner_spaces_curl_days_and_stops_at_two(conn, seed) -> None:
+    for name in (L, R):
+        seed.workout(date(2026, 12, 8), name, [(BASE_KG, 10)], rpe=8.0)
+    assert "Not a curl day" in _lines(conn, date(2026, 12, 9))
+    thursday = _lines(conn, date(2026, 12, 10))
+    assert "CURL DAY" in thursday and "Test load: 44.1 lb" in thursday
+    assert thursday.index(R) < thursday.index(L)  # the arm that goes first alternates
+    for name in (L, R):
+        seed.workout(date(2026, 12, 10), name, [(BASE_KG, 10)], rpe=8.0)
+    assert "Not a curl day" in _lines(conn, date(2026, 12, 12))
+    assert "Not a curl day" in _lines(conn, date(2026, 12, 7))  # Monday
+
+
+def test_planner_says_when_hevy_lacks_the_curls(conn) -> None:
+    out = _lines(conn, date(2026, 12, 8), set())
+    assert "BLOCKED" in out and "CURL DAY" not in out
+
+
+def test_context_carries_the_block_and_the_dose_fits_the_plan_caps(conn) -> None:
+    """The planner's text includes the block, and 7 + 4 sets stays inside the caps."""
+    for i, name in enumerate((L, R)):
+        conn.execute(
+            "INSERT INTO hevy_exercise_templates (id, title) VALUES (?, ?)", [f"t{i}", name]
+        )
+    text, _ = build_training_context(conn, date(2026, 12, 15))
+    assert "## BICEPS BLOCK" in text and f"{R}**: 7 sets" in text
+    plan = {"blocks": [{"exercises": [{"name": R, "sets": 7}, {"name": L, "sets": 4}]}]}
+    # Half weight per one-arm set: 5.5 direct, under the 10-set session cap.
+    assert _planned_primary_sets_by_muscle(conn, plan)["biceps"] == 5.5

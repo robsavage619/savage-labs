@@ -11,21 +11,27 @@ from shc.training.load_mechanics import effective_reps_sql, per_hand_sql
 
 # Protocol, fixed in advance: lab notebook note "Biceps block switched to left arm
 # against right arm: right 14 sets, left 8" (approved 2026-11-24). Do not edit.
+# Moved one week on 2026-12-02, approved by the subject, before any set was logged:
+# the planner had never been told about the block.
 SLUG = "biceps-volume-left-vs-right-2026-11"
 EXERCISE = {
     "left": "Single Arm Dumbbell Curl (Left)",
     "right": "Single Arm Dumbbell Curl (Right)",
 }
-PLACEBO_WEEK = date(2026, 11, 30)  # Monday; both arms 8 sets
-FIRST_DOSE_WEEK = date(2026, 12, 7)
-LAST_WEEK = date(2027, 1, 25)  # Monday of the final week, ends Sun 2027-01-31
+PLACEBO_WEEK = date(2026, 12, 7)  # Monday; both arms 8 sets
+FIRST_DOSE_WEEK = date(2026, 12, 14)
+LAST_WEEK = date(2027, 2, 1)  # Monday of the final week, ends Sun 2027-02-07
 DELOAD_WEEK = date(2027, 1, 11)  # excluded from dose weeks and delivery
-SCORED_WEEKS = (date(2027, 1, 18), date(2027, 1, 25))  # the last two dose weeks
+SCORED_WEEKS = (date(2027, 1, 25), date(2027, 2, 1))  # the last two dose weeks
 HIGH_SETS_MIN = 13.0
 LOW_SETS_RANGE = (7.0, 9.0)
 SUPPORTED_MIN_CHANGE = 2.0
 RULED_OUT_BELOW = 1.0
 SD_MULTIPLE = 2.0
+# Per curl session, two sessions a week: biceps need two days between hard sessions.
+SESSION_SETS_BASE = 4
+SESSION_SETS_HIGH = 7
+SESSIONS_PER_WEEK = 2
 
 
 def high_arm(slug: str = SLUG) -> str:
@@ -215,3 +221,76 @@ def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[st
         "verdict": verdict,
         "reason": reason,
     }
+
+
+def plan_lines(
+    conn: duckdb.DuckDBPyConnection, planning_date: date, loggable: set[str]
+) -> list[str]:
+    """Planner context for the block on one day; empty outside it and on its deload.
+
+    Args:
+        conn: A DuckDB connection (only read).
+        planning_date: The day being planned.
+        loggable: Exercise names the planner may use.
+
+    Returns:
+        Context lines saying whether this is a curl day and what to program.
+    """
+    week = planning_date - timedelta(days=planning_date.weekday())
+    if week not in _weeks() or _phase(week) == "deload":
+        return []
+    head = f"\n## BICEPS BLOCK (running experiment, {_phase(week)} week; overrides the biceps menu, rotation tags and set targets below)"
+    missing = [n for n in EXERCISE.values() if n not in loggable]
+    if missing:
+        return [
+            head,
+            f"- BLOCKED: {', '.join(missing)} not in the Hevy exercise list. Do not "
+            "program substitutes under another name; say in the plan notes that the "
+            "block cannot run until they are created and synced.",
+        ]
+    done = [
+        r[0]
+        for r in conn.execute(
+            "SELECT DISTINCT day_d FROM workout_sets_dedup WHERE exercise IN (?, ?) "
+            "AND NOT COALESCE(is_warmup, FALSE) AND day_d >= ? AND day_d < ? ORDER BY 1",
+            [*EXERCISE.values(), PLACEBO_WEEK, planning_date],
+        ).fetchall()
+    ]
+    this_week = [d for d in done if d >= week]
+    # Tuesday to Friday are the lifting days.
+    due = (
+        planning_date.weekday() in (1, 2, 3, 4)
+        and len(this_week) < SESSIONS_PER_WEEK
+        and not (done and (planning_date - done[-1]).days < 2)
+    )
+    rule = (
+        "- No other exercise with biceps as its primary muscle, today or any day of "
+        "the block. Rows, pulldowns and chins stay as they are."
+    )
+    if not due:
+        return [head, "- Not a curl day: program NO direct biceps work.", rule]
+
+    sets = {arm: SESSION_SETS_BASE for arm in EXERCISE}
+    if _phase(week) == "dose":
+        sets[HIGH_ARM] = SESSION_SETS_HIGH
+    first, second = ("left", "right") if len(done) % 2 == 0 else ("right", "left")
+    out = [head, "- CURL DAY. Program both, in this order, after the compounds:"]
+    for arm in (first, second):
+        out.append(f"  · **{EXERCISE[arm]}**: {sets[arm]} sets, 8-12 reps")
+    out.append("- If biceps is a forbidden muscle today, the gate wins: program neither arm.")
+    out.append(
+        "- Each arm's first working set is the test set: same load as last time, reps "
+        "to RPE 9 or today's ceiling if lower, RPE logged for both arms."
+    )
+    last = conn.execute(
+        "SELECT weight_kg FROM workout_sets_dedup WHERE exercise = ? AND day_d = ? "
+        "AND NOT COALESCE(is_warmup, FALSE) ORDER BY started_at, set_idx LIMIT 1",
+        [EXERCISE[first], done[-1] if done else None],
+    ).fetchone()
+    out.append(
+        f"- Test load: {last[0] * 2.20462:.1f} lb each arm."
+        if last and last[0]
+        else "- No test load yet: weight_lbs null, pick by feel, same for both arms."
+    )
+    out.append(rule)
+    return out
