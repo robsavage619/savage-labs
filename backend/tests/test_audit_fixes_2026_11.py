@@ -209,7 +209,7 @@ def test_budget_block_counts_this_weeks_direct_sets_including_bodyweight(conn):
         )
     lines = weekly_budget_block(conn, monday)
     assert "- chest: 3/10 done, 7 left" in lines
-    assert "- quads: 0/8 done, 8 left" in lines
+    assert "- side_delts: 0/4 done, 4 left" in lines
 
 
 def test_budget_tiers_hold_abs_and_raise_back_after_migration(conn):

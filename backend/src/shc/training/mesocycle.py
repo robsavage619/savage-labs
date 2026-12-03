@@ -149,11 +149,14 @@ def direct_sets_by_week(
 
 # Rob's weekly direct-set allocation, chosen 2026-11-01 from the growth review
 # (docs/audits). About 16 sets a session across 3.3 sessions; other muscles share
-# the remaining 8 sets through the normal prescription.
+# the remaining 8 sets through the normal prescription. 2026-12-03: shoulders and
+# biceps became the focus; quads moved to maintenance and their 8 went to the delts.
 WEEKLY_DIRECT_SET_BUDGET: dict[str, int] = {
     "chest": 10,
-    "quads": 8,
     "biceps": 8,
+    "side_delts": 4,
+    "rear_delts": 2,
+    "front_delts": 2,
     "glutes": 6,
     "abs": 4,
     "lats": 3,
