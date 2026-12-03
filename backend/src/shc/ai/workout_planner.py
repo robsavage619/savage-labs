@@ -1395,9 +1395,8 @@ class GateViolation(ValueError):
     """Raised when a plan violates a hard auto-regulation gate."""
 
 
-# Session-budget ceilings (#17): Rob trains ~1h, so a plan that exceeds either
-# the working-set cap or the duration window is over-prescribed and rejected.
-MAX_WORKING_SETS = 22
+# Session-budget ceilings (#17). The set cap is mesocycle.SESSION_SET_TARGET, the
+# sets he finishes; a duration past the window is over-prescribed too.
 MAX_SESSION_MIN = 75
 
 # Shared with dashboard.py's override-audit check — the ordering the intensity
@@ -1477,19 +1476,22 @@ _HINGE_PATTERNS = (
 )
 
 
-def _count_working_sets(plan: dict[str, Any]) -> int:
+def _count_working_sets(plan: dict[str, Any]) -> float:
     """Total prescribed working sets across all blocks (warmups excluded).
 
     Warmups live in the separate ``warmup`` key, so only ``blocks`` sets count
-    toward the session budget. A missing/garbage ``sets`` value contributes 0
+    toward the session budget. A one-arm ``(Left)``/``(Right)`` set counts half,
+    as in the weekly volume count. A missing/garbage ``sets`` value contributes 0
     rather than raising — schema validation already guards block/exercise shape.
     """
-    total = 0
+    from shc.training.load_mechanics import set_weight
+
+    total = 0.0
     for block in plan.get("blocks", []):
         for ex in block.get("exercises", []):
             n = ex.get("sets")
             if isinstance(n, (int, float)) and n > 0:
-                total += int(n)
+                total += int(n) * set_weight(ex.get("name", ""))
     return total
 
 
@@ -2263,16 +2265,19 @@ def validate_plan(
                 )
 
     # ── Session budget (#17): working-set cap + ~1h duration ──────────────────
-    # Rob has ~1h to train. A plan that blows past the working-set cap or the
-    # duration window is over-prescribed regardless of intensity — reject it so
-    # the LLM can't pad the session. Rest-day plans (intensity 'rest') are
-    # exempt: a recovery prescription legitimately has few or no working sets.
+    # The cap is the session size he finishes. As prose only, plans ran to 20 sets
+    # against a 16 target and he logged about 13, dropping the emphasis lifts.
+    # Rest-day plans (intensity 'rest') are exempt: a recovery prescription
+    # legitimately has few or no working sets.
     if rec.get("intensity") != "rest":
+        from shc.training.mesocycle import SESSION_SET_TARGET
+
         working_sets = _count_working_sets(plan)
-        if working_sets > MAX_WORKING_SETS:
+        if working_sets > SESSION_SET_TARGET:
             raise GateViolation(
-                f"Plan prescribes {working_sets} working sets, over the "
-                f"{MAX_WORKING_SETS}-set cap for a ~1h session. Trim the volume."
+                f"Plan prescribes {working_sets:g} working sets, over the "
+                f"{SESSION_SET_TARGET}-set cap (the sets he finishes; a one-arm set "
+                "counts half). Cut maintenance work first; keep the emphasis lifts."
             )
         est_min = rec.get("estimated_duration_min")
         if isinstance(est_min, (int, float)) and est_min > MAX_SESSION_MIN:
@@ -2610,7 +2615,7 @@ def validate_plan(
                     if cap_sets is not None and _count_working_sets(plan) > cap_sets:
                         raise GateViolation(
                             f"Clinical relative contraindication: {cap_reason}. Plan has "
-                            f"{_count_working_sets(plan)} working sets, over the cap of {cap_sets}."
+                            f"{_count_working_sets(plan):g} working sets, over the cap of {cap_sets}."
                         )
 
             # Sports-science rep-range adherence: for a curated exercise, the

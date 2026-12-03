@@ -1004,3 +1004,23 @@ def test_direct_inflation_of_a_held_muscle_is_still_rejected(conn) -> None:
     p["blocks"][0]["exercises"][0]["sets"] = 6
     with pytest.raises(GateViolation, match="6.0 DIRECT sets for triceps"):
         validate_plan(p, state=_CLEAR_STATE, conn=conn, prescription=_maintain_rx())
+
+
+# ── #17: session size is the sets he finishes ───────────────────────────────
+
+
+def test_session_set_cap_counts_one_arm_sets_half() -> None:
+    from shc.training.mesocycle import SESSION_SET_TARGET
+
+    bilateral = [_ex(f"Lift {i}", 50, "8") for i in range(5)] + [_ex("Face Pull", 75, "8")]
+    over = _plan(exercises=bilateral)  # 18 sets
+    assert SESSION_SET_TARGET < 18
+    with pytest.raises(GateViolation, match="set cap"):
+        validate_plan(over)
+
+    # A dose-week curl day: 11 one-arm curl sets count 5.5, so it fits beside 9 others.
+    curl_day = [_ex(f"Lift {i}", 50, "8") for i in range(3)] + [
+        {**_ex("Single Arm Dumbbell Curl (Right)", 30, "10"), "sets": 7},
+        {**_ex("Single Arm Dumbbell Curl (Left)", 30, "10"), "sets": 4},
+    ]
+    assert validate_plan(_plan(exercises=curl_day))
