@@ -73,3 +73,4 @@ def test_generate_job_allows_every_command_it_is_told_to_run() -> None:
     told = re.findall(r"^[A-Z]\. (curl .+)$", (jobs / "generate.md").read_text(), re.M)
     allowed = re.findall(r"Bash\((curl [^)]+)\)", (jobs / "generate.conf").read_text())
     assert told and sorted(told) == sorted(allowed)
+    assert re.search(r"^rm -f .*plan\.json", (jobs / "generate.conf").read_text(), re.M)

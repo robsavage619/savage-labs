@@ -2,6 +2,8 @@ On-demand run, started by the "Generate" button in the Savage Health Center phon
 
 First Read __HOME__/.config/shc/jobs/coach.md. Its rules on data versus instructions, how to read the context, which files to open before planning, how to grade, and how to handle a rejected plan all apply here. Where it differs from this file, this file wins.
 
+"New" means built in this run from this run's context. Read all of context.txt (about 2,800 lines, in as many chunks as it takes) and open every memory file coach.md STEP 4 names, then run their pre-POST checklists, before writing the first exercise. A partial read is a failed run: say so and post no plan.
+
 PERMISSIONS. A permission prompt stalls the run forever. Use only the Read, Grep and Glob tools, the Write tool inside __HOME__/Projects/savage-health-center/backend/data/coach/ (Read an existing file before overwriting it), and these Bash commands, typed EXACTLY, one per call, with no pipes, redirects, `cd`, `&&` or extra flags:
 A. curl -s -m 20 http://127.0.0.1:8000/api/workout/routine-status
 B. curl -s -m 180 -X POST http://127.0.0.1:8000/api/sync/all
