@@ -30,3 +30,10 @@ host schedule stays a deliberate step.
 `run-job.sh` posts `job-runner` notebook entries (`<job> job started`,
 `<job> job finished exit N`) to the Lab notebook, best effort. A missing "started"
 entry on a scheduled day means the job never reached the API check.
+
+## `generate`
+
+`generate.md` and `generate.conf` are the on-demand run behind the phone app's
+"Generate workout + analysis" button (`POST /api/jobs/coach`): sync, a new plan and a
+new daily report. It has no launchd plist. It reads the host's `coach.md` for the
+planning rules, and `generate.conf` must list exactly the commands `generate.md` names.

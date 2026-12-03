@@ -1,4 +1,4 @@
-"""Actions the phone app needs: run the coach job, record the heart-rate test."""
+"""Actions the phone app needs: generate plan and report, record the heart-rate test."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from shc.ai.workout_planner import routine_status
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
 
@@ -18,12 +17,18 @@ router = APIRouter(tags=["phone"])
 
 # Installed on the host by deploy/sync-claude-copies.sh; absent on a dev machine.
 RUNNER = Path.home() / ".config/shc/run-job.sh"
-COACH_LOG = Path.home() / "Library/Logs/shc-coach.log"
+COACH_LOG = Path.home() / "Library/Logs/shc-generate.log"
+
+
+def _job_file() -> Path:
+    return RUNNER.parent / "jobs/generate.md"
 
 
 def _coach_running() -> bool:
-    # pgrep, not a handle of our own: it also sees the runs launchd started.
-    found = subprocess.run(["pgrep", "-f", r"run-job\.sh coach"], capture_output=True)
+    # pgrep, not a handle of our own: it also sees the scheduled coach runs.
+    found = subprocess.run(
+        ["pgrep", "-f", r"run-job\.sh (coach|generate)"], capture_output=True
+    )
     return found.returncode == 0
 
 
@@ -46,19 +51,11 @@ def last_run(log: str) -> dict[str, Any] | None:
 
 @router.get("/jobs/coach")
 def coach_status() -> dict[str, Any]:
-    """Whether the coach job is running, what it still owes, and its last reply."""
-    conn = get_read_conn()
-    try:
-        owed = routine_status(conn)
-    finally:
-        conn.close()
+    """Whether a coach job is running, and the last on-demand run's reply."""
     log = COACH_LOG.read_text(errors="replace")[-20_000:] if COACH_LOG.exists() else ""
     return {
-        "available": RUNNER.exists(),
+        "available": RUNNER.exists() and _job_file().exists(),
         "running": _coach_running(),
-        "plan_due": owed["plan_due"],
-        "plan_hold": owed["plan_hold"],
-        "grade_due": owed["grade_due"],
         "last_run": last_run(log),
     }
 
@@ -66,13 +63,13 @@ def coach_status() -> dict[str, Any]:
 # async with no await: check and spawn cannot interleave between two taps.
 @router.post("/jobs/coach", dependencies=[Depends(require_admin_key)])
 async def run_coach() -> dict[str, bool]:
-    """Start the same job launchd runs. It syncs, then grades and plans what is owed."""
-    if not RUNNER.exists():
-        raise HTTPException(503, "the coach runner is not installed on this machine")
+    """Sync, then write a new plan and daily report, whether or not one is owed."""
+    if not (RUNNER.exists() and _job_file().exists()):
+        raise HTTPException(503, "the generate job is not installed on this machine")
     if _coach_running():
         raise HTTPException(409, "the coach is already running")
     # Own session, so an API restart does not kill a run halfway through.
-    subprocess.Popen(["/bin/zsh", str(RUNNER), "coach"], start_new_session=True)
+    subprocess.Popen(["/bin/zsh", str(RUNNER), "generate"], start_new_session=True)
     return {"started": True}
 
 

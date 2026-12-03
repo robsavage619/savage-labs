@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { api, type DailyState, type NoiseFloorSignal, type WorkoutExercise, type WorkoutPlan } from "@/lib/api";
 import { readinessCommand } from "@/components/athlete-os-panel";
+import { GenerateButton } from "@/components/coach-run";
 import { ease, FillLines, useWidth } from "@/components/kit";
 import { useExplorer, type MetricKey } from "@/components/metric-explorer";
 import { ProgressionDrawer } from "@/components/progression-drawer";
@@ -815,17 +816,6 @@ export function WriteUp() {
   const q = useQuery({ queryKey: ["daily-report"], queryFn: () => api.dailyReport(), refetchInterval: 300_000 });
   const asOf = useDailyState().data?.as_of;
   const [tab, setTab] = useState(0);
-  const [copied, setCopied] = useState<"idle" | "ok" | "err">("idle");
-  async function copyPrompt() {
-    try {
-      const { prompt } = await api.dailyReportPrompt();
-      await navigator.clipboard.writeText(prompt);
-      setCopied("ok");
-    } catch {
-      setCopied("err");
-    }
-    setTimeout(() => setCopied("idle"), 2500);
-  }
   if (q.isError) return <Err what="the morning report" e={q.error} />;
   if (!q.data) return <Skel h={240} />;
   const r = q.data.report;
@@ -840,15 +830,13 @@ export function WriteUp() {
           </span>
           <p className={stale ? "stale" : ""}>
             {!r
-              ? "Generate one, run the copied prompt in Claude Code, and it posts the full write-up here."
+              ? "Generate one and the iMac posts the full write-up here."
               : stale
                 ? `No report for today. This one is from ${short(r.report_date)}, so its advice may not apply.`
                 : (r.readiness_headline ?? "Today's report")}
           </p>
         </div>
-        <button className={`btn ${copied === "ok" ? "btn-primary" : "btn-secondary"}`} onClick={copyPrompt}>
-          {copied === "ok" ? "Copied: run it in Claude Code" : copied === "err" ? "Copy failed" : "Generate today's report"}
-        </button>
+        <GenerateButton />
       </div>
       {r && r.sections.length > 0 && (
         <>

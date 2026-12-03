@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -4693,6 +4694,12 @@ async def briefing_context() -> dict:
     finally:
         conn.close()
     return {"context": context}
+
+
+@router.get("/daily/brief/text", response_class=PlainTextResponse)
+async def daily_brief_text() -> str:
+    """The daily brief indented, so a file reader can page through it."""
+    return json.dumps(jsonable_encoder(await daily_brief_slim()), indent=1)
 
 
 @router.get("/daily/brief")

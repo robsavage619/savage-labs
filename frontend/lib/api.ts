@@ -1137,9 +1137,6 @@ export interface FeatureInfo {
 export interface CoachStatus {
   available: boolean;
   running: boolean;
-  plan_due: boolean;
-  plan_hold: string | null;
-  grade_due: boolean;
   last_run: { started: string; exit_code: number | null; reply: string } | null;
 }
 
@@ -1791,7 +1788,6 @@ export const api = {
       as_of: string;
     }>(`/api/training/progression/all?weeks=${weeks}`),
   dailyReport: () => get<{ report: DailyReport | null }>("/api/daily/report"),
-  dailyReportPrompt: () => get<{ prompt: string }>("/api/daily/report/prompt"),
   subjectProfile: () => get<SubjectProfile>("/api/subject/profile"),
   healthspan: () => get<HealthMarker[]>("/api/healthspan"),
 };

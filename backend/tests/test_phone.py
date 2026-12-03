@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import re
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -33,6 +35,8 @@ def test_last_run_is_the_newest_only() -> None:
 def test_a_second_run_is_refused(tmp_path, monkeypatch) -> None:
     runner = tmp_path / "run-job.sh"
     runner.touch()
+    (tmp_path / "jobs").mkdir()
+    (tmp_path / "jobs/generate.md").touch()
     spawned: list = []
     monkeypatch.setattr(phone, "RUNNER", runner)
     monkeypatch.setattr(phone.subprocess, "Popen", lambda *a, **k: spawned.append(a))
@@ -42,7 +46,7 @@ def test_a_second_run_is_refused(tmp_path, monkeypatch) -> None:
     assert e.value.status_code == 409 and not spawned
     monkeypatch.setattr(phone, "_coach_running", lambda: False)
     asyncio.run(phone.run_coach())
-    assert spawned == [(["/bin/zsh", str(runner), "coach"],)]
+    assert spawned == [(["/bin/zsh", str(runner), "generate"],)]
 
 
 def test_hr_test_needs_four_plausible_readings() -> None:
@@ -60,3 +64,12 @@ def test_hr_test_replaces_the_same_day(conn) -> None:
             [mean],
         )
     assert conn.execute("SELECT mean_bpm FROM hr_test").fetchall() == [(112.0,)]
+
+
+def test_generate_job_allows_every_command_it_is_told_to_run() -> None:
+    jobs = Path(__file__).parents[2] / "deploy/jobs"
+    if not jobs.exists():
+        pytest.skip("deploy/ is not next to this copy of the tests")
+    told = re.findall(r"^[A-Z]\. (curl .+)$", (jobs / "generate.md").read_text(), re.M)
+    allowed = re.findall(r"Bash\((curl [^)]+)\)", (jobs / "generate.conf").read_text())
+    assert told and sorted(told) == sorted(allowed)
