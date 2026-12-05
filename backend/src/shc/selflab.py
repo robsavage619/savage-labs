@@ -81,6 +81,7 @@ class Experiment:
 # randomisation silently, and the column defaults to randomized, so an
 # observational study that never states its design is mislabelled by omission.
 _DESIGNS = ("randomized_alternating", "randomized_per_session", "observational")
+_DIRECTIONS = ("higher_better", "lower_better")
 _RANDOMIZED = ("randomized_alternating", "randomized_per_session")
 
 # A study that cannot answer within this many days at its live pace is refused
@@ -309,6 +310,12 @@ def preregister(
     """
     if design not in _DESIGNS:
         raise ValueError(f"design must be one of {_DESIGNS}, got {design!r}")
+    # Scoring reads only the exact string "lower_better"; anything else scored as
+    # higher_better, so a typo silently tested the opposite hypothesis.
+    if outcome_direction not in _DIRECTIONS:
+        raise ValueError(
+            f"outcome_direction must be one of {_DIRECTIONS}, got {outcome_direction!r}"
+        )
     if min_effect <= 0:
         raise ValueError(
             f"min_effect must be > 0 (got {min_effect}) — a study preregistered at "
@@ -1259,8 +1266,14 @@ def _finalize_score(conn: duckdb.DuckDBPyConnection, exp: Experiment, result: di
     and `score_all()`, called AFTER any cross-experiment correction has already
     settled the final verdict."""
     _persist_result(conn, result)
-    # Observational data can't support a causal prior the planner would act on.
-    if result["verdict"] == "CONFIRMED" and exp.design != "observational":
+    # Observational data can't support a causal prior the planner would act on,
+    # and only a running study may: re-scoring an abandoned one used to put its
+    # retracted prior straight back into training.
+    if (
+        result["verdict"] == "CONFIRMED"
+        and exp.design != "observational"
+        and exp.status == "active"
+    ):
         _emit_prior(
             conn, exp, result["effect"], result["effect_ci_low"], result["effect_ci_high"],
             result["mean_a"],

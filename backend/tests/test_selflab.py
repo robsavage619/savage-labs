@@ -470,3 +470,22 @@ def test_abandon_route_maps_errors_and_is_admin_gated(conn, monkeypatch) -> None
         if isinstance(r, APIRoute) and r.path == "/experiments/{slug}/abandon"
     )
     assert any(d.call is require_admin_key for d in route.dependant.dependencies)
+
+
+def test_rescoring_an_abandoned_study_does_not_restore_its_prior(conn) -> None:
+    """Abandon retracts the prior; a later score (the POST /score route has no
+    status check) used to write it back with active=TRUE and re-actuate it."""
+    exp = _prereg(conn)
+    _fill(conn, exp, [100, 101, 99, 100, 102, 98], [110, 111, 109, 112, 108, 110])
+    assert selflab.score(conn, exp)["verdict"] == "CONFIRMED"
+    selflab.abandon(conn, "caffeine-bench", _REASON)
+    assert selflab.score(conn, exp)["verdict"] == "CONFIRMED"
+    assert selflab.active_priors(conn) == []
+
+
+@pytest.mark.parametrize("direction", ["lower", "decrease", "Lower_Better", ""])
+def test_outcome_direction_must_be_a_known_value(conn, direction) -> None:
+    """Only the exact string lower_better flips the sign, so a typo scored the
+    opposite hypothesis without any error."""
+    with pytest.raises(ValueError, match="outcome_direction"):
+        _prereg(conn, outcome_direction=direction)
