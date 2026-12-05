@@ -16,6 +16,7 @@ directly; it only:
 
 import json
 import logging
+import math
 import re
 import statistics
 from datetime import date, timedelta
@@ -42,6 +43,7 @@ from shc.ai.vault import retrieve_for_question as _retrieve_for_question
 from shc.ai.vault import vault_context as _vault_context
 from shc.research import lab_results_section
 from shc.training.load_mechanics import (
+    EPLEY_REP_CAP,
     LoadType,
     classify_load,
     load_unit_label,
@@ -1473,6 +1475,15 @@ _HINGE_PATTERNS = (
     "romanian",
     "good morning",
     "hip hinge",
+    # The posterior-chain hinges invariant 4 names; they passed a gated day
+    # because only the deadlift family was listed here.
+    "rack pull",
+    "pull through",
+    "pull-through",
+    "back extension",
+    "hyperextension",
+    "kettlebell swing",
+    "kb swing",
 )
 
 
@@ -1586,7 +1597,11 @@ def rpe_derived_ceiling_kg(e1rm_kg: float, reps: int, gates: dict[str, Any]) -> 
     cap = rpe_cap_for(gates)
     rir = 10.0 - cap
     headroom = _HIGH_DAY_HEADROOM if gates.get("max_intensity") == "high" else 1.0
-    return e1rm_kg * headroom / (1 + (min(reps, 12) + rir) / 30)
+    # Cap AFTER the RIR term, as the forward e1RM does (invariant 13). Capping
+    # reps first made the ceiling sit below the very set that produced the e1RM.
+    # ponytail: above 12 reps this inherits the forward cap's blindness (a 20-rep
+    # ceiling equals the 12-rep one); a per-rep-range model would fix both paths.
+    return e1rm_kg * headroom / (1 + min(reps + rir, EPLEY_REP_CAP) / 30)
 
 
 # When the core history is near-identical the MAD collapses to zero and a normal
@@ -2025,7 +2040,14 @@ def _no_legal_notch_above(
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    # NaN fails every comparison, so it slipped past each bound below.
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+# Heaviest plausible single prescription (lb); anything above is a typo or junk.
+_MAX_PRESCRIBED_LB = 1500
+# Per warmup entry; Hevy logs these as warmup sets, outside every volume count.
+_MAX_WARMUP_SETS = 4
 
 
 def _validate_exercise_fields(ex: dict[str, Any], where: str) -> None:
@@ -2036,8 +2058,10 @@ def _validate_exercise_fields(ex: dict[str, Any], where: str) -> None:
     if _rep_bounds(ex.get("reps")) is None:
         raise ValueError(f"{where} needs reps with a number in them, got {ex.get('reps')!r}")
     weight = ex.get("weight_lbs")
-    if weight is not None and (not _is_number(weight) or weight < 0):
-        raise ValueError(f"{where} weight_lbs must be null or at least 0, got {weight!r}")
+    if weight is not None and (not _is_number(weight) or not 0 <= weight <= _MAX_PRESCRIBED_LB):
+        raise ValueError(
+            f"{where} weight_lbs must be null or 0-{_MAX_PRESCRIBED_LB}, got {weight!r}"
+        )
     rpe = ex.get("rpe_target")
     if rpe is not None and (not _is_number(rpe) or not 0 <= rpe <= 10):
         raise ValueError(f"{where} rpe_target must be null or 0-10, got {rpe!r}")
@@ -2189,6 +2213,22 @@ def validate_plan(
             _validate_exercise_fields(ex, f"Block {i} exercise {j} ({ex['name']!r})")
     if not isinstance(plan.get("cooldown"), str):
         raise ValueError("cooldown must be a plain string, not an array or object")
+    # Nothing else reads the warmup, so it was a place to put work every gate
+    # skips (a 405 lb bench on a chest-locked day passed there).
+    warmup = plan.get("warmup", [])
+    if not isinstance(warmup, list) or not all(isinstance(w, dict) for w in warmup):
+        raise ValueError("warmup must be a list of objects")
+    for k, wu in enumerate(warmup):
+        if not isinstance(wu.get("name"), str) or not wu["name"].strip():
+            raise ValueError(f"warmup {k} needs a name")
+        n = wu.get("sets", 1)
+        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= _MAX_WARMUP_SETS:
+            raise ValueError(f"warmup {k} ({wu['name']!r}) needs 1-{_MAX_WARMUP_SETS} sets")
+        if wu.get("weight_lbs") or wu.get("rpe_target") is not None:
+            raise ValueError(
+                f"warmup {k} ({wu['name']!r}) carries a load or effort target; "
+                "loaded work goes in blocks, where the gates check it"
+            )
     if not plan.get("clinical_notes"):
         raise ValueError("clinical_notes is empty — must include medication context")
     if not plan.get("vault_insights"):
@@ -2264,27 +2304,43 @@ def validate_plan(
                     "one-hand maximum. Prescribe the weight in one hand."
                 )
 
+    # A 'rest' label exempts a plan from target_rpe, #23 and #26, so the label
+    # has to be earned: no load and no stimulating effort. Otherwise a 42-set
+    # RPE 10 session passed by calling itself rest.
+    if rec.get("intensity") == "rest":
+        from shc.training.volume import _STIMULATING_RPE
+
+        for block in blocks:
+            for ex in block.get("exercises", []):
+                rpe_t = ex.get("rpe_target")
+                if ex.get("weight_lbs") or (rpe_t is not None and rpe_t >= _STIMULATING_RPE):
+                    raise GateViolation(
+                        f"{ex['name']!r} is loaded or hard work in a plan labelled 'rest'. "
+                        "A rest plan carries no load and no RPE "
+                        f"{_STIMULATING_RPE:g}+ effort; label the plan's real intensity."
+                    )
+
     # ── Session budget (#17): working-set cap + ~1h duration ──────────────────
     # The cap is the session size he finishes. As prose only, plans ran to 20 sets
     # against a 16 target and he logged about 13, dropping the emphasis lifts.
-    # Rest-day plans (intensity 'rest') are exempt: a recovery prescription
-    # legitimately has few or no working sets.
-    if rec.get("intensity") != "rest":
-        from shc.training.mesocycle import SESSION_SET_TARGET
+    # It applies to rest plans too: a real recovery plan never comes near it.
+    from shc.training.mesocycle import SESSION_SET_TARGET
 
-        working_sets = _count_working_sets(plan)
-        if working_sets > SESSION_SET_TARGET:
-            raise GateViolation(
-                f"Plan prescribes {working_sets:g} working sets, over the "
-                f"{SESSION_SET_TARGET}-set cap (the sets he finishes; a one-arm set "
-                "counts half). Cut maintenance work first; keep the emphasis lifts."
-            )
-        est_min = rec.get("estimated_duration_min")
-        if isinstance(est_min, (int, float)) and est_min > MAX_SESSION_MIN:
-            raise GateViolation(
-                f"estimated_duration_min={est_min} exceeds the "
-                f"{MAX_SESSION_MIN}-min session window (~1h). Cut blocks or sets."
-            )
+    working_sets = _count_working_sets(plan)
+    if working_sets > SESSION_SET_TARGET:
+        raise GateViolation(
+            f"Plan prescribes {working_sets:g} working sets, over the "
+            f"{SESSION_SET_TARGET}-set cap (the sets he finishes; a one-arm set "
+            "counts half). Cut maintenance work first; keep the emphasis lifts."
+        )
+    est_min = rec.get("estimated_duration_min")
+    if est_min is not None and not _is_number(est_min):
+        raise ValueError(f"estimated_duration_min must be a number, got {est_min!r}")
+    if est_min is not None and est_min > MAX_SESSION_MIN:
+        raise GateViolation(
+            f"estimated_duration_min={est_min} exceeds the "
+            f"{MAX_SESSION_MIN}-min session window (~1h). Cut blocks or sets."
+        )
 
     # Auto-regulation gate enforcement.
     if state is not None:

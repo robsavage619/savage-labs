@@ -534,7 +534,11 @@ def test_target_rpe_required_on_normal_day() -> None:
 def test_target_rpe_not_required_on_rest_day() -> None:
     """A rest-day recommendation (intensity='rest') is exempt, matching #17's
     session-budget exemption — there's no session to declare an effort for."""
-    p = _plan(intensity="rest", target_rpe=_UNSET, exercises=[_ex("Walking", None, "10 min")])
+    p = _plan(
+        intensity="rest",
+        target_rpe=_UNSET,
+        exercises=[_ex("Walking", None, "10 min", rpe_target=None)],
+    )
     assert validate_plan(p, state=HIGH_STATE, e1rm_ceilings=CEIL) is True
 
 
@@ -671,11 +675,13 @@ def test_rep_range_high_end_of_prescribed_range_rejected(conn) -> None:
 
 
 def test_load_ceiling_checked_against_high_end_of_rep_range() -> None:
-    """A "10-12" prescription at 73lb passes the ceiling at 10 reps but breaches
-    it at 12 (Face Pull e1RM 48kg, low-day ceiling ~82.5lb e1RM) — the ceiling
-    must be evaluated at the range's high end (the heaviest-implied demand the
-    athlete may actually execute), not just the range's first number."""
-    p = _plan(exercises=[_ex("Face Pull", 73, "10-12")])
+    """A "6-8" prescription at 81lb passes the ceiling at 6 reps (~83.8lb with
+    tolerance) but breaches it at 8 (~79.7lb): Face Pull e1RM 48kg, low day
+    (RPE cap 7). The ceiling must be evaluated at the range's high end (the
+    heaviest-implied demand the athlete may actually execute), not just the
+    range's first number. Rep counts are kept under the 12-rep Epley cap, where
+    reps still move the ceiling."""
+    p = _plan(exercises=[_ex("Face Pull", 81, "6-8")])
     with pytest.raises(GateViolation, match="harder set than today allows"):
         validate_plan(p, state=LOW_STATE, e1rm_ceilings=CEIL)
 
@@ -1024,3 +1030,71 @@ def test_session_set_cap_counts_one_arm_sets_half() -> None:
         {**_ex("Single Arm Dumbbell Curl (Left)", 30, "10"), "sets": 4},
     ]
     assert validate_plan(_plan(exercises=curl_day))
+
+
+# ── Holes found by the 2026-12-05 adversarial review ─────────────────────────
+
+
+def test_rest_label_does_not_exempt_hard_work() -> None:
+    """'rest' skips target_rpe, #23 and #26, so a 42-set RPE 10 plan passed by
+    calling itself rest on a HIGH day."""
+    hard = [_ex("Face Pull", None, "12", rpe_target=10)]
+    with pytest.raises(GateViolation, match="labelled 'rest'"):
+        validate_plan(_plan(intensity="rest", target_rpe=_UNSET, exercises=hard), state=HIGH_STATE)
+
+
+def test_rest_plan_still_meets_the_session_cap() -> None:
+    easy = [dict(_ex(f"Walking {i}", None, "5 min", rpe_target=None), sets=4) for i in range(5)]
+    with pytest.raises(GateViolation, match="16-set cap"):
+        validate_plan(_plan(intensity="rest", target_rpe=_UNSET, exercises=easy), state=HIGH_STATE)
+
+
+@pytest.mark.parametrize(
+    "warmup",
+    [
+        "jog",
+        [{"name": "Bench Press (Barbell)", "sets": 2, "reps": "5", "weight_lbs": 405}],
+        [{"name": "Face Pull", "sets": 2, "reps": "12", "rpe_target": 9}],
+        [{"name": "Treadmill", "sets": 40, "reps": "1 min"}],
+        [{"sets": 1, "reps": 5}],
+    ],
+)
+def test_warmup_cannot_carry_work_the_gates_skip(warmup) -> None:
+    p = _plan(exercises=[_ex("Face Pull", 40, "12")])
+    p["warmup"] = warmup
+    with pytest.raises(ValueError, match="warmup"):
+        validate_plan(p)
+
+
+@pytest.mark.parametrize("weight", [float("nan"), float("inf"), 1e9])
+def test_non_finite_or_absurd_weight_is_rejected(weight) -> None:
+    with pytest.raises(ValueError, match="weight_lbs"):
+        validate_plan(_plan(exercises=[_ex("Face Pull", weight, "12")]))
+
+
+@pytest.mark.parametrize("minutes", [float("nan"), "300"])
+def test_duration_must_be_a_real_number(minutes) -> None:
+    """NaN fails every comparison and a string skipped the check, so both
+    slipped past the ~1h session window."""
+    p = _plan(exercises=[_ex("Face Pull", 40, "12")])
+    p["recommendation"]["estimated_duration_min"] = minutes
+    with pytest.raises(ValueError, match="estimated_duration_min"):
+        validate_plan(p, state=LOW_STATE)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Kettlebell Swing",
+        "Back Extensions",
+        "Back Extension (Hyperextension)",
+        "Reverse Hyperextension",
+        "Rack Pull",
+        "Cable Pull Through",
+    ],
+)
+def test_every_posterior_chain_hinge_is_blocked_when_hamstrings_rest(name) -> None:
+    """Invariant 4 names these as hinges; the guard listed only the deadlift family."""
+    state = {"gates": {**HIGH_STATE["gates"], "forbid_muscles": ["hamstrings"]}}
+    with pytest.raises(GateViolation, match="hip-hinge"):
+        validate_plan(_plan(intensity="high", exercises=[_ex(name, None, "10")]), state=state)

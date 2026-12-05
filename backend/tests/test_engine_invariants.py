@@ -1151,6 +1151,22 @@ def test_a_capped_day_can_still_prescribe_a_stimulating_set() -> None:
                 "— the structural contradiction has come back"
             )
 
+    # The check above uses the ceiling's own formula, so it cannot catch the
+    # ceiling disagreeing with the FORWARD e1RM. Round trip instead: a set Rob
+    # logged at a day's own cap must fit under that day's ceiling. The forward
+    # path caps effective reps AFTER the RIR credit; an inverse that capped
+    # reps first put 200x12 @RPE 8 at a 190.9 lb moderate-day ceiling.
+    for intensity, rpe in (("low", 7.0), ("moderate", 8.0), ("high", 9.0)):
+        gates = {"max_intensity": intensity, "deload_required": False}
+        for reps in (8, 10, 12):
+            logged_kg = 90.0
+            e1rm_fwd = logged_kg * (1 + min(reps + min(10 - rpe, 3), 12) / 30)
+            ceiling = rpe_derived_ceiling_kg(e1rm_fwd, reps, gates)
+            assert ceiling >= logged_kg - 1e-6, (
+                f"{intensity}: {logged_kg}kg x{reps} @RPE {rpe} was logged at the "
+                f"day's cap but the ceiling is {ceiling:.1f}"
+            )
+
     # Monotonic in intensity (invariant 5 preserved), and HIGH still permits a
     # true top set: a PR against a stale e1RM is a genuine max effort.
     ceilings = [
