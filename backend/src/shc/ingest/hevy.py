@@ -19,7 +19,8 @@ from shc.training.session_notes import refresh_flags
 log = logging.getLogger(__name__)
 
 HEVY_BASE = "https://api.hevyapp.com"
-_PAGE_SIZE = 10  # Hevy default page size
+_PAGE_SIZE = 10  # Hevy's max for workouts, routines and events
+_TEMPLATE_PAGE_SIZE = 100  # exercise_templates allows 100
 
 
 # ── HTTP helpers ──────────────────────────────────────────────────────────────
@@ -95,7 +96,7 @@ async def sync_exercise_templates() -> int:
     page = 1
     total = 0
     while True:
-        data = await _get("/v1/exercise_templates", {"page": page, "pageSize": _PAGE_SIZE})
+        data = await _get("/v1/exercise_templates", {"page": page, "pageSize": _TEMPLATE_PAGE_SIZE})
         templates = data.get("exercise_templates", [])
         if not templates:
             break
@@ -465,6 +466,17 @@ async def _sync_workouts() -> dict[str, int]:
 # ── Push routine (SHC plan → Hevy) ───────────────────────────────────────────
 
 
+def _parse_rep_range(reps_str: str | int | None) -> dict[str, int] | None:
+    """Return Hevy's ``rep_range`` for an '8-12' style prescription, else None."""
+    if reps_str is None:
+        return None
+    m = re.fullmatch(r"\s*(\d+)\s*[-–]\s*(\d+)\s*", str(reps_str))
+    if not m:
+        return None
+    start, end = int(m[1]), int(m[2])
+    return {"start": start, "end": end} if start < end else None
+
+
 def _parse_reps(reps_str: str | int | None) -> int | None:
     """Parse reps field which may be '5', '5-8', '8-12', or an int."""
     if reps_str is None:
@@ -639,6 +651,7 @@ def _plan_to_hevy_exercises(plan: dict, templates: list[tuple[str, str]]) -> lis
             if duration is None and ex.get("duration_sec"):
                 duration = int(ex["duration_sec"])
             reps = None if duration is not None else _parse_reps(ex.get("reps"))
+            rep_range = None if duration is not None else _parse_rep_range(ex.get("reps"))
             weight_kg = ex.get("weight_kg")
             if weight_kg is None and ex.get("weight_lbs"):
                 weight_kg = round(ex["weight_lbs"] / 2.20462, 4)
@@ -664,7 +677,9 @@ def _plan_to_hevy_exercises(plan: dict, templates: list[tuple[str, str]]) -> lis
                         {
                             "type": "normal",
                             "weight_kg": weight_kg,
-                            "reps": reps,
+                            # A range goes in rep_range, so Hevy shows "6-8", not a flat 6.
+                            "reps": None if rep_range else reps,
+                            **({"rep_range": rep_range} if rep_range else {}),
                             "duration_seconds": duration,
                             "distance_meters": None,
                         }
