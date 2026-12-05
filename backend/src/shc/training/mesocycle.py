@@ -423,11 +423,11 @@ def volume_targets(
         # NULL, empty, a typo, a future value this build doesn't know — grows.
         return "maintain" if str(raw) == "maintain" else "grow"
 
-    def _mv(raw: object, mev: int) -> int:
+    def _mv(raw: object, mev: int) -> int | None:
         try:
             v = int(raw)  # type: ignore[arg-type]
         except (TypeError, ValueError):
-            return 2
+            return None
         # MV above MEV is incoherent (maintenance can't exceed the growth
         # minimum); clamp rather than let a bad row invert the landmarks.
         return max(0, min(v, mev))
@@ -435,12 +435,15 @@ def volume_targets(
     # Build two passes: global defaults first, then personal overrides.
     defaults: dict[str, VolumeTarget] = {}
     personal: dict[str, VolumeTarget] = {}
+    personal_mv: dict[str, int | None] = {}
     for mg, mev, mav, mrv, mid, mv_raw, tier_raw in rows:
-        vt_kwargs = {"mv": _mv(mv_raw, mev), "tier": _tier(tier_raw)}
+        mv = _mv(mv_raw, mev)
+        vt_kwargs = {"mv": 2 if mv is None else mv, "tier": _tier(tier_raw)}
         if mid == "":
             defaults[mg] = VolumeTarget(mg, mev, mav, mrv, source="population", **vt_kwargs)
         elif mid == (meso_id or ""):
             personal[mg] = VolumeTarget(mg, mev, mav, mrv, source="personal", **vt_kwargs)
+            personal_mv[mg] = mv
 
     targets: dict[str, VolumeTarget] = dict(defaults)
     for mg, vt in personal.items():
@@ -449,6 +452,11 @@ def volume_targets(
         # row that predates 0078 carries no tier, so inherit the default's
         # rather than silently promoting the muscle back to 'grow'.
         tier = vt.tier if vt.tier == "maintain" else (pop.tier if pop else vt.tier)
+        # Same for MV: a block's fit writes landmarks only, so a NULL mv_sets
+        # means "not fitted", not "2". Keep the dose set on the default row.
+        own_mv = personal_mv[mg]
+        if own_mv is None:
+            own_mv = min(pop.mv, vt.mev) if pop else vt.mv
         # Undertrained-fit guard. The fit measures HABIT, not physiology: MRV is
         # the P80 of weeks actually performed, so a muscle that has never been
         # trained hard can never be prescribed hard. Trigger: MRV at or below
@@ -476,7 +484,7 @@ def volume_targets(
             )
         else:
             targets[mg] = VolumeTarget(
-                mg, vt.mev, vt.mav, vt.mrv, source="personal", mv=vt.mv, tier=tier
+                mg, vt.mev, vt.mav, vt.mrv, source="personal", mv=own_mv, tier=tier
             )
     return targets
 

@@ -52,6 +52,30 @@ def test_block_starts_at_mev_not_at_the_curated_dose_range(conn) -> None:
     assert vt.mrv == 20
 
 
+def test_block_refit_keeps_the_maintenance_dose_rob_set(conn) -> None:
+    """A block's fitted row writes MEV/MAV/MRV only, so its mv_sets is NULL.
+
+    That NULL read as MV 2 and replaced the dose Rob set on the default row
+    (abs 4, lats 3) every time a new block refit the landmarks.
+    """
+    from shc.training.mesocycle import volume_targets
+
+    conn.execute("DELETE FROM muscle_volume_targets WHERE muscle_group = 'abs'")
+    conn.execute(
+        "INSERT INTO muscle_volume_targets "
+        "(muscle_group, mev_sets, mav_sets, mrv_sets, mesocycle_id, mv_sets, tier) "
+        "VALUES ('abs', 6, 12, 20, '', 4, 'maintain')"
+    )
+    conn.execute(
+        "INSERT INTO muscle_volume_targets "
+        "(muscle_group, mev_sets, mav_sets, mrv_sets, mesocycle_id) "
+        "VALUES ('abs', 6, 13, 20, 'm1')"
+    )
+    vt = volume_targets(conn, meso_id="m1")["abs"]
+    assert vt.source == "personal"
+    assert (vt.mv, vt.tier) == (4, "maintain")
+
+
 def test_healthy_fit_is_left_alone(conn) -> None:
     """The floor must not overwrite a genuine personal fit."""
     from shc.training.mesocycle import volume_targets
