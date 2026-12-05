@@ -1015,7 +1015,9 @@ def test_direct_inflation_of_a_held_muscle_is_still_rejected(conn) -> None:
 # ── #17: session size is the sets he finishes ───────────────────────────────
 
 
-def test_session_set_cap_counts_one_arm_sets_half() -> None:
+def test_session_set_cap_counts_one_arm_sets_in_full() -> None:
+    """Each arm's set takes a full set of session time, so the cap counts it as one
+    (the weekly muscle count still halves it, invariant 27)."""
     from shc.training.mesocycle import SESSION_SET_TARGET
 
     bilateral = [_ex(f"Lift {i}", 50, "8") for i in range(5)] + [_ex("Face Pull", 75, "8")]
@@ -1024,12 +1026,15 @@ def test_session_set_cap_counts_one_arm_sets_half() -> None:
     with pytest.raises(GateViolation, match="set cap"):
         validate_plan(over)
 
-    # A dose-week curl day: 11 one-arm curl sets count 5.5, so it fits beside 9 others.
-    curl_day = [_ex(f"Lift {i}", 50, "8") for i in range(3)] + [
+    curls = [
         {**_ex("Single Arm Dumbbell Curl (Right)", 30, "10"), "sets": 7},
         {**_ex("Single Arm Dumbbell Curl (Left)", 30, "10"), "sets": 4},
     ]
-    assert validate_plan(_plan(exercises=curl_day))
+    # 11 one-arm sets + 9 others = 20, over the cap; it passed when they counted 5.5.
+    with pytest.raises(GateViolation, match="set cap"):
+        validate_plan(_plan(exercises=[_ex(f"Lift {i}", 50, "8") for i in range(3)] + curls))
+    # 11 + 3 others = 14 fits.
+    assert validate_plan(_plan(exercises=[_ex("Lift 0", 50, "8")] + curls))
 
 
 # ── Holes found by the 2026-12-05 adversarial review ─────────────────────────

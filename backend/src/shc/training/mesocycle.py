@@ -184,7 +184,7 @@ def weekly_budget_block(conn: duckdb.DuckDBPyConnection, week_start: date) -> li
     lines = [
         "\n## WEEKLY DIRECT-SET BUDGET (Rob's allocation; use it to choose among muscles)",
         f"Write at most {SESSION_SET_TARGET} working sets, the amount he finishes (a one-arm "
-        "set counts half; the validator rejects more), and spend them on the largest "
+        "set counts in full; the validator rejects more), and spend them on the largest "
         "remaining lines first. Gates, rest locks, deloads and engine caps still "
         "win. On a capped day, do less rather than force the budget. Where it differs from the "
         "order or targets in the prescription below, the budget decides how sets are divided, "

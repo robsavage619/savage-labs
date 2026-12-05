@@ -1487,22 +1487,22 @@ _HINGE_PATTERNS = (
 )
 
 
-def _count_working_sets(plan: dict[str, Any]) -> float:
+def _count_working_sets(plan: dict[str, Any]) -> int:
     """Total prescribed working sets across all blocks (warmups excluded).
 
     Warmups live in the separate ``warmup`` key, so only ``blocks`` sets count
-    toward the session budget. A one-arm ``(Left)``/``(Right)`` set counts half,
-    as in the weekly volume count. A missing/garbage ``sets`` value contributes 0
-    rather than raising — schema validation already guards block/exercise shape.
+    toward the session budget. A one-arm ``(Left)``/``(Right)`` set counts in
+    full here: it costs a full set of session time, unlike the weekly muscle
+    volume count (invariant 27), where it is half. A missing/garbage ``sets``
+    value contributes 0 rather than raising — schema validation already guards
+    block/exercise shape.
     """
-    from shc.training.load_mechanics import set_weight
-
-    total = 0.0
+    total = 0
     for block in plan.get("blocks", []):
         for ex in block.get("exercises", []):
             n = ex.get("sets")
             if isinstance(n, (int, float)) and n > 0:
-                total += int(n) * set_weight(ex.get("name", ""))
+                total += int(n)
     return total
 
 
@@ -2329,9 +2329,9 @@ def validate_plan(
     working_sets = _count_working_sets(plan)
     if working_sets > SESSION_SET_TARGET:
         raise GateViolation(
-            f"Plan prescribes {working_sets:g} working sets, over the "
+            f"Plan prescribes {working_sets} working sets, over the "
             f"{SESSION_SET_TARGET}-set cap (the sets he finishes; a one-arm set "
-            "counts half). Cut maintenance work first; keep the emphasis lifts."
+            "counts in full). Cut maintenance work first; keep the emphasis lifts."
         )
     est_min = rec.get("estimated_duration_min")
     if est_min is not None and not _is_number(est_min):
@@ -2671,7 +2671,7 @@ def validate_plan(
                     if cap_sets is not None and _count_working_sets(plan) > cap_sets:
                         raise GateViolation(
                             f"Clinical relative contraindication: {cap_reason}. Plan has "
-                            f"{_count_working_sets(plan):g} working sets, over the cap of {cap_sets}."
+                            f"{_count_working_sets(plan)} working sets, over the cap of {cap_sets}."
                         )
 
             # Sports-science rep-range adherence: for a curated exercise, the
