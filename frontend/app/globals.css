@@ -1680,7 +1680,7 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
   .sl-shell :is(.tr-sess-name b, .tr-lrow-name b, .tr-held b) { white-space: normal; overflow: visible; }
   .sl-shell .td-ex-name { padding: 8px 0; }
   /* Tab bar: icon over label, the active surface lit. */
-  .sl-tabbar { padding-top: 0; background: color-mix(in oklch, var(--bg) 90%, transparent); }
+  .sl-tabbar { padding-top: 0; background: color-mix(in oklch, var(--bg) 98%, transparent); }
   .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 11px; letter-spacing: .06em; transition: color .2s, transform .12s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .sl-tab:active { transform: scale(0.92); }
   .sl-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(0.2, 0.8, 0.2, 1); }
