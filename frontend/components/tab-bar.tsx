@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { SURFACES } from "@/lib/sections";
-import { GlassLens } from "@/components/liquid-glass/glass-lens";
 
 /** Phone tab bar glyphs, one stroked path each on a 24px grid. */
 const TAB_ICON: Record<string, string> = {
@@ -19,27 +18,21 @@ const TAB_ICON: Record<string, string> = {
 /**
  * Phones only (CSS): the top tab row can't fit six surfaces at 390px.
  *
- * Lives in the root layout so it survives navigation; the glass lens only
- * travels if this element is not remounted per page.
- *
- * TRIAL: GlassLens finds its options by role="tab", so the links carry it even
- * though they navigate rather than switch a panel.
+ * Lives in the root layout so it is not rebuilt on every route change. The glass is plain CSS:
+ * a WebGL lens (vendored in components/liquid-glass, commit 1aecfa2) stuttered on the phone.
  */
 export function TabBar() {
   const path = usePathname();
   const current = SURFACES.find((s) => (s.route === "/" ? path === "/" : path.startsWith(s.route)));
 
   return (
-    <nav className="sl-tabbar" aria-label="Surfaces" data-glass-host role="tablist">
-      <GlassLens value={current?.id ?? null} />
+    <nav className="sl-tabbar" aria-label="Surfaces">
       {SURFACES.map((s) => {
         const active = s.id === current?.id;
         return (
           <Link
             key={s.id}
             href={s.route}
-            role="tab"
-            aria-selected={active}
             aria-current={active ? "page" : undefined}
             className="sl-tab no-tactile"
             onClick={(e) => {
@@ -49,7 +42,7 @@ export function TabBar() {
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            {active && <span aria-hidden data-glass-highlight="" className="sl-tab-lens" />}
+            {active && <span aria-hidden className="sl-tab-pill" />}
             <span className="sl-tab-body">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d={TAB_ICON[s.id]} />
