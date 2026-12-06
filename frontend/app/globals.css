@@ -1515,9 +1515,11 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
     font: 600 10px var(--font-data); letter-spacing: .12em; text-transform: uppercase;
     color: var(--text-faint); -webkit-tap-highlight-color: transparent;
   }
-  .sl-tab i { width: 20px; height: 3px; border-radius: 2px; background: transparent; transition: background .2s, box-shadow .2s; }
+  .sl-tabbar { isolation: isolate; }
+  .sl-tab-body { position: relative; z-index: 20; display: grid; justify-items: center; align-content: center; gap: 6px; }
+  .sl-tab-lens { position: absolute; inset: 2px 4px; border-radius: 999px; background: var(--card-hover); }
+  .sl-tabbar[data-glass-moving] .sl-tab-lens { opacity: 0; }
   .sl-tab[aria-current="page"] { color: var(--text-primary); }
-  .sl-tab[aria-current="page"] i { background: var(--sl-accent); box-shadow: 0 0 10px var(--sl-accent); }
   .sl-shell ~ .k-guide-toggle, .k-guide-toggle.k-guide-toggle { bottom: calc(80px + env(safe-area-inset-bottom)); }
   /* Body readings: name and age on one line, the age bar full width under them. */
   .sl-shell .bo-row { grid-template-columns: minmax(0, 1fr) max-content; gap: 8px 12px; padding: 12px 16px; }
@@ -1682,7 +1684,6 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
   .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 11px; letter-spacing: .06em; transition: color .2s, transform .12s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .sl-tab:active { transform: scale(0.92); }
   .sl-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .sl-tab i { position: absolute; top: 0; left: 50%; width: 28px; margin-left: -14px; height: 2px; border-radius: 0 0 2px 2px; }
   .sl-tab[aria-current="page"] { color: var(--sl-accent); }
   .sl-tab[aria-current="page"] svg { transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 6px color-mix(in oklch, var(--sl-accent) 55%, transparent)); }
 }
