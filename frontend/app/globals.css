@@ -1507,7 +1507,7 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     background: color-mix(in oklch, var(--bg) 84%, transparent);
-    backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
     border-top: 1px solid var(--hairline);
   }
   .sl-tab {
@@ -1515,16 +1515,9 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
     font: 600 10px var(--font-data); letter-spacing: .12em; text-transform: uppercase;
     color: var(--text-faint); -webkit-tap-highlight-color: transparent;
   }
-  .sl-tab-body { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 6px; }
-  /* Resting glass pill: a lit rim over a faint frosted fill. It jumps to the tapped tab on purpose. */
-  .sl-tab-pill {
-    position: absolute; inset: 2px 4px; border-radius: 999px;
-    background: linear-gradient(180deg, oklch(1 0 0 / 0.13), oklch(1 0 0 / 0.04));
-    border: 1px solid oklch(1 0 0 / 0.16);
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.22), 0 4px 14px oklch(0 0 0 / 0.35);
-    -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5);
-  }
+  .sl-tab i { width: 20px; height: 3px; border-radius: 2px; background: transparent; transition: background .2s, box-shadow .2s; }
   .sl-tab[aria-current="page"] { color: var(--text-primary); }
+  .sl-tab[aria-current="page"] i { background: var(--sl-accent); box-shadow: 0 0 10px var(--sl-accent); }
   .sl-shell ~ .k-guide-toggle, .k-guide-toggle.k-guide-toggle { bottom: calc(80px + env(safe-area-inset-bottom)); }
   /* Body readings: name and age on one line, the age bar full width under them. */
   .sl-shell .bo-row { grid-template-columns: minmax(0, 1fr) max-content; gap: 8px 12px; padding: 12px 16px; }
@@ -1685,10 +1678,17 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
   .sl-shell :is(.tr-sess-name b, .tr-lrow-name b, .tr-held b) { white-space: normal; overflow: visible; }
   .sl-shell .td-ex-name { padding: 8px 0; }
   /* Tab bar: icon over label, the active surface lit. */
-  .sl-tabbar { padding-top: 0; background: color-mix(in oklch, var(--bg) 92%, transparent); }
-  .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 11px; letter-spacing: .06em; }
-  .sl-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .sl-tabbar { padding-top: 0; background: color-mix(in oklch, var(--bg) 90%, transparent); }
+  .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 11px; letter-spacing: .06em; transition: color .2s, transform .12s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .sl-tab:active { transform: scale(0.92); }
+  .sl-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .sl-tab i { position: absolute; top: 0; left: 50%; width: 28px; margin-left: -14px; height: 2px; border-radius: 0 0 2px 2px; }
   .sl-tab[aria-current="page"] { color: var(--sl-accent); }
+  .sl-tab[aria-current="page"] svg { transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 6px color-mix(in oklch, var(--sl-accent) 55%, transparent)); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .sl-tab, .sl-tab svg { transition: none; }
+  .sl-tab:active { transform: none; }
 }
 /* Touch: small controls keep their look but answer across a 44px band. */
 @media (pointer: coarse) {
