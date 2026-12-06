@@ -1681,15 +1681,13 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
   .sl-shell .td-ex-name { padding: 8px 0; }
   /* Tab bar: icon over label, the active surface lit. */
   .sl-tabbar { padding-top: 0; background: color-mix(in oklch, var(--bg) 98%, transparent); }
-  .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 11px; letter-spacing: .06em; transition: color .2s, transform .12s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .sl-tab:active { transform: scale(0.92); }
-  .sl-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 11px; letter-spacing: .06em; }
+  .sl-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .sl-tab[aria-current="page"] { color: var(--sl-accent); }
-  .sl-tab[aria-current="page"] svg { transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 6px color-mix(in oklch, var(--sl-accent) 55%, transparent)); }
-}
-@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
-  .sl-tab, .sl-tab svg { transition: none; }
-  .sl-tab:active { transform: none; }
+  /* GlassLens contract: no transitions, transforms or filters on the options (the lens re-reads
+     their boxes and paints their glyphs itself), and the selected label reads as unselected
+     while the lens is away from it. */
+  .sl-tabbar[data-glass-traveling] .sl-tab[aria-selected="true"] { color: var(--text-faint); }
 }
 /* Touch: small controls keep their look but answer across a 44px band. */
 @media (pointer: coarse) {
