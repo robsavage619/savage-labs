@@ -921,3 +921,12 @@ def test_brief_leaves_job_runner_heartbeats_out_of_the_notebook(conn) -> None:
     assert {n["author"] for n in research.brief(conn)["notebook"]} == {"analyst"}
     assert len(research.notebook(conn)) == 4
     assert len(research.notebook(conn, 2, exclude_authors=("job-runner",))) == 1
+
+
+def test_notebook_route_leaves_out_excluded_authors(conn, monkeypatch) -> None:
+    from shc.api.routers import research as router
+
+    monkeypatch.setattr(router, "_read", lambda fn, *args: fn(conn, *args))
+    research.note(conn, "methodologist", "review", "Approved")
+    research.note(conn, "job-runner", "note", "lab job started")
+    assert [e["author"] for e in router.list_notebook(1, ["job-runner"])] == ["methodologist"]

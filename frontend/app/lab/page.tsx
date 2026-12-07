@@ -60,7 +60,7 @@ export default function LabPage() {
               <Block id="lanes" n="00" kicker="Studies on you" title="What is running, at every cadence" lede="One live study per lane: a day, a lift session, a month. Approved studies wait for their lane.">
                 <LaneBoard />
               </Block>
-              <Block id="team" explain={<TeamExplain />} n="01" kicker="The researchers" title="Who is studying you, and what they're chasing" lede="Four specialists with their own interests, each keeping an agenda of open leads it updates every week.">
+              <Block id="team" explain={<TeamExplain />} n="01" kicker="The researchers" title="Who is studying you, and what they're chasing" lede="Four specialists with their own interests, each keeping an agenda of open leads it updates every fourth day.">
                 <TeamRoom />
               </Block>
               <Block id="forecast" explain={<ForecastExplain />} n="02" kicker="Forecast desk" title="Can the team predict you?">

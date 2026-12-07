@@ -1559,7 +1559,7 @@ export const api = {
     get<ForecastPreview>(`/api/research/forecast/preview${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchMisses: (metric?: string) => get<ForecastMisses>(`/api/research/misses${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchFeatures: () => get<FeatureInfo[]>("/api/research/features"),
-  researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}`),
+  researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */
   experimentPriors: () =>
     get<{ experiment_id: string; prior_key: string; effect: number; effect_ci_low: number | null; effect_ci_high: number | null; outcome_metric: string }[]>(

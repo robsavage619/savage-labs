@@ -30,10 +30,10 @@ const Skel = ({ h }: { h: number }) => <div className="ts-skeleton" style={{ hei
 // ── Masthead and roster ─────────────────────────────────────────────────────
 
 const ROLES = [
-  { key: "specialists", name: "Specialists", does: "Four researchers chasing their own leads", cadence: "One a day, Mon–Thu", maxAgeH: 100, authors: ["hypertrophy", "recovery", "conditioning", "metabolic", "analyst"] },
+  { key: "specialists", name: "Specialists", does: "Four researchers chasing their own leads", cadence: "One a day", maxAgeH: 36, authors: ["hypertrophy", "recovery", "conditioning", "metabolic", "analyst"] },
   { key: "methodologist", name: "Methodologist", does: "Reviews every proposal and new measure blind", cadence: "After each specialist", maxAgeH: 100, authors: ["methodologist"] },
-  { key: "forecaster", name: "Forecaster", does: "Bets on each morning before it happens", cadence: "Nightly 04:50", maxAgeH: 36, authors: ["forecaster"] },
-  { key: "runner", name: "Runner", does: "Re-runs every live question", cadence: "Nightly 04:50", maxAgeH: 36, authors: ["nightly", "runner"] },
+  { key: "forecaster", name: "Forecaster", does: "Bets on each morning before it happens", cadence: "Nightly 04:50", maxAgeH: 36 },
+  { key: "runner", name: "Runner", does: "Re-runs every live question", cadence: "Nightly 04:50", maxAgeH: 36 },
 ] as const;
 
 /** Outcomes the goals are judged on that have stopped arriving. */
@@ -54,7 +54,8 @@ export function Masthead() {
   const notes = useNotes();
   const hyps = useHyps();
   const beliefs = useBeliefs();
-  const last = (authors: readonly string[]) => notes.data?.find((n) => authors.includes(n.author.toLowerCase()))?.written_at;
+  // The nightly job writes a note only when it has something to say; its backtest row is written every run.
+  const nightly = useQuery({ queryKey: ["research-forecast", HRV], queryFn: () => api.researchForecast(), staleTime: STALE });
   // Until the questions load, a count is unknown, not zero: "0 questions live" read as an empty lab.
   const h = hyps.data;
   const count = (keep: (x: NonNullable<typeof h>[number]) => boolean) => (h ? h.filter(keep).length : "–");
@@ -70,7 +71,7 @@ export function Masthead() {
       <div className="lf-mast-l">
         <span className="lf-eyebrow">The Lab · research floor</span>
         <h1>Learning you, one question at a time.</h1>
-        <p>A four-agent research team works your data every week: it proposes questions, reviews them blind, runs what survives, and is graded on whether it can predict your next morning.</p>
+        <p>A four-agent research team works your data every day: it proposes questions, reviews them blind, runs what survives, and is graded on whether it can predict your next morning.</p>
         <div className="lf-stats">
           {stats.map((s) => (
             <div key={s.l}>
@@ -83,7 +84,8 @@ export function Masthead() {
       </div>
       <ol className="lf-roster">
         {ROLES.map((r, i) => {
-          const at = last(r.authors);
+          const byJob = !("authors" in r);
+          const at = byJob ? nightly.data?.backtest?.run_at : notes.data?.find((n) => (r.authors as readonly string[]).includes(n.author.toLowerCase()))?.written_at;
           const late = at ? now - new Date(at).getTime() > r.maxAgeH * 3600e3 : false;
           return (
             <motion.li key={r.key} initial={{ opacity: 0.001, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 * i, duration: 0.5, ease }}>
@@ -94,7 +96,7 @@ export function Masthead() {
               </div>
               <small>
                 <i className={at ? (late ? "late" : "on") : ""} />
-                {at ? `last ${when(at)}` : notes.data ? "not yet run" : "loading"}
+                {at ? `last ${when(at)}` : (byJob ? nightly.data : notes.data) ? "not yet run" : "loading"}
                 <em className={late ? "late" : ""}>{late ? `Overdue · ${r.cadence}` : r.cadence}</em>
               </small>
             </motion.li>
@@ -579,7 +581,7 @@ export function Threads() {
           </article>
         );
       })}
-      {threads.length === 0 && <p className="lf-quiet">No exchanges yet. A specialist runs each day, Monday to Thursday.</p>}
+      {threads.length === 0 && <p className="lf-quiet">No exchanges yet. A specialist runs each day.</p>}
     </div>
   );
 }

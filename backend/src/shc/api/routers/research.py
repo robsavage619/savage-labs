@@ -105,8 +105,10 @@ async def put_roadmap(body: dict[str, Any]) -> dict:
 
 
 @router.get("/research/notebook")
-def list_notebook(limit: int = Query(50, ge=1, le=500)) -> list[dict]:
-    return _read(research.notebook, limit)
+def list_notebook(
+    limit: int = Query(50, ge=1, le=500), exclude: list[str] = Query([])
+) -> list[dict]:
+    return _read(research.notebook, limit, tuple(exclude))
 
 
 @router.post("/research/beliefs", dependencies=[Depends(require_admin_key)])
