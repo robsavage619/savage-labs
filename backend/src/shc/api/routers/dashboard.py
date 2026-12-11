@@ -1239,7 +1239,8 @@ async def insights() -> list[dict]:
     try:
         vo2_rows = conn2.execute(
             "SELECT ts::DATE AS day, AVG(value_num) AS v FROM measurements "
-            "WHERE metric = 'vo2_max' GROUP BY day ORDER BY day"
+            "WHERE metric = ? AND value_num > 20 GROUP BY day ORDER BY day",
+            [vo2_metric(conn2)],
         ).fetchall()
         wt_rows = conn2.execute(
             "SELECT ts::DATE AS day, AVG(value_num) AS kg FROM measurements "

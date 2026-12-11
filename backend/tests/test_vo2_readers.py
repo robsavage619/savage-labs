@@ -44,6 +44,21 @@ def test_the_cardio_prescription_anchors_on_whoop_and_never_blends(
 
 
 @pytest.mark.asyncio
+async def test_the_vo2_insight_reads_the_same_series_as_the_chart(
+    conn: duckdb.DuckDBPyConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Apple's feed stopped; the insight must not quote its last value as current."""
+    monkeypatch.setattr(dashboard, "get_read_conn", lambda: conn.cursor())
+    for i, v in enumerate([60.0, 58.0, 57.0, 56.0, 55.0, 55.0, 54.0, 54.0, 53.0, 53.5]):
+        _add(conn, metrics.APPLE_VO2_METRIC, 400 - i * 30, v)
+    for i, v in enumerate([39.0, 38.0, 37.0, 36.0, 35.0, 34.0, 33.0, 33.0, 32.0, 32.0]):
+        _add(conn, metrics.WHOOP_VO2_METRIC, 70 - i * 7, v)
+    vo2 = [i for i in await dashboard.insights() if i["headline"].startswith("VO₂ max")]
+    assert len(vo2) == 1
+    assert vo2[0]["body"].startswith("Current 32.0 vs peak 39.0")
+
+
+@pytest.mark.asyncio
 async def test_the_body_chart_serves_whoop_and_says_so(
     conn: duckdb.DuckDBPyConnection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
