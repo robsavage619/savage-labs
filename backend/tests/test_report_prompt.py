@@ -67,6 +67,15 @@ def test_prompt_points_at_the_canonical_schema() -> None:
     assert "/api/workout/context" in _PROMPT
 
 
+def test_prompt_goal_is_hypertrophy_not_dupr() -> None:
+    """Pickleball is logged load only; the report must not chase a DUPR target."""
+    goal = _PROMPT[_PROMPT.index("Goal:") :].split("\n- **", 1)[0]
+    assert "build muscle" in goal
+    assert "strict" in goal and "recomp" in goal
+    assert "__DUPR_GOAL__" not in _PROMPT
+    assert "DUPR doubles" not in _PROMPT
+
+
 def test_canonical_schema_heading_still_exists() -> None:
     """The pointer only works while the heading it names is really there."""
     assert SCHEMA_HEADING in pathlib.Path(workout_planner.__file__).read_text()

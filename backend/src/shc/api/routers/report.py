@@ -15,7 +15,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from shc.api.deps import require_admin_key
-from shc.api.routers.training import dupr_rating
 from shc.db.schema import get_read_conn, write_ctx
 from shc.ingest import hevy, whoop
 from shc.metrics import compute_daily_state
@@ -214,9 +213,13 @@ read after a 409 instead of before the first exercise.
 - **Patterns** — noteworthy items from /insights + correlations (omit if none).
 - **Training call + next session** — call (Push/Train/Maintain/Easy/Rest) + the session
   from workout/context (timing-aware), respecting gates. Rob is 40 and training to peak
-  athletic form — not maintaining, PEAKING. Goal: __DUPR_GOAL__, concurrent strength +
-  size (not generic recomp). He refuses to let age set the ceiling; your job is to
-  design sessions that honor that. Push hard when gates allow.
+  athletic form — not maintaining, PEAKING. Goal: build muscle (hypertrophy is the
+  primary objective, driven per muscle through its volume landmarks) under a strict
+  recomp at maintenance calories, with extra volume on the emphasis muscles that
+  workout/context names. Cardio supports the lifting and never displaces it.
+  Pickleball counts only as logged leg and conditioning load: never set a DUPR or
+  court goal. He refuses to let age set the ceiling; your job is to design sessions
+  that honor that. Push hard when gates allow.
   Cite vault notes.
 - **Health story** — knowledgeable-friend narrative tying it together.
 
@@ -250,29 +253,10 @@ Remember: also POST the structured workout to /api/workout/plan (above).
 """
 
 
-def _dupr_goal_clause() -> str:
-    """Render the DUPR goal from the live synced rating, not a hardcoded absolute.
-
-    A static "4.5 → 5.0" drifted years away from the real rating and made every
-    narrative claim a goal Rob is nowhere near. Reuses the training router's
-    target so the report prompt and the goal scorecard can never disagree.
-    """
-    try:
-        rating = dupr_rating()
-        current = (rating.get("current") or {}).get("doubles")
-        target = rating.get("target_doubles")
-    except Exception as exc:  # a goal line must never break the prompt
-        log.warning("dupr goal clause failed: %s", exc)
-        return "raise DUPR doubles pickleball rating"
-    if current is None or target is None:
-        return "raise DUPR doubles pickleball rating"
-    return f"{current:.3f} → {target:.2f} DUPR doubles pickleball"
-
-
 @router.get("/daily/report/prompt")
 async def daily_report_prompt() -> dict:
     """Return the single prompt that generates the whole daily report."""
-    return {"prompt": _PROMPT.replace("__DUPR_GOAL__", _dupr_goal_clause())}
+    return {"prompt": _PROMPT}
 
 
 class SectionIn(BaseModel):
