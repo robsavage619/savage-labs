@@ -1,0 +1,64 @@
+"use client";
+
+import { Suspense } from "react";
+import { useToday } from "../_components/use-today";
+import { stamp } from "../_components/format";
+import { Day, Decision, Needs, Promises, TeamFlow } from "../_components/today-parts";
+
+function Since({ s }: { s: NonNullable<ReturnType<typeof useToday>["state"]>["since"] }) {
+  if (s.state !== "valid") return null;
+  return (
+    <details className="st-secondary-only">
+      <summary className="st-sub">{s.label}</summary>
+      {s.resume_note && <p>Resume note: {s.resume_note}</p>}
+      {[["Needs a decision", s.need_decision], ["Moved forward", s.moved_forward]].map(([h, list]) => (
+        <div key={h as string}><h3 className="st-meta">{h as string}</h3>
+          <ul>{(list as typeof s.need_decision).map((c) => <li key={c.text}>{c.text}</li>)}</ul></div>
+      ))}
+      <h3 className="st-meta">Still waiting</h3>
+      <ul>{s.still_waiting.map((w) => <li key={w.entity_id}>{w.text}</li>)}</ul>
+    </details>
+  );
+}
+
+function TodayBody() {
+  const { state, q } = useToday();
+  if (q.isError) return <p className="st-err" role="alert">Could not load the sample data. Is the API running?</p>;
+  if (!state) return <p className="st-sub" role="status">Loading sample data…</p>;
+  const warn = !state.sources.all_current;
+  return (
+    <>
+      <div className="st-titlerow">
+        <h1 className="st-h1">Today</h1>
+        <p className="st-stamp">{stamp(state)}</p>
+      </div>
+      {warn && (
+        <p className="st-warn" role="status">
+          {state.sources.line}. {state.sources.rows.filter((r) => r.warning).map((r) => r.warning).join(" · ")}
+        </p>
+      )}
+      <div className="st-grid">
+        <div className="st-decision-area">
+          <p className="st-nowline">{state.agenda.headline}</p>
+          {state.primary ? (
+            <Decision state={state} a={state.primary} />
+          ) : (
+            <section className="st-decision"><div className="st-track" aria-hidden="true" />
+              <h2 className="st-dtitle">{state.empty_text ?? "Nothing needs you"}</h2>
+            </section>
+          )}
+          <Since s={state.since} />
+        </div>
+        <div className="st-day-area"><Day state={state} /></div>
+        <div className="st-needs-area"><Needs state={state} /></div>
+        <div className="st-promises-area"><Promises state={state} /></div>
+      </div>
+      <TeamFlow state={state} />
+      {state.since.state === "first_run" && <p className="st-meta">{state.since.label}</p>}
+    </>
+  );
+}
+
+export default function TodayPage() {
+  return <Suspense fallback={<p className="st-sub">Loading…</p>}><TodayBody /></Suspense>;
+}
