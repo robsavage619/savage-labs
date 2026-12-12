@@ -1,60 +1,13 @@
 "use client";
 
-/**
- * ⌘K palette over the section manifest.
- *
- * ~40 panels across 4 surfaces is past the point where a tab bar can make
- * anything findable, so the answer to "where did X go" is search. This reads
- * `lib/sections.ts` — the same list the pages render from — so a result can
- * never point at a section that isn't there.
- */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SECTIONS, SURFACES, hrefFor, type Section, type Surface } from "@/lib/sections";
+import { SECTIONS, SURFACES, hrefFor, type Section } from "@/lib/sections";
+import { searchSections } from "@/lib/section-search";
 
 function reducedMotion(): boolean {
   return typeof window !== "undefined"
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** Do the chars of `needle` appear in `hay`, in order? */
-function subsequence(hay: string, needle: string): boolean {
-  if (needle.length === 0) return true;
-  let i = 0;
-  for (let h = 0; h < hay.length; h++) {
-    if (hay[h] === needle[i] && ++i === needle.length) return true;
-  }
-  return false;
-}
-
-/**
- * Higher is a better match. Ordering matters more than the absolute numbers:
- * an exact prefix on the label beats a keyword hit beats a loose subsequence,
- * so typing "vol" leads with Volume rather than with whatever merely contains
- * a v, an o and an l.
- */
-function score(section: Section, surfaceLabel: string, q: string): number {
-  const label = section.label.toLowerCase();
-  const keywords = (section.keywords ?? []).map((k) => k.toLowerCase());
-  const surface = surfaceLabel.toLowerCase();
-
-  if (label.startsWith(q)) return 100;
-  if (label.includes(q)) return 80;
-  if (keywords.some((k) => k.startsWith(q))) return 65;
-  if (keywords.some((k) => k.includes(q))) return 55;
-  if (surface.startsWith(q)) return 45;
-  if (surface.includes(q)) return 40;
-
-  const tight = q.replace(/\s+/g, "");
-  if (subsequence(label.replace(/\s+/g, ""), tight)) return 25;
-  if (subsequence([label, ...keywords, surface].join("").replace(/\s+/g, ""), tight)) return 10;
-  return 0;
-}
-
-interface Group {
-  surface: Surface;
-  items: Section[];
 }
 
 export function CommandPalette() {
@@ -69,23 +22,7 @@ export function CommandPalette() {
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const restoreFocusTo = useRef<HTMLElement | null>(null);
 
-  const groups: Group[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const out: Group[] = [];
-    for (const surface of SURFACES) {
-      const inSurface = SECTIONS.filter((s) => s.surface === surface.id);
-      const items = q
-        ? inSurface
-            .map((s) => ({ s, n: score(s, surface.label, q) }))
-            .filter((r) => r.n > 0)
-            .sort((a, b) => b.n - a.n)
-            .map((r) => r.s)
-        : inSurface;
-      if (items.length > 0) out.push({ surface, items });
-    }
-    return out;
-  }, [query]);
-
+  const groups = useMemo(() => searchSections(query, SECTIONS, SURFACES), [query]);
   const flat: Section[] = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
   const close = useCallback(() => {
@@ -140,14 +77,12 @@ export function CommandPalette() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     inputRef.current?.focus();
-    if (reducedMotion()) setShown(true);
-    else requestAnimationFrame(() => setShown(true));
+    const frame = requestAnimationFrame(() => setShown(true));
     return () => {
+      cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
     };
   }, [open]);
-
-  useEffect(() => setActive(0), [query]);
 
   // Keep the highlight in view as the arrows walk past the fold.
   useEffect(() => {
@@ -236,17 +171,22 @@ export function CommandPalette() {
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
             onKeyDown={onFieldKey}
-            placeholder="Search sections…"
+            placeholder="Search sections or try “Lab trials”"
             aria-label="Search sections"
+            role="combobox"
+            aria-expanded={open}
             aria-autocomplete="list"
             aria-controls="command-palette-results"
             aria-activedescendant={flat[active] ? `command-palette-opt-${flat[active].id}` : undefined}
             spellCheck={false}
             autoComplete="off"
-            className="flex-1 bg-transparent border-0 outline-none"
-            style={{ color: "var(--text-primary)", fontSize: "15px" }}
+            className="min-w-0 flex-1 bg-transparent border-0 outline-none"
+            style={{ color: "var(--text-primary)", fontSize: "16px" }}
           />
           <kbd
             className="shrink-0 px-1.5 py-0.5"
