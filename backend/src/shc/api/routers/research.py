@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from shc import periods, research, research_coverage, schedules, shadow
+from shc import periods, research, research_coverage, research_director, schedules, shadow
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
 
@@ -352,3 +352,16 @@ def research_periods(
         )
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+
+
+@router.get("/research/director")
+def director() -> dict:
+    """Research Director: ranked candidates, parked designs, waiting studies. Read-only."""
+    return _read(research_director.build)
+
+
+@router.post("/research/director/weekly", dependencies=[Depends(require_admin_key)])
+async def director_weekly() -> dict:
+    """Write this ISO week's Director note to the notebook (once per week)."""
+    async with write_ctx() as conn:
+        return research_director.record_weekly(conn)

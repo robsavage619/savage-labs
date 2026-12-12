@@ -11,6 +11,7 @@ import { EffectForest, HrvDrivers, PriorsShelf, ScorecardBullets, TrialProgress 
 import { CoverageAudit } from "@/components/lab-coverage";
 import { ShadowCompare } from "@/components/lab-shadow";
 import { LabScenarios } from "@/components/lab-scenarios";
+import { LabDirector } from "@/components/lab-director";
 import { LabHistory } from "@/components/lab-history";
 import { LabProfile } from "@/components/lab-profile";
 import { LabExperiments } from "@/components/lab-experiments";
@@ -22,7 +23,7 @@ import { BeliefsExplain, CoverageExplain, ExplainButton, ForecastExplain, Misses
 
 // Sections that live on the Trials & instruments tab: a deep link to any of
 // them (from the command palette) opens that tab.
-const INSTRUMENT_IDS = new Set(["instruments", "trial-progress", "effects", "priors", "engine-bullets", "hrv-drivers", "trials", "signals", "autonomic", "engine", "subject", "coverage-audit", "history"]);
+const INSTRUMENT_IDS = new Set(["instruments", "trial-progress", "effects", "priors", "engine-bullets", "hrv-drivers", "trials", "signals", "autonomic", "engine", "subject", "coverage-audit", "history", "director"]);
 
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -206,6 +207,9 @@ export default function LabPage() {
               </Panel>
               <Panel id="history" span={4} title="Biological time travel" question="How does one period compare with another, and where is the data thin?" bare>
                 <LabHistory />
+              </Panel>
+              <Panel id="director" span={4} title="Research Director" question="What could the lab ask next, and what stops it." bare>
+                <LabDirector />
               </Panel>
             </Section>
             </div>

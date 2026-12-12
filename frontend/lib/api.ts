@@ -1202,6 +1202,41 @@ export interface PeriodsReport {
   };
 }
 
+export type DirectorScore = { value: number; uncertainty: number; decision: number; feasibility: number; novelty: number; goal: string; goal_weight: number };
+export type DirectorEffort = { frequency_per_week: number | null; projected_minutes: number | null; expected_date: string | null; applicable_basis: string };
+export type DirectorItem = {
+  slug: string;
+  kind: "hypothesis" | "lead" | "study";
+  score: DirectorScore | null;
+  effort?: DirectorEffort | null;
+  blocker?: string | null;
+  what_would_change?: string;
+  evidence_needed?: string;
+  draft_request?: string;
+  lifecycle_ids: string[];
+  advisory_gate?: string;
+  queue_position?: number;
+  lane?: { promotable_now: boolean; why: string };
+};
+export interface DirectorReport {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  counts: { raw: number; eligible: number; excluded_by_reason: Record<string, number>; independent_units: number };
+  data: {
+    top: DirectorItem[];
+    parked: DirectorItem[];
+    needs_design: DirectorItem[];
+    waiting_studies: DirectorItem[];
+    running: { lane: string; slug: string; started_on: string }[];
+    monthly_block: { state: string; slug: string };
+    repeats: { slug: string; repeats: string; reason: string }[];
+    history: { slug: string; status: string; reason: string }[];
+    week_key: string;
+  };
+}
+
 export interface CoverageReport {
   as_of: string;
   generated_at: string;
@@ -1772,6 +1807,7 @@ export const api = {
     if (p.metric === "weekly_e1rm" && p.exercise.trim()) q.set("exercise", p.exercise.trim());
     return get<PeriodsReport>(`/api/research/periods?${q}`);
   },
+  researchDirector: () => get<DirectorReport>("/api/research/director"),
   researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),
   researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */
