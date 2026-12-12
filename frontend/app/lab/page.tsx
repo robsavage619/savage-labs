@@ -105,10 +105,8 @@ export default function LabPage() {
           ) : tab === "scenarios" ? (
             <>
               <LabScenarios />
-              <div className="k-page">
-                <Panel id="twin" span={4} title="Digital twin" question="What do two repeating schedules cost in time over up to 12 weeks?" bare>
-                  <LabTwin />
-                </Panel>
+              <div className="mt-4">
+                <LabTwin />
               </div>
             </>
           ) : (
