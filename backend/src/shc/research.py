@@ -640,9 +640,24 @@ def _muscles(conn: duckdb.DuckDBPyConnection) -> list[str]:
     ]
 
 
+COVERAGE_WINDOW_DAYS = 90
+
+
+def window_coverage(s: dict[date, float], today: date, days: int = COVERAGE_WINDOW_DAYS) -> dict:
+    """Unique valid dates in [today-days+1, today]; future dates never count."""
+    valid = [d for d in s if d <= today]
+    recent = sum(1 for d in valid if d >= today - timedelta(days=days - 1))
+    last = max(valid) if valid else None
+    return {
+        "first": str(min(valid)) if valid else None,
+        "last": str(last) if last else None,
+        "days": len(valid),
+        "coverage_90d_pct": round(100 * recent / days),
+        "stale": last is None or (today - last).days > 7,
+    }
+
+
 def _entry(f: Feature, s: dict[date, float], today: date) -> dict:
-    recent = sum(1 for d in s if d >= today - timedelta(days=90))
-    last = max(s) if s else None
     return {
         "name": f.name,
         "label": f.label,
@@ -650,11 +665,7 @@ def _entry(f: Feature, s: dict[date, float], today: date) -> dict:
         "timing": f.timing,
         "source": f.source,
         "goal": goal_of(f.name),
-        "first": str(min(s)) if s else None,
-        "last": str(last) if last else None,
-        "days": len(s),
-        "coverage_90d_pct": round(100 * recent / 90),
-        "stale": last is None or (today - last).days > 7,
+        **window_coverage(s, today),
     }
 
 

@@ -15,7 +15,7 @@ import json
 import logging
 import re
 import threading
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -472,7 +472,6 @@ def custom_dictionary(conn: duckdb.DuckDBPyConnection) -> list[dict]:
         except (ValueError, SqlGuardError) as exc:
             log.warning("custom feature %s failed: %s", name, exc)
             s = {}
-        last = max(s) if s else None
         out.append(
             {
                 "name": name,
@@ -481,13 +480,7 @@ def custom_dictionary(conn: duckdb.DuckDBPyConnection) -> list[dict]:
                 "timing": timing,
                 "source": f"custom ({owner})",
                 "goal": research.goal_of(name, conn),
-                "first": str(min(s)) if s else None,
-                "last": str(last) if last else None,
-                "days": len(s),
-                "coverage_90d_pct": round(
-                    100 * sum(1 for d in s if d >= today - timedelta(days=90)) / 90
-                ),
-                "stale": last is None or (today - last).days > 7,
+                **research.window_coverage(s, today),
             }
         )
     return out

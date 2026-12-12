@@ -930,3 +930,21 @@ def test_notebook_route_leaves_out_excluded_authors(conn, monkeypatch) -> None:
     research.note(conn, "methodologist", "review", "Approved")
     research.note(conn, "job-runner", "note", "lab job started")
     assert [e["author"] for e in router.list_notebook(1, ["job-runner"])] == ["methodologist"]
+
+
+def test_window_coverage_counts_unique_valid_dates_in_window() -> None:
+    today = date(2026, 6, 30)
+    full = {today - timedelta(days=i): 1.0 for i in range(91)}  # 91 dates, one before window
+    full[today + timedelta(days=1)] = 1.0  # tomorrow is not a valid reading
+    c = research.window_coverage(full, today)
+    assert c["coverage_90d_pct"] == 100
+    assert c["last"] == str(today) and c["days"] == 91
+    assert research.window_coverage({today + timedelta(days=3): 1.0}, today) == {
+        "first": None,
+        "last": None,
+        "days": 0,
+        "coverage_90d_pct": 0,
+        "stale": True,
+    }
+    edge = {today - timedelta(days=90): 1.0, today - timedelta(days=89): 1.0}
+    assert research.window_coverage(edge, today)["coverage_90d_pct"] == 1
