@@ -300,6 +300,25 @@ class LoadableGrids:
         # bound where it is rather than invent one (see `snap`'s below-min case).
         return lbs
 
+    def snap_within(self, name: str, lbs: float, max_lbs: float) -> Snap | None:
+        """Closest legal notch to ``lbs`` that does not exceed ``max_lbs``, or None.
+
+        The ceiling-aware snap: nearest-notch rounding can land above a load the
+        validator just approved, so a bound that must hold is applied here. Ties
+        already resolve downward in :meth:`snap`. ``None`` means no legal notch
+        exists at or under the bound (a non-positive bound), which the caller must
+        surface rather than guess.
+        """
+        if max_lbs <= 0:
+            return None
+        snap = self.snap(name, lbs)
+        if snap.weight_lbs <= max_lbs + _TRIVIAL_LB:
+            return snap
+        down = self.snap_down(name, max_lbs)
+        if down <= 0 or down > max_lbs + _TRIVIAL_LB:
+            return None
+        return Snap(name, down, lbs, "snapped down to stay within the validated ceiling")
+
     def snap_up(self, name: str, lbs: float) -> float:
         """Lowest loadable notch at or above ``lbs`` — for a suggested TARGET load.
 

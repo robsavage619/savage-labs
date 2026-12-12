@@ -294,6 +294,7 @@ def _detrained_muscles(
     conn: duckdb.DuckDBPyConnection,
     targets: Mapping[str, VolumeTarget],
     weeks: int = _MAINTENANCE_LOOKBACK_WEEKS,
+    today: date | None = None,
 ) -> set[str]:
     """Muscles whose recent DIRECT work was too thin to have accumulated fatigue.
 
@@ -303,7 +304,7 @@ def _detrained_muscles(
     the bar for both tiers. Under-training a grow muscle between MV and MEV can
     still leave it fatigued, so only a sub-maintenance dose reads as absence.
     """
-    this_week = _iso_week_start(date.today())
+    this_week = _iso_week_start(today or date.today())
     closed = [this_week - timedelta(weeks=i) for i in range(weeks - 1, 0, -1)]
     try:
         direct = direct_sets_by_week(conn, closed[0])
@@ -319,15 +320,20 @@ def _detrained_muscles(
     return out
 
 
-def _recent_soreness(conn: duckdb.DuckDBPyConnection, days: int = 7) -> dict[str, float]:
+def _recent_soreness(
+    conn: duckdb.DuckDBPyConnection, days: int = 7, today: date | None = None
+) -> dict[str, float]:
     """Mean per-muscle soreness severity over the last ``days`` check-ins."""
     rows = conn.execute(
         """
         SELECT muscle_soreness
         FROM daily_checkin
-        WHERE date >= ? AND muscle_soreness IS NOT NULL
+        WHERE date >= ? AND date <= ? AND muscle_soreness IS NOT NULL
         """,
-        [(date.today() - timedelta(days=days)).isoformat()],
+        [
+            ((today or date.today()) - timedelta(days=days)).isoformat(),
+            (today or date.today()).isoformat(),
+        ],
     ).fetchall()
     acc: dict[str, list[float]] = {}
     for (raw,) in rows:
@@ -351,7 +357,10 @@ def _recent_soreness(conn: duckdb.DuckDBPyConnection, days: int = 7) -> dict[str
 
 
 def _muscle_performance(
-    conn: duckdb.DuckDBPyConnection, muscle: str, recency_weeks: int = 12
+    conn: duckdb.DuckDBPyConnection,
+    muscle: str,
+    recency_weeks: int = 12,
+    today: date | None = None,
 ) -> int | None:
     """Set-weighted central tendency of Israetel perf scores for a muscle.
 
@@ -373,10 +382,10 @@ def _muscle_performance(
             WHERE primary_muscle = ?
               AND exercise_name IN (
                   SELECT exercise FROM exercise_weekly_e1rm
-                  WHERE week_start >= (CURRENT_DATE - INTERVAL (? || ' weeks'))
+                  WHERE week_start >= (CAST(? AS DATE) - INTERVAL (? || ' weeks'))
               )
             """,
-            [muscle, str(recency_weeks)],
+            [muscle, (today or date.today()).isoformat(), str(recency_weeks)],
         ).fetchall()
     ]
     weighted = 0.0
@@ -515,6 +524,29 @@ def load_training_phase(conn: duckdb.DuckDBPyConnection) -> str:
         log.warning("unknown training_phase %r, defaulting to build", phase)
         return "build"
     return phase
+
+
+def load_training_phase_state(conn: duckdb.DuckDBPyConnection) -> dict[str, str]:
+    """``{"phase", "source"}``: ``source`` is ``stored`` or ``default`` (nothing usable stored)."""
+    try:
+        row = conn.execute(
+            "SELECT value FROM athlete_profile WHERE key = 'training_phase'"
+        ).fetchone()
+    except duckdb.Error:
+        return {"phase": "build", "source": "default"}
+    stored = str(row[0]).strip().lower() if row else ""
+    if stored in TRAINING_PHASES:
+        return {"phase": stored, "source": "stored"}
+    return {"phase": "build", "source": "default"}
+
+
+def current_objective(conn: duckdb.DuckDBPyConnection) -> dict:
+    """Shared objective summary for the stored phase and the live emphasis muscles."""
+    from shc.training.objective import objective_summary
+
+    state = load_training_phase_state(conn)
+    emphasis = sorted(m.replace("_", " ") for m in _resolve_emphasis(load_emphasis(conn)))
+    return objective_summary(state["phase"], source=state["source"], emphasis=emphasis)
 
 
 def _decide(
@@ -1199,7 +1231,7 @@ def _load_exercise_aliases(conn: duckdb.DuckDBPyConnection) -> dict[str, str]:
         return {}
 
 
-def _rotation_tenure(conn: duckdb.DuckDBPyConnection) -> dict[str, int]:
+def _rotation_tenure(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[str, int]:
     """``logged name -> weeks trained inside the rotation window``, 0 if benched.
 
     This is the number :func:`_select_grounded` needs to answer "has this lift
@@ -1230,15 +1262,16 @@ def _rotation_tenure(conn: duckdb.DuckDBPyConnection) -> dict[str, int]:
             FROM workout_sets_dedup
             WHERE COALESCE(is_warmup, FALSE) = FALSE
               AND date_trunc('week', started_at)::DATE
-                  > (date_trunc('week', CURRENT_DATE)::DATE
+                  > (date_trunc('week', CAST(? AS DATE))::DATE
                      - INTERVAL '{_TENURE_WINDOW_WEEKS} weeks')
             GROUP BY exercise
-            """
+            """,
+            [(today or date.today()).isoformat()],
         ).fetchall()
     except Exception as exc:  # noqa: BLE001 — rotation signal optional, never blocks selection
         log.debug("rotation tenure unavailable: %s", exc)
         return {}
-    this_week = _iso_week_start(date.today())
+    this_week = _iso_week_start(today or date.today())
     live_after = this_week - timedelta(weeks=_TENURE_LIVE_WEEKS)
     return {r[0]: int(r[1] or 0) for r in rows if r[2] is not None and r[2] >= live_after}
 
@@ -1271,6 +1304,7 @@ def _progress_info(
     conn: duckdb.DuckDBPyConnection,
     names: set[str],
     aliases: Mapping[str, str] | None = None,
+    today: date | None = None,
 ) -> dict[str, dict]:
     """Per curated exercise: swap-priority rank + the evidence behind it.
 
@@ -1318,8 +1352,8 @@ def _progress_info(
     except Exception as exc:  # noqa: BLE001 — last-done lookup optional
         log.debug("last-done lookup unavailable: %s", exc)
 
-    stale_before = date.today() - timedelta(weeks=_STALE_TREND_WEEKS)
-    tenure_by_logged = _rotation_tenure(conn)
+    stale_before = (today or date.today()) - timedelta(weeks=_STALE_TREND_WEEKS)
+    tenure_by_logged = _rotation_tenure(conn, today)
     info: dict[str, dict] = {}
     for name in names:
         # An alias is only useful while the curated name has NO history of its
@@ -1564,6 +1598,7 @@ def evidence_menu(
     per_muscle: int = 4,
     muscle_deficit: Mapping[str, float] | None = None,
     direct_short: set[str] | None = None,
+    today: date | None = None,
 ) -> dict[str, list[dict]]:
     """Sports-science-grounded exercise picks per muscle (the guiding light).
 
@@ -1589,7 +1624,7 @@ def evidence_menu(
     # This week's per-head trained volume steers selection toward the neglected
     # head; degrade to recency/quality-only if the region ledger is unavailable.
     try:
-        region_vol = weekly_region_volume(conn, _iso_week_start(date.today()))
+        region_vol = weekly_region_volume(conn, _iso_week_start(today or date.today()))
     except Exception as exc:  # noqa: BLE001 — region ledger optional
         log.debug("weekly_region_volume unavailable: %s", exc)
         region_vol = {}
@@ -1669,7 +1704,7 @@ def evidence_menu(
 
     aliases = _load_exercise_aliases(conn)
     all_names = {c[0] for cands in per_muscle_rows.values() for c in cands}
-    info = _progress_info(conn, all_names, aliases)
+    info = _progress_info(conn, all_names, aliases, today)
     ranks = {n: v["rank"] for n, v in info.items()}
     # Weeks this movement has actually held its slot — NOT the depth of its e1RM
     # history, which is what used to be passed here and meant a lift last trained
@@ -1679,7 +1714,7 @@ def evidence_menu(
     # Whether Rob has logged the movement recently enough to prove the equipment
     # exists and the name is loggable. Gates what may LEAD a head, not what may
     # appear on the menu.
-    verified_cutoff = (date.today() - timedelta(days=_VERIFIED_WITHIN_DAYS)).isoformat()
+    verified_cutoff = ((today or date.today()) - timedelta(days=_VERIFIED_WITHIN_DAYS)).isoformat()
     verified = {n: (v.get("last_done") or "") >= verified_cutoff for n, v in info.items()}
 
     # What each candidate also pays into, and how much of another muscle's
@@ -2134,7 +2169,7 @@ def _protein_target_g(conn: duckdb.DuckDBPyConnection) -> int:
     return 239  # fallback to bodyweight snapshot
 
 
-def _protein_gate(conn: duckdb.DuckDBPyConnection) -> dict:
+def _protein_gate(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict:
     """Check recent protein adequacy from daily check-in.
 
     Returns adequacy assessment — used to gate volume-increase prescriptions.
@@ -2145,10 +2180,12 @@ def _protein_gate(conn: duckdb.DuckDBPyConnection) -> dict:
         """
         SELECT protein_grams
         FROM daily_checkin
-        WHERE date >= (CURRENT_DATE - INTERVAL 7 DAYS)
+        WHERE date >= (CAST(? AS DATE) - INTERVAL 7 DAYS)
+          AND date <= CAST(? AS DATE)
           AND protein_grams IS NOT NULL
         ORDER BY date DESC
-        """
+        """,
+        [(today or date.today()).isoformat()] * 2,
     ).fetchall()
 
     target_g = _protein_target_g(conn)
@@ -2257,6 +2294,7 @@ def _effort_overreach(
     conn: duckdb.DuckDBPyConnection,
     baseline_weeks: int = 8,
     meso_state: MesocycleState | None = None,
+    today: date | None = None,
 ) -> dict:
     """Is Rob grinding — weekly mean RPE elevated against his own baseline?
 
@@ -2289,11 +2327,11 @@ def _effort_overreach(
             SELECT week_start, SUM(weekly_avg_rpe * rpe_set_count) / SUM(rpe_set_count) AS rpe
             FROM exercise_weekly_e1rm
             WHERE weekly_avg_rpe IS NOT NULL AND COALESCE(rpe_set_count, 0) > 0
-              AND week_start >= (CURRENT_DATE - INTERVAL (? || ' weeks'))
+              AND week_start >= (CAST(? AS DATE) - INTERVAL (? || ' weeks'))
             GROUP BY week_start
             ORDER BY week_start DESC
             """,
-            [str(baseline_weeks + 1)],
+            [(today or date.today()).isoformat(), str(baseline_weeks + 1)],
         ).fetchall()
     except Exception as exc:  # noqa: BLE001 — pre-0079 schema → no claim
         log.debug("effort overreach unmeasurable: %s", exc)
@@ -2323,6 +2361,7 @@ def _muscle_rpe_headroom(
     conn: duckdb.DuckDBPyConnection,
     weeks: int = 8,
     min_weeks: int = 3,
+    today: date | None = None,
 ) -> dict[str, bool]:
     """Per-muscle "this is getting easier" flag, from the weekly RPE trend.
 
@@ -2355,11 +2394,11 @@ def _muscle_rpe_headroom(
             JOIN exercise_muscle_map m ON m.exercise_name = e.exercise
             WHERE e.weekly_avg_rpe IS NOT NULL
               AND COALESCE(e.rpe_set_count, 0) >= 2
-              AND e.week_start >= (CURRENT_DATE - INTERVAL (? || ' weeks'))
+              AND e.week_start >= (CAST(? AS DATE) - INTERVAL (? || ' weeks'))
             GROUP BY m.primary_muscle, e.week_start
             ORDER BY m.primary_muscle, e.week_start
             """,
-            [str(weeks)],
+            [(today or date.today()).isoformat(), str(weeks)],
         ).fetchall()
     except Exception as exc:  # noqa: BLE001 — pre-0079 schema → session signal
         log.debug("per-muscle RPE headroom unavailable: %s", exc)
@@ -2384,6 +2423,7 @@ def _weekly_capacity(
     conn: duckdb.DuckDBPyConnection,
     targets: list[MusclePrescription],
     lookback_weeks: int = 10,
+    today: date | None = None,
 ) -> dict:
     """Is this week's set demand deliverable in the sessions Rob actually does?
 
@@ -2426,21 +2466,22 @@ def _weekly_capacity(
     Degrades to an empty dict (no claim) rather than guessing when there isn't
     enough history to measure — a fabricated budget would be worse than none.
     """
+    week_ref = (today or date.today()).isoformat()
     try:
         rows = conn.execute(
             """
             SELECT COUNT(*) AS n_sets
             FROM workout_sets w
             JOIN workouts k ON k.id = w.workout_id
-            WHERE k.started_at >= date_trunc('week', CURRENT_DATE) - INTERVAL (? || ' weeks')
-              AND k.started_at < date_trunc('week', CURRENT_DATE)
+            WHERE k.started_at >= date_trunc('week', CAST(? AS DATE)) - INTERVAL (? || ' weeks')
+              AND k.started_at < date_trunc('week', CAST(? AS DATE))
               AND COALESCE(w.is_warmup, FALSE) = FALSE
               AND date_trunc('week', k.started_at)::DATE NOT IN (
                   SELECT week_start FROM muscle_prescription_log WHERE action = 'deload'
               )
             GROUP BY date_trunc('week', k.started_at)
             """,
-            [str(lookback_weeks)],
+            [week_ref, str(lookback_weeks), week_ref],
         ).fetchall()
         credit = conn.execute(
             """
@@ -2494,6 +2535,7 @@ def _weekly_capacity(
 
 def _weekly_deload_context(
     conn: duckdb.DuckDBPyConnection,
+    today: date | None = None,
 ) -> tuple[
     MesocycleState | None,
     dict[str, VolumeTarget],
@@ -2502,14 +2544,17 @@ def _weekly_deload_context(
     dict,
 ]:
     """Compute the shared calendar/systemic deload decision and its inputs."""
-    state = active_mesocycle(conn)
+    from shc.training.objective import pacific_today
+
+    today = today or pacific_today()
+    state = active_mesocycle(conn, today)
     meso_id = state.id if state else ""
-    this_week = _iso_week_start(date.today())
+    this_week = _iso_week_start(today)
     targets = volume_targets(conn, meso_id)
     actuals = weekly_muscle_volume(conn, this_week)
     report = build_muscle_report(actuals, targets)
     targeted = [r for r in report if r.mev is not None and r.mav is not None and r.mrv is not None]
-    perfs = {r.muscle: _muscle_performance(conn, r.muscle) for r in targeted}
+    perfs = {r.muscle: _muscle_performance(conn, r.muscle, today=today) for r in targeted}
 
     from shc.metrics import _deload_in_cooldown
     from shc.training.self_learning import read_deload_threshold
@@ -2518,10 +2563,10 @@ def _weekly_deload_context(
         perfs,
         targeted,
         threshold=read_deload_threshold(conn),
-        effort=_effort_overreach(conn, meso_state=state),
-        detrained=_detrained_muscles(conn, targets),
+        effort=_effort_overreach(conn, meso_state=state, today=today),
+        detrained=_detrained_muscles(conn, targets, today=today),
     )
-    if signal_deload["recommended"] and _deload_in_cooldown(conn, date.today()):
+    if signal_deload["recommended"] and _deload_in_cooldown(conn, today):
         signal_deload = {
             **signal_deload,
             "recommended": False,
@@ -2531,7 +2576,7 @@ def _weekly_deload_context(
     from shc.metrics import layoff_days
 
     # A layoff already was the rest, so the calendar can't prescribe more of it.
-    is_calendar = bool(state and state.is_deload_week) and layoff_days(conn, date.today()) is None
+    is_calendar = bool(state and state.is_deload_week) and layoff_days(conn, today) is None
     is_signal = bool(signal_deload["recommended"])
     if is_calendar and is_signal:
         deload_reason = "both"
@@ -2558,15 +2603,16 @@ def _weekly_deload_context(
     return state, targets, report, perfs, deload
 
 
-def weekly_deload_status(conn: duckdb.DuckDBPyConnection) -> dict:
+def weekly_deload_status(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict:
     """Return the canonical weekly calendar/systemic deload decision."""
-    return _weekly_deload_context(conn)[4]
+    return _weekly_deload_context(conn, today)[4]
 
 
 def weekly_prescription(
     conn: duckdb.DuckDBPyConnection,
     propranolol_day: bool = False,
     daily_state: dict | None = None,
+    planning_date: date | None = None,
 ) -> Prescription:
     """Build this week's per-muscle volume prescription from Rob's logged data.
 
@@ -2581,11 +2627,18 @@ def weekly_prescription(
     Pass ``daily_state`` (an already-computed ``DailyState`` dict) when the
     caller has one in scope, to avoid recomputing it just to read the
     conditioning ACWR + staleness flag.
+
+    ``planning_date`` is the one date every date-sensitive step reads (week
+    boundary, soreness window, history windows, remaining-week reflow). ``None``
+    means the host's today, as before.
     """
-    meso_state, targets, report, perfs, deload = _weekly_deload_context(conn)
+    from shc.training.objective import pacific_today
+
+    planning_date = planning_date or pacific_today()
+    meso_state, targets, report, perfs, deload = _weekly_deload_context(conn, planning_date)
     meso_id = meso_state.id if meso_state else ""
-    this_week = _iso_week_start(date.today())
-    soreness = _recent_soreness(conn)
+    this_week = _iso_week_start(planning_date)
+    soreness = _recent_soreness(conn, today=planning_date)
     conditioning_acwr, conditioning_blind = _conditioning_pressure(
         conn, use_rpe_only=propranolol_day, state=daily_state
     )
@@ -2645,7 +2698,7 @@ def weekly_prescription(
     baseline = weekly_muscle_volume(conn, this_week - timedelta(days=7), this_week)
 
     # Protein gate: flag if recent intake is inadequate for hypertrophy.
-    protein = _protein_gate(conn)
+    protein = _protein_gate(conn, planning_date)
 
     # RPE drift factor: dampen volume deltas when athlete is consistently
     # working harder than target (persistent over-RPE). On propranolol days
@@ -2661,7 +2714,7 @@ def weekly_prescription(
     # one says "you undershot the prescribed target", the per-muscle one says
     # "this muscle's load is getting easier". Both point at the same remedy
     # (raise load before adding sets) from different evidence.
-    muscle_headroom = _muscle_rpe_headroom(conn)
+    muscle_headroom = _muscle_rpe_headroom(conn, today=planning_date)
 
     # Signal quality from materialized cache (avoids per-request DB aggregation).
     from shc.training.self_learning import read_signal_quality_cache
@@ -2866,9 +2919,13 @@ def weekly_prescription(
     except Exception as exc:  # noqa: BLE001 — gate optional, degrade to no gate
         log.debug("direct-volume lookup unavailable: %s", exc)
 
-    split = observed_split(conn)
+    split = observed_split(conn, planning_date)
     science = evidence_menu(
-        conn, need_volume, muscle_deficit=muscle_deficit, direct_short=direct_short
+        conn,
+        need_volume,
+        muscle_deficit=muscle_deficit,
+        direct_short=direct_short,
+        today=planning_date,
     )
     development = {m: d for m, d in load_muscle_development(conn).items() if m in need_volume}
     try:
@@ -2891,8 +2948,8 @@ def weekly_prescription(
         session_split=_session_split(muscle_rx, split),
         protein_gate=protein,
         data_gaps=data_gaps,
-        capacity=_weekly_capacity(conn, muscle_rx),
-        remaining_week=remaining_split(muscle_rx, date.today(), split),
+        capacity=_weekly_capacity(conn, muscle_rx, today=planning_date),
+        remaining_week=remaining_split(muscle_rx, planning_date, split),
         direct_short=sorted(direct_short),
     )
 
@@ -2901,6 +2958,7 @@ def prescription_context_block(
     conn: duckdb.DuckDBPyConnection,
     daily_state: dict | None = None,
     prescription: Prescription | None = None,
+    planning_date: date | None = None,
 ) -> str:
     """Markdown block injected into the workout planner — the build order.
 
@@ -2912,7 +2970,7 @@ def prescription_context_block(
     rx = (
         prescription
         if prescription is not None
-        else weekly_prescription(conn, daily_state=daily_state)
+        else weekly_prescription(conn, daily_state=daily_state, planning_date=planning_date)
     )
     if not rx.muscles:
         return ""

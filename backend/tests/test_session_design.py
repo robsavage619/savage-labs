@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from shc.ai.workout_planner import _rep_bounds
 from shc.training.session_design import check_session, scheduled_session
@@ -14,13 +14,36 @@ def _plan(day: str, exercises: list[tuple[str, str]]) -> dict:
     }
 
 
-def _trained(conn, seed, day: date, plan: dict) -> None:
+def _store(conn, day: date, plan: dict, *, hours_before_start: int = 12) -> None:
+    """A plan accepted ``hours_before_start`` hours before the day's session begins."""
+    accepted = datetime.combine(day, datetime.min.time()) - timedelta(hours=hours_before_start)
     conn.execute(
-        "INSERT INTO workout_plans (date, plan_json, source) VALUES (?, ?, 'test')",
-        [day, json.dumps(plan)],
+        "INSERT INTO workout_plans (date, plan_json, source, created_at) VALUES (?, ?, 'test', ?)",
+        [day, json.dumps(plan), accepted],
     )
-    for ex in plan["blocks"][0]["exercises"]:
-        seed.workout(day, ex["name"], [(50.0, 10)])
+
+
+def _session(conn, day: date, names: list[str], *, hour: int = 9, indexed: bool = True) -> str:
+    """One Hevy session on ``day`` with a working set of each lift, in the order given."""
+    wid = f"w-{day}-{hour}"
+    conn.execute(
+        "INSERT INTO workouts (id, source, started_at, kind, content_hash) "
+        "VALUES (?, 'hevy', ?, 'strength', ?)",
+        [wid, datetime.combine(day, datetime.min.time()) + timedelta(hours=hour), wid],
+    )
+    for i, name in enumerate(names):
+        sid = f"{wid}-{i}"
+        conn.execute(
+            "INSERT INTO workout_sets (id, workout_id, exercise, set_idx, reps, weight_kg, rpe, "
+            "is_warmup, exercise_index, content_hash) VALUES (?, ?, ?, 0, 10, 50, 8, FALSE, ?, ?)",
+            [sid, wid, name, i if indexed else None, sid],
+        )
+    return wid
+
+
+def _trained(conn, seed, day: date, plan: dict) -> None:
+    _store(conn, day, plan)
+    _session(conn, day, [ex["name"] for ex in plan["blocks"][0]["exercises"]])
 
 
 def _filler(seed, n: int) -> None:
@@ -160,12 +183,8 @@ def test_a_plan_the_session_did_not_follow_is_not_executed(conn, seed) -> None:
     _trained(conn, seed, date(2026, 11, 2), upper_a)
     # Full Body plan stored the same day Rob trained something else entirely.
     ignored = _plan("Full Body", [("Leg Press (Machine)", "8-10"), ("Cable Fly Crossovers", "12")])
-    conn.execute(
-        "INSERT INTO workout_plans (date, plan_json, source) VALUES (?, ?, 'test')",
-        [date(2026, 11, 3), json.dumps(ignored)],
-    )
-    seed.workout(date(2026, 11, 3), "Lat Pulldown (Cable)", [(100.0, 10)])
-    seed.workout(date(2026, 11, 3), "Seated Cable Row - Bar Grip", [(100.0, 10)])
+    _store(conn, date(2026, 11, 3), ignored)
+    _session(conn, date(2026, 11, 3), ["Lat Pulldown (Cable)", "Seated Cable Row - Bar Grip"])
 
     s = scheduled_session(conn, {}, date(2026, 11, 5), date(2026, 11, 1))
     assert s is not None

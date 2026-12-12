@@ -86,7 +86,16 @@ async def sync_all() -> dict:
     return {"results": results, "freshness": freshness}
 
 
-_PROMPT = """\
+_BUILD_GOAL = """Rob is 40 and training to peak
+  athletic form — not maintaining, PEAKING. Goal: build muscle (hypertrophy is the
+  primary objective, driven per muscle through its volume landmarks) under a strict
+  recomp at maintenance calories, with extra volume on the emphasis muscles that
+  workout/context names. Cardio supports the lifting and never displaces it.
+  Pickleball counts only as logged leg and conditioning load: never set a DUPR or
+  court goal. He refuses to let age set the ceiling; your job is to design sessions
+  that honor that. Push hard when gates allow."""
+
+_PROMPT_TEMPLATE = """\
 Generate Rob's COMPLETE daily report in one pass. This is the SINGLE report and must
 carry the FULL depth and research grounding — it replaces the old briefing,
 health-story, workout, and analytics dashboard. Be thorough and analytical, never thin.
@@ -212,14 +221,7 @@ read after a 409 instead of before the first exercise.
   baseline, recovery slope, sleep avg/consistency/debt). The analytical depth.
 - **Patterns** — noteworthy items from /insights + correlations (omit if none).
 - **Training call + next session** — call (Push/Train/Maintain/Easy/Rest) + the session
-  from workout/context (timing-aware), respecting gates. Rob is 40 and training to peak
-  athletic form — not maintaining, PEAKING. Goal: build muscle (hypertrophy is the
-  primary objective, driven per muscle through its volume landmarks) under a strict
-  recomp at maintenance calories, with extra volume on the emphasis muscles that
-  workout/context names. Cardio supports the lifting and never displaces it.
-  Pickleball counts only as logged leg and conditioning load: never set a DUPR or
-  court goal. He refuses to let age set the ceiling; your job is to design sessions
-  that honor that. Push hard when gates allow.
+  from workout/context (timing-aware), respecting gates. {{GOAL}}
   Cite vault notes.
 - **Health story** — knowledgeable-friend narrative tying it together.
 
@@ -252,11 +254,38 @@ Direct and analytical, never flattering or padded.
 Remember: also POST the structured workout to /api/workout/plan (above).
 """
 
+_PROMPT = _PROMPT_TEMPLATE.replace("{{GOAL}}", _BUILD_GOAL)
+
+_CUT_GOAL = (
+    "Rob is 40 and refuses to let age set the ceiling. The stored phase is a Performance\n"
+    "  Cut: the OBJECTIVE block at the top of this prompt and workout/context set the\n"
+    "  priorities. Do not state muscle growth as the primary aim; report strength and\n"
+    "  weight evidence separately and never claim muscle was kept from strength alone.\n"
+    "  Pickleball counts only as logged leg and conditioning load: never set a DUPR or\n"
+    "  court goal. Push hard when gates allow."
+)
+
+
+def render_prompt(objective: dict) -> str:
+    """The report prompt for the stored phase: the shared objective, then the template."""
+    from shc.training.objective import objective_lines
+
+    goal = _CUT_GOAL if objective["phase"] == "cut" else _BUILD_GOAL
+    body = _PROMPT_TEMPLATE.replace("{{GOAL}}", goal)
+    return "\n".join(objective_lines(objective)) + "\n\n" + body
+
 
 @router.get("/daily/report/prompt")
 async def daily_report_prompt() -> dict:
     """Return the single prompt that generates the whole daily report."""
-    return {"prompt": _PROMPT}
+    from shc.training.autoregulation import current_objective
+
+    conn = get_read_conn()
+    try:
+        objective = current_objective(conn)
+    finally:
+        conn.close()
+    return {"prompt": render_prompt(objective), "objective": objective}
 
 
 class SectionIn(BaseModel):

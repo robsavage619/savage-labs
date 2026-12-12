@@ -50,6 +50,7 @@ from shc.training.load_mechanics import (
     per_hand_kg,
     per_hand_sql,
 )
+from shc.training.objective import objective_lines, pacific_today
 
 
 def load_vault_research(
@@ -70,10 +71,11 @@ def get_vault_research(state: dict[str, Any] | None = None) -> str:
 # ── Training context builder ──────────────────────────────────────────────────
 
 
-def _workout_logged_today(conn) -> bool:
-    """Return True if a strength workout has already been completed today."""
+def _workout_logged_today(conn, today: date | None = None) -> bool:
+    """Return True if a strength workout has already been logged on ``today`` (Pacific)."""
     row = conn.execute(
-        "SELECT COUNT(*) FROM workouts WHERE started_at::DATE = current_date AND source = 'hevy'"
+        "SELECT COUNT(*) FROM workouts WHERE started_at::DATE = CAST(? AS DATE) AND source = 'hevy'",
+        [(today or pacific_today()).isoformat()],
     ).fetchone()
     return bool(row and row[0] > 0)
 
@@ -112,6 +114,13 @@ def _emphasis_names(conn: Any) -> str:
     if len(names) <= 2:
         return " and ".join(names)
     return ", ".join(names[:-1]) + f", and {names[-1]}"
+
+
+def _current_objective(conn: Any) -> dict[str, Any]:
+    """The shared objective summary for the stored phase and live emphasis."""
+    from shc.training.autoregulation import current_objective
+
+    return current_objective(conn)
 
 
 def _goal_lines(conn: Any) -> list[str]:
@@ -315,10 +324,12 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
     # Local import to avoid the briefing → workout_planner → briefing cycle.
     from shc.ai.briefing import build_clinical_context
 
-    real_today = date.today()
+    real_today = pacific_today()
     if planning_date is None:
         planning_date = (
-            (real_today + timedelta(days=1)) if _workout_logged_today(conn) else real_today
+            (real_today + timedelta(days=1))
+            if _workout_logged_today(conn, real_today)
+            else real_today
         )
 
     today = planning_date
@@ -360,7 +371,7 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
     try:
         from shc.training.autoregulation import weekly_prescription
 
-        _rx = weekly_prescription(conn, daily_state=state)
+        _rx = weekly_prescription(conn, daily_state=state, planning_date=today)
         _menu_names = {p["exercise"] for v in _rx.exercise_science.values() for p in v} | {
             e["exercise"] for v in _rx.exercise_menu.values() for e in v
         }
@@ -442,7 +453,8 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
     # ── Closed loop: yesterday's plan + adherence ──────────────────────────
     prior_plan_row = conn.execute(
         "SELECT date, plan_json FROM workout_plans "
-        "WHERE date < current_date ORDER BY date DESC LIMIT 1"
+        "WHERE date < CAST(? AS DATE) ORDER BY date DESC LIMIT 1",
+        [real_today.isoformat()],
     ).fetchone()
     prior_plan: dict | None = None
     if prior_plan_row:
@@ -539,7 +551,7 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
     try:
         from shc.training.mesocycle import active_mesocycle
 
-        _meso_state = active_mesocycle(conn)
+        _meso_state = active_mesocycle(conn, today)
     except Exception as _exc:  # noqa: BLE001 — meso state optional for the band
         log.debug("mesocycle state unavailable for effort band: %s", _exc)
     effort_lo, effort_hi = effort_band_for(gates, _meso_state)
@@ -1067,6 +1079,8 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         lines.extend(_cut_tracking_lines(conn, today))
 
     lines.append("\n## MISSION + GOALS")
+    lines.extend(objective_lines(_current_objective(conn)))
+    lines.append("")
     lines.append("Rob is 40 and refuses to let age define his ceiling. This is a serious")
     lines.append("training program, not a wellness routine. Age brings wisdom about recovery;")
     lines.append("it does not lower the ambition.")
@@ -1134,7 +1148,7 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
     try:
         from shc.training.mesocycle import mesocycle_context_block
 
-        meso_block = mesocycle_context_block(conn)
+        meso_block = mesocycle_context_block(conn, today)
         if meso_block:
             lines.append("\n" + meso_block)
     except Exception as _e:
@@ -1156,7 +1170,9 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         lines.extend(
             weekly_budget_block(conn, planning_date - timedelta(days=planning_date.weekday()))
         )
-        rx_block = prescription_context_block(conn, daily_state=state, prescription=_rx)
+        rx_block = prescription_context_block(
+            conn, daily_state=state, prescription=_rx, planning_date=today
+        )
         if rx_block:
             lines.append("\n" + rx_block)
     except Exception as _e:
@@ -1224,7 +1240,8 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         hints += ["push", "chest", "press", "anterior"]
     try:
         sore_row = conn.execute(
-            "SELECT muscle_soreness FROM daily_checkin WHERE date = current_date LIMIT 1"
+            "SELECT muscle_soreness FROM daily_checkin WHERE date = CAST(? AS DATE) LIMIT 1",
+            [real_today.isoformat()],
         ).fetchone()
         if sore_row and sore_row[0]:
             import json as _json
@@ -2298,7 +2315,9 @@ def validate_plan(
     for block in plan.get("blocks", []):
         for ex in block.get("exercises", []):
             w_lbs = ex.get("weight_lbs")
-            if w_lbs and exceeds_per_hand_max(ex["name"], w_lbs / 2.20462, date.today()):
+            if w_lbs and exceeds_per_hand_max(
+                ex["name"], w_lbs / 2.20462, session_date or pacific_today()
+            ):
                 raise GateViolation(
                     f"{ex['name']!r} at {w_lbs} lb per hand is over Rob's {MAX_PER_HAND_LB:g} lb "
                     "one-hand maximum. Prescribe the weight in one hand."
@@ -2731,7 +2750,7 @@ def validate_plan(
                 try:
                     from shc.training.autoregulation import weekly_prescription
 
-                    rx = weekly_prescription(conn, daily_state=state)
+                    rx = weekly_prescription(conn, daily_state=state, planning_date=session_date)
                 except Exception as exc:
                     log.debug("validate_plan: prescription unavailable (#18/#22): %s", exc)
                     rx = None
@@ -2887,7 +2906,7 @@ def validate_plan(
         from shc.training.session_design import check_session, scheduled_session
 
         _gates = state.get("gates", {})
-        _meso = active_mesocycle(conn)
+        _meso = active_mesocycle(conn, session_date)
         sched = scheduled_session(conn, _gates, session_date, _meso.started_on if _meso else None)
         if sched is not None:
             problem = check_session(conn, plan, sched, _rep_bounds, override_reason)
@@ -2920,10 +2939,13 @@ def _floor_loggable_rpe(plan: dict[str, Any]) -> None:
 
 async def save_plan(
     plan: dict[str, Any], source: str = "claude", target_date: date | None = None
-) -> None:
-    """Persist a validated plan to workout_plans for the target date (defaults to today)."""
+) -> dict[str, Any]:
+    """Persist a validated plan for the target date (defaults to today).
+
+    Returns the accepted revision (``revision``, ``plan_hash``, ``created``).
+    """
     _floor_loggable_rpe(plan)
-    today = (target_date or date.today()).isoformat()
+    today = (target_date or pacific_today()).isoformat()
     async with write_ctx() as conn:
         conn.execute(
             """
@@ -2936,7 +2958,18 @@ async def save_plan(
             """,
             {"date": today, "json": json.dumps(plan), "src": source},
         )
+        from shc.training.execution import record_revision
+        from shc.training.objective import OBJECTIVE_VERSION
+
+        rev = record_revision(
+            conn,
+            date.fromisoformat(today),
+            plan,
+            source=source,
+            objective_version=OBJECTIVE_VERSION,
+        )
     log.info("Saved workout plan for %s (source=%s)", today, source)
+    return rev
 
 
 def load_plan(target_date: str | None = None) -> dict[str, Any] | None:
@@ -2945,7 +2978,7 @@ def load_plan(target_date: str | None = None) -> dict[str, Any] | None:
     Returns:
         Plan dict or None if no plan exists for that date.
     """
-    d = target_date or date.today().isoformat()
+    d = target_date or pacific_today().isoformat()
     conn = get_read_conn()
     try:
         row = conn.execute(
@@ -3219,8 +3252,8 @@ def routine_status(conn) -> dict[str, Any]:
     so it is never built on the previous night's readiness. A grade is due for the
     latest session while it is at most a day old.
     """
-    today = date.today()
-    planning_date = today + timedelta(days=1) if _workout_logged_today(conn) else today
+    today = pacific_today()
+    planning_date = today + timedelta(days=1) if _workout_logged_today(conn, today) else today
     plan_loaded = bool(
         conn.execute("SELECT 1 FROM workout_plans WHERE date = ?", [planning_date]).fetchone()
     )

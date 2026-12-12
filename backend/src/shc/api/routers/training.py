@@ -653,8 +653,10 @@ _rx_lock = threading.Lock()
 _rx_cache: tuple[float, date, Any] | None = None
 
 
-def shared_prescription(conn: Any, max_age_s: float = 60.0) -> Any:
-    """``weekly_prescription(conn)``, computed once per minute for every caller.
+def shared_prescription(
+    conn: Any, max_age_s: float = 60.0, planning_date: date | None = None
+) -> Any:
+    """``weekly_prescription(conn)``, computed once per minute per planning date.
 
     The Training page asks for the prescription and the tier at the same moment, and
     each built the whole prescription (seconds on the host). The lock makes the second
@@ -662,13 +664,15 @@ def shared_prescription(conn: Any, max_age_s: float = 60.0) -> Any:
     """
     global _rx_cache
     from shc.training.autoregulation import weekly_prescription
+    from shc.training.objective import pacific_today
 
+    day = planning_date or pacific_today()
     with _rx_lock:
         now = time.monotonic()
-        if _rx_cache and _rx_cache[1] == date.today() and now - _rx_cache[0] < max_age_s:
+        if _rx_cache and _rx_cache[1] == day and now - _rx_cache[0] < max_age_s:
             return _rx_cache[2]
-        rx = weekly_prescription(conn)
-        _rx_cache = (now, date.today(), rx)
+        rx = weekly_prescription(conn, planning_date=day)
+        _rx_cache = (now, day, rx)
         return rx
 
 

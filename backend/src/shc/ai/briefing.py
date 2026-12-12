@@ -400,6 +400,11 @@ def build_daily_context(conn) -> str:
 
     lines: list[str] = [f"\n## Live data — {state['as_of']}"]
 
+    from shc.training.autoregulation import current_objective
+    from shc.training.objective import objective_lines
+
+    lines.append("\n" + "\n".join(objective_lines(current_objective(conn))))
+
     clinical = build_clinical_context(conn)
     if clinical:
         lines.append("\n" + clinical)

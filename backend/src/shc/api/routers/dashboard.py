@@ -44,6 +44,7 @@ from shc.training.load_mechanics import (
     is_per_hand,
 )
 from shc.training.loadable import snap_plan_weights
+from shc.training.objective import pacific_today
 
 router = APIRouter(tags=["dashboard"])
 log = logging.getLogger(__name__)
@@ -3867,13 +3868,16 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
         else:
             from shc.ai.workout_planner import _workout_logged_today
 
-            real_today = date.today()
+            real_today = pacific_today()
             plan_date = (
-                (real_today + timedelta(days=1)) if _workout_logged_today(conn) else real_today
+                (real_today + timedelta(days=1))
+                if _workout_logged_today(conn, real_today)
+                else real_today
             )
         state = compute_daily_state(
-            conn, planning_date=plan_date if plan_date != date.today() else None
+            conn, planning_date=plan_date if plan_date != pacific_today() else None
         )
+        decision_fp = _decision_fingerprint(conn, plan_date, state)
         from shc.ai.workout_planner import INTENSITY_ORDER, e1rm_by_exercise
 
         e1rm_ceilings = e1rm_by_exercise(conn, plan_date)
@@ -3883,16 +3887,21 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
         # Validate with the connection still open so the conn-gated checks
         # (engine-split adherence, clinical contraindication cap, dampened-volume
         # re-check) actually run — they self-skip when conn is None.
-        validate_plan(
-            body.plan,
-            state=state,
-            e1rm_ceilings=e1rm_ceilings,
-            allowed_citations=valid_citation_filenames(),
-            conn=conn,
-            override_reason=body.override_reason,
-            override_muscle_groups=body.override_muscle_groups,
-            session_date=plan_date,
-        )
+        allowed_citations = valid_citation_filenames()
+
+        def _validate(candidate: dict) -> None:
+            validate_plan(
+                candidate,
+                state=state,
+                e1rm_ceilings=e1rm_ceilings,
+                allowed_citations=allowed_citations,
+                conn=conn,
+                override_reason=body.override_reason,
+                override_muscle_groups=body.override_muscle_groups,
+                session_date=plan_date,
+            )
+
+        _validate(body.plan)
 
         # Audit only a GENUINE override — a reason was supplied AND the plan
         # actually needed it (exceeded the true, un-loosened gate). A reason
@@ -3951,17 +3960,18 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
         # The planner is an external LLM handed non-round anchors and returns
         # `weight_lbs` as a free float, so 37% of recent prescriptions landed in a
         # physical gap between two weights Rob has used (a 235 lb Hip Thrust on a
-        # 230/270 machine). Deliberately NOT a validator: this runs AFTER
-        # `validate_plan` and never rejects, because a 409 on a non-round number
-        # would block a plan for a cosmetic cause. It mutates `body.plan` in place,
-        # so the persisted plan and the Hevy routine below both carry the loadable
-        # number. Residual, accepted: a snap to the nearer notch can land up to
-        # half a grid step ABOVE a load the ceiling check just approved.
+        # 230/270 machine). The snap itself never rejects (a 409 on a non-round
+        # number would block a plan for a cosmetic cause), but the plan it produces
+        # is NOT trusted: the snapped, rep-out-stamped plan is re-validated below on
+        # a copy. A nearest-notch snap can land above a ceiling the proposal just
+        # cleared; that load is re-snapped to the closest notch not above the
+        # approved ask, and a plan that still fails is refused (409/422), never
+        # stored. The snap mutates `body.plan` in place, so the stored plan and the
+        # Hevy routine carry the same loadable numbers.
         #
-        # Broad except on purpose: snapping is a convenience over a validated plan,
-        # so a failure here must never turn into a 422 and cost Rob his session.
-        # It is logged at ERROR, not swallowed — an unloadable weight is a far
-        # smaller problem than a plan that cannot be submitted.
+        # Broad except on purpose: a snapping failure alone must not turn into a
+        # 422 and cost Rob his session. It is logged, and the unsnapped plan still
+        # goes through the same final validation.
         try:
             snapped = snap_plan_weights(conn, body.plan)
         except Exception:
@@ -3977,6 +3987,24 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
         except Exception:
             log.exception("rep-out stamping failed for %s — plan saved without", plan_date)
             rep_outs = []
+        # The proposal passed above; the plan that will be stored and sent is the
+        # snapped, rep-out-stamped one. Validate THAT, on a copy, with the same
+        # inputs. A nearest-notch snap can land above a ceiling the proposal just
+        # cleared, so an upward move is retried at the closest notch not above
+        # the approved ask; a plan that still fails is refused, never stored.
+        import copy
+
+        try:
+            _validate(copy.deepcopy(body.plan))
+        except (GateViolation, ValueError) as final_exc:
+            retried = _resnap_within_asked(conn, body.plan)
+            if not retried:
+                raise _final_plan_refusal(final_exc, snapped) from final_exc
+            try:
+                _validate(copy.deepcopy(body.plan))
+            except (GateViolation, ValueError) as again:
+                raise _final_plan_refusal(again, snapped) from again
+            snapped = [s for s in snapped if s.exercise not in retried]
     except GateViolation as exc:
         raise HTTPException(status_code=409, detail=f"Auto-regulation gate: {exc}") from exc
     except ValueError as exc:
@@ -4029,18 +4057,63 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
         **body.plan,
     }
 
-    await save_plan(plan_with_meta, source=body.source, target_date=plan_date)
+    changed = _state_drift(plan_date, decision_fp)
+    if changed:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Stale decision: state changed while the plan was being validated "
+                f"({', '.join(changed)}). Regenerate the plan once against current state."
+            ),
+        )
+
+    revision = await save_plan(plan_with_meta, source=body.source, target_date=plan_date)
     _WORKOUT_CACHE[plan_date_iso] = plan_with_meta
 
+    from shc.training.execution import latest_delivery, set_delivery
+
     hevy_result = None
+    delivery = "saved_locally"
+    delivery_error: str | None = None
     if body.push_to_hevy:
         from shc.ingest.hevy import push_routine
 
-        hevy_result = await push_routine(plan_with_meta)
+        key = f"{plan_date_iso}:{revision['plan_hash'][:16]}"
+        conn_d = get_read_conn()
+        try:
+            prior = latest_delivery(conn_d, plan_date)
+        finally:
+            conn_d.close()
+        if prior and prior["delivery_status"] == "delivered" and prior["delivery_key"] == key:
+            delivery = "delivered"  # duplicate submit of the delivered plan: no second push
+            hevy_result = {"status": "already_delivered", "delivery_key": key}
+        else:
+            async with write_ctx() as wconn:
+                set_delivery(wconn, plan_date, revision["revision"], "sending", key=key)
+            try:
+                hevy_result = await push_routine(plan_with_meta)
+                delivery = "delivered"
+            except Exception as exc:  # noqa: BLE001 - any transport/API failure is a delivery failure
+                log.exception("Hevy delivery failed for %s", plan_date_iso)
+                delivery, delivery_error = "delivery_failed", f"{type(exc).__name__}: {exc}"
+            async with write_ctx() as wconn:
+                set_delivery(
+                    wconn, plan_date, revision["revision"], delivery, key=key, detail=delivery_error
+                )
 
+    from shc.training.execution import plan_status
     return {
-        "status": "ok",
+        "status": "ok" if delivery != "delivery_failed" else "saved_delivery_failed",
         "date": plan_date_iso,
+        "revision": revision["revision"],
+        "delivery": delivery,
+        "delivery_error": delivery_error,
+        "plan_status": plan_status(
+            plan_date,
+            pacific_today(),
+            executed=False,
+            delivery_status=delivery,
+        ),
         "hevy": hevy_result,
         # Fail visibly: every load the engine moved onto a loadable notch is
         # reported back, not just written into the stored plan.
@@ -4136,11 +4209,17 @@ async def set_emphasis(body: EmphasisSubmission) -> dict:
 @router.get("/training/phase")
 async def get_training_phase() -> dict:
     """Return the stored training phase ('build' or 'cut')."""
-    from shc.training.autoregulation import load_training_phase
+    from shc.training.autoregulation import current_objective
 
     conn = get_read_conn()
     try:
-        return {"phase": load_training_phase(conn)}
+        objective = current_objective(conn)
+        return {
+            "phase": objective["phase"],
+            "label": objective["label"],
+            "phase_source": objective["phase_source"],
+            "objective": objective,
+        }
     finally:
         conn.close()
 
@@ -4276,11 +4355,90 @@ async def delete_emphasis(muscle: str) -> dict:
 @router.delete("/workout/plan", dependencies=[Depends(require_admin_key)])
 async def delete_workout_plan(target_date: str | None = Query(default=None)) -> dict:
     """Delete a stored workout plan (defaults to today). Used to discard test/bad plans."""
-    d = target_date or date.today().isoformat()
+    d = target_date or pacific_today().isoformat()
     async with write_ctx() as conn:
         conn.execute("DELETE FROM workout_plans WHERE date = $d", {"d": d})
+        conn.execute("DELETE FROM plan_revisions WHERE plan_date = $d", {"d": d})
     _WORKOUT_CACHE.pop(d, None)
     return {"status": "ok", "date": d}
+
+
+def _resnap_within_asked(conn: Any, plan: dict) -> list[str]:
+    """Re-snap every upward-snapped load to the closest notch not above its approved ask.
+
+    Returns the exercise names changed. Loads whose original ask has no legal
+    notch at or under it are left, so the caller's re-validation refuses them.
+    """
+    from shc.training.loadable import build_grids
+
+    grids = build_grids(conn)
+    changed: list[str] = []
+    for block in plan.get("blocks") or []:
+        for ex in block.get("exercises") or []:
+            info, w = ex.get("snapped"), ex.get("weight_lbs")
+            if not isinstance(info, dict) or not isinstance(w, (int, float)):
+                continue
+            asked = float(info.get("from_lbs", w))
+            if w <= asked:
+                continue
+            snap = grids.snap_within(str(ex.get("name")), asked, asked)
+            if snap is None:
+                continue
+            ex["weight_lbs"] = snap.weight_lbs
+            ex["snapped"] = {"from_lbs": asked, "reason": snap.reason}
+            changed.append(str(ex.get("name")))
+    return changed
+
+
+def _final_plan_refusal(exc: Exception, snapped: list) -> HTTPException:
+    """409/422 for a plan that passed as proposed but fails as it would be delivered."""
+    moved = ", ".join(f"{s.exercise} {s.original_lbs:g}->{s.weight_lbs:g}" for s in snapped)
+    code = 409 if isinstance(exc, GateViolation) else 422
+    return HTTPException(
+        status_code=code,
+        detail=(
+            f"Final plan failed validation after loadable snap and rep-outs: {exc}"
+            + (f" (snapped: {moved})" if moved else "")
+        ),
+    )
+
+
+def _decision_fingerprint(conn: Any, plan_date: date, state: dict) -> dict[str, Any]:
+    """What a plan's validation was bound to: date, phase, gates, active trial, revision."""
+    from shc.training.autoregulation import load_training_phase_state
+    from shc.training.execution import latest_delivery
+
+    gates = state.get("gates", {})
+    fp: dict[str, Any] = {
+        k: gates.get(k)
+        for k in ("max_intensity", "deload_required", "forbid_muscle_groups", "forbid_muscles")
+    }
+    fp["planning_date"] = plan_date.isoformat()
+    fp["phase"] = load_training_phase_state(conn)["phase"]
+    try:
+        fp["trial"] = sorted(
+            r[0]
+            for r in conn.execute("SELECT slug FROM experiments WHERE status = 'active'").fetchall()
+        )
+    except Exception as exc:  # noqa: BLE001 - a missing table must not block the check
+        log.debug("trial fingerprint unavailable: %s", exc)
+        fp["trial"] = []
+    latest = latest_delivery(conn, plan_date)
+    fp["revision"] = latest["revision"] if latest else 0
+    return fp
+
+
+def _state_drift(plan_date: date, used: dict[str, Any]) -> list[str]:
+    """Fingerprint fields that differ between validation and just before the save."""
+    conn = get_read_conn()
+    try:
+        now_state = compute_daily_state(
+            conn, planning_date=plan_date if plan_date != pacific_today() else None
+        )
+        now = _decision_fingerprint(conn, plan_date, now_state)
+    finally:
+        conn.close()
+    return [k for k in used if used[k] != now.get(k)]
 
 
 def _with_execution(plan: dict, plan_date: str) -> dict:
@@ -4290,9 +4448,23 @@ def _with_execution(plan: dict, plan_date: str) -> dict:
     day's action, and its loads — set before the session — read as a deload
     against the heavier weights the session actually logged.
     """
+    from shc.training.execution import latest_delivery, plan_status
+
     status = plan_execution(plan_date)
     if status:
         plan["execution"] = status
+    conn = get_read_conn()
+    try:
+        delivery = latest_delivery(conn, plan_date)
+    finally:
+        conn.close()
+    plan["plan_date"] = plan_date
+    plan["plan_status"] = plan_status(
+        date.fromisoformat(plan_date),
+        pacific_today(),
+        executed=bool(status and status.get("executed")),
+        delivery_status=delivery["delivery_status"] if delivery else None,
+    )
     return plan
 
 
@@ -4306,7 +4478,7 @@ async def workout_next(regen: bool = Query(default=False)) -> dict:
     3. Most recent stored plan from any prior date (persistent across day boundaries)
     4. Fallback stub (instructs user to generate via chat)
     """
-    today = date.today().isoformat()
+    today = pacific_today().isoformat()
 
     if not regen and today in _WORKOUT_CACHE:
         # Execution status is deliberately re-read outside the cache: the session

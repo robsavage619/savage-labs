@@ -2639,7 +2639,7 @@ def compute_daily_state(conn, planning_date: date | None = None) -> dict[str, An
         gates.reasons.append(
             f"Back from a {gap}-day layoff: effort starts at week 1 and loads start lighter"
         )
-    weekly_deload = weekly_deload_status(conn)
+    weekly_deload = weekly_deload_status(conn, effective)
     if weekly_deload.get("recommended"):
         gates.deload_required = True
         gates.deload_reason = str(weekly_deload.get("reason") or "weekly fatigue deload")

@@ -209,6 +209,7 @@ def _maintenance_delivery_block(
     conn: duckdb.DuckDBPyConnection,
     targets: dict[str, VolumeTarget],
     weeks: int = _MAINTENANCE_LOOKBACK_WEEKS,
+    planning_date: date | None = None,
 ) -> list[str]:
     """Per-week DIRECT (primary-role) sets for every maintain-tier muscle.
 
@@ -224,7 +225,9 @@ def _maintenance_delivery_block(
     maintain = sorted(m for m, vt in targets.items() if vt.tier == "maintain")
     if not maintain:
         return []
-    this_week = _iso_week_start(date.today())
+    from shc.training.objective import pacific_today
+
+    this_week = _iso_week_start(planning_date or pacific_today())
     start = this_week - timedelta(weeks=weeks - 1)
     try:
         direct = direct_sets_by_week(conn, start)
@@ -319,7 +322,10 @@ def meso_rpe_midpoint_rise(week_number: int, planned_weeks: int) -> float:
     return max(0.0, (lo + hi) / 2 - (lo0 + hi0) / 2)
 
 
-def active_mesocycle(conn: duckdb.DuckDBPyConnection) -> MesocycleState | None:
+def active_mesocycle(
+    conn: duckdb.DuckDBPyConnection, today: date | None = None
+) -> MesocycleState | None:
+    """The active block, with its week counted as of ``today`` (default: Pacific today)."""
     row = conn.execute(
         """
         SELECT id, started_on, planned_weeks, status, deload_week, deload_trigger, notes
@@ -331,7 +337,7 @@ def active_mesocycle(conn: duckdb.DuckDBPyConnection) -> MesocycleState | None:
     ).fetchone()
     if not row:
         return None
-    return _build_state(*row)
+    return _build_state(*row, today=today)
 
 
 def ensure_active_mesocycle(conn: duckdb.DuckDBPyConnection) -> MesocycleState:
@@ -359,8 +365,11 @@ def _build_state(
     deload_week: int | None,
     deload_trigger: str | None,
     notes: str | None,
+    today: date | None = None,
 ) -> MesocycleState:
-    today = date.today()
+    from shc.training.objective import pacific_today
+
+    today = today or pacific_today()
     # Align to ISO-week Monday before counting elapsed weeks so a block started
     # mid-week doesn't drift week_number by training-day timing (Bug 6).
     week_number = (today - _iso_week_start(started_on)).days // 7 + 1
@@ -989,8 +998,9 @@ def compute_all_scores(conn: duckdb.DuckDBPyConnection) -> None:
 
     # Log this week's prescription for future accuracy tracking.
     from shc.training.autoregulation import weekly_prescription
+    from shc.training.objective import pacific_today
 
-    rx = weekly_prescription(conn)
+    rx = weekly_prescription(conn, planning_date=pacific_today())
     record_prescription(conn, rx)
 
 
@@ -999,16 +1009,25 @@ def compute_all_scores(conn: duckdb.DuckDBPyConnection) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def mesocycle_context_block(conn: duckdb.DuckDBPyConnection) -> str:
-    """Return a markdown block injected into the workout planner prompt."""
-    state = active_mesocycle(conn)
+def mesocycle_context_block(
+    conn: duckdb.DuckDBPyConnection, planning_date: date | None = None
+) -> str:
+    """Return a markdown block injected into the workout planner prompt.
+
+    ``planning_date`` anchors the block's week to the same date the weekly
+    prescription uses (default: Pacific today).
+    """
+    from shc.training.objective import pacific_today
+
+    planning_date = planning_date or pacific_today()
+    state = active_mesocycle(conn, planning_date)
     if state is None:
         return "## MESOCYCLE\nNo active mesocycle — start a new block.\n"
 
     from shc.training.volume import build_muscle_report, weekly_muscle_volume
 
     targets = volume_targets(conn, state.id)
-    this_week = _iso_week_start(date.today())
+    this_week = _iso_week_start(planning_date)
     actuals = weekly_muscle_volume(conn, this_week)
     report = build_muscle_report(actuals, targets)
 
@@ -1154,7 +1173,7 @@ def mesocycle_context_block(conn: duckdb.DuckDBPyConnection) -> str:
         "|--------------|----------|--------|--------|----------|---------|------------|",
         *vol_rows_conf,
         "",
-        *_maintenance_delivery_block(conn, targets),
+        *_maintenance_delivery_block(conn, targets, planning_date=planning_date),
     ]
     if prog_rows:
         lines += [

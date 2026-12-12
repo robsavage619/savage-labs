@@ -119,3 +119,154 @@ def test_cut_tracking_flags_a_step_drop_against_worn_baseline(conn):
     assert "Steps: 6,000/day over 5 worn days vs 14,000 baseline" in text
     assert "-57%" in text
     assert "lunch walk" in text
+
+
+# ── P0: shared objective, planning_date, phase agreement ─────────────────────
+
+import asyncio  # noqa: E402
+import hashlib  # noqa: E402
+from datetime import UTC, datetime  # noqa: E402
+
+from shc.training.autoregulation import (  # noqa: E402
+    _protein_gate,
+    _recent_soreness,
+    current_objective,
+    load_training_phase_state,
+    weekly_prescription,
+)
+from shc.training.objective import objective_lines, objective_summary, pacific_today  # noqa: E402
+
+
+def _emphasis(conn: duckdb.DuckDBPyConnection) -> None:
+    conn.execute("DELETE FROM muscle_emphasis")
+    conn.execute(
+        "INSERT INTO muscle_emphasis (muscle, weight, note) VALUES "
+        "('side_delts', 1.0, 't'), ('lats', 1.0, 't')"
+    )
+
+
+def test_build_goal_text_is_byte_for_byte_unchanged(conn):
+    """Characterization: P0 must not move the build-phase goal prose."""
+    _emphasis(conn)
+    text = "\n".join(_goal_lines(conn))
+    assert hashlib.sha1(text.encode()).hexdigest()[:12] == "b266cc9b58e5"
+
+
+def test_phase_state_reports_default_vs_stored(conn):
+    assert load_training_phase_state(conn) == {"phase": "build", "source": "default"}
+    _set_phase(conn, "cut")
+    assert load_training_phase_state(conn) == {"phase": "cut", "source": "stored"}
+    _set_phase(conn, "bulk")
+    assert load_training_phase_state(conn) == {"phase": "build", "source": "default"}
+
+
+def test_cut_objective_orders_priorities_and_flags_configured_cardio():
+    cut = objective_summary("cut", emphasis=["lats"])
+    assert cut["label"] == "Performance Cut"
+    assert [p["code"] for p in cut["priorities"]] == ["safety", "retention", "hypertrophy"]
+    assert cut["configured"]["non_court_cardio_min_wk"] == 150
+    assert cut["suggested"] == []
+    assert "muscle was kept" in cut["success_note"]
+    build = objective_summary("build")
+    assert build["label"] == "Build"
+    assert build["configured"] == {} and build["success_note"] is None
+    assert objective_summary("bulk")["phase"] == "build"
+
+
+def test_one_objective_feeds_every_surface(conn):
+    from shc.ai.workout_planner import _current_objective
+    from shc.api.routers.report import render_prompt
+
+    _emphasis(conn)
+    _set_phase(conn, "cut")
+    obj = current_objective(conn)
+    assert _current_objective(conn) == obj
+    block = "\n".join(objective_lines(obj))
+    assert "OBJECTIVE v1: Performance Cut" in block and "lats" in block
+    prompt = render_prompt(obj)
+    assert prompt.startswith(block)
+    assert "hypertrophy is the" not in prompt and "Performance" in prompt
+    _set_phase(conn, "build")
+    build_prompt = render_prompt(current_objective(conn))
+    assert "OBJECTIVE v1: Build" in build_prompt and "Goal: build muscle" in build_prompt
+
+
+def test_report_prompt_endpoint_and_phase_endpoint_agree(conn, monkeypatch):
+    import shc.api.routers.dashboard as dashboard
+    import shc.api.routers.report as report
+
+    class _Keep:
+        def __init__(self, c):
+            self._c = c
+
+        def __getattr__(self, name):
+            return getattr(self._c, name)
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(dashboard, "get_read_conn", lambda: _Keep(conn))
+    monkeypatch.setattr(report, "get_read_conn", lambda: _Keep(conn))
+    _set_phase(conn, "cut")
+    phase = asyncio.run(dashboard.get_training_phase())
+    prompt = asyncio.run(report.daily_report_prompt())
+    assert phase["phase"] == "cut" and phase["label"] == "Performance Cut"
+    assert phase["objective"] == prompt["objective"]
+    assert phase["phase_source"] == "stored"
+
+
+def test_context_states_the_stored_phase_once_per_surface(conn):
+    from shc.ai.workout_planner import build_training_context
+
+    _set_phase(conn, "cut")
+    text, plan_date = build_training_context(conn, planning_date=date(2026, 12, 14))
+    assert plan_date == date(2026, 12, 14)
+    assert text.count("OBJECTIVE v1: Performance Cut") == 1
+    assert "PRIMARY GOAL: lose midsection fat" in text
+
+
+def test_pacific_midnight_and_dst_boundaries():
+    utc = UTC
+    assert pacific_today(datetime(2026, 12, 14, 7, 30, tzinfo=utc)) == date(2026, 12, 13)
+    assert pacific_today(datetime(2026, 12, 14, 8, 5, tzinfo=utc)) == date(2026, 12, 14)
+    # spring forward Sun 2026-03-08 10:00 UTC; fall back Sun 2026-11-01 09:00 UTC
+    assert pacific_today(datetime(2026, 3, 9, 6, 59, tzinfo=utc)) == date(2026, 3, 8)
+    assert pacific_today(datetime(2026, 3, 9, 7, 0, tzinfo=utc)) == date(2026, 3, 9)
+    assert pacific_today(datetime(2026, 11, 2, 7, 59, tzinfo=utc)) == date(2026, 11, 1)
+    assert pacific_today(datetime(2026, 11, 2, 8, 0, tzinfo=utc)) == date(2026, 11, 2)
+
+
+def test_sunday_to_monday_rollover_uses_planning_date_not_host_today(conn):
+    sunday = weekly_prescription(conn, planning_date=date(2026, 12, 13))
+    monday = weekly_prescription(conn, planning_date=date(2026, 12, 14))
+    assert sunday.week_start == date(2026, 12, 7)
+    assert monday.week_start == date(2026, 12, 14)
+    assert sunday.remaining_week["days_left"] == 1
+    assert monday.remaining_week["days_left"] == 5
+
+
+def test_fall_back_sunday_belongs_to_the_prior_monday_week(conn):
+    rx = weekly_prescription(conn, planning_date=date(2026, 11, 1))
+    assert rx.week_start == date(2026, 10, 26)
+
+
+def test_default_planning_date_is_pacific_today(conn):
+    from shc.training.objective import pacific_today
+
+    assert (
+        weekly_prescription(conn).week_start
+        == weekly_prescription(conn, planning_date=pacific_today()).week_start
+    )
+
+
+def test_history_windows_follow_planning_date_and_never_read_ahead(conn):
+    conn.execute(
+        "INSERT INTO daily_checkin (date, protein_grams, muscle_soreness) "
+        "VALUES ('2026-12-10', 100, '{\"chest\": 2}')"
+    )
+    assert _protein_gate(conn, date(2026, 12, 12))["days_logged"] == 1
+    assert _protein_gate(conn, date(2026, 12, 9))["days_logged"] == 0  # not yet measured
+    assert _protein_gate(conn, date(2027, 2, 1))["days_logged"] == 0  # aged out
+    assert _recent_soreness(conn, today=date(2026, 12, 12)) == {"chest": 2.0}
+    assert _recent_soreness(conn, today=date(2026, 12, 9)) == {}
+    assert _recent_soreness(conn, today=date(2027, 2, 1)) == {}

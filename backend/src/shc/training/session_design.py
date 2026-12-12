@@ -34,16 +34,18 @@ module is the structure those plans are now validated against.
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from shc.metrics import MUSCLE_TO_GROUP
 
 log = logging.getLogger(__name__)
+
+_NO_REGION_DEFAULT = "lower"
+"""Cycle start when no logged session touched an upper or lower anchor region."""
 
 DAYS: dict[str, tuple[str, str]] = {
     "Upper-A": ("upper", "A"),
@@ -126,79 +128,52 @@ def _plan_exercises(plan: dict) -> list[dict]:
 def executed_days(conn: Any, before: date) -> list[tuple[date, str, str | None, str | None]]:
     """(date, session_day, opener, opener reps) for designed plans Rob trained, oldest first.
 
-    A plan counts as trained only when at least half of the lifts logged that day
-    are in it. A plan written after a workout (or one Rob ignored) shares a date
-    with the session but not its lifts, and must not advance the rotation or lock
-    an anchor. The opener is None when its lift was not logged.
+    A plan advances the rotation when it names at least half of the distinct working
+    movements of that day's single Hevy session. A plan accepted after the session began
+    still advances the rotation (existing semantics) but never locks an anchor: only a
+    pre-start plan whose first movement is also the first movement actually performed does.
+    A planned opener done third, an unknown exercise order, two same-day sessions and a
+    non-Hevy copy all leave the lock empty (see :func:`shc.training.execution.match_plans`).
     """
-    rows = conn.execute(
-        """
-        SELECT p.date, p.plan_json FROM workout_plans p
-        WHERE p.date < ? ORDER BY p.date
-        """,
-        [before],
-    ).fetchall()
+    from shc.training.execution import match_plans
+
     out: list[tuple[date, str, str | None, str | None]] = []
-    for d, pj in rows:
-        logged = conn.execute(
-            """
-            SELECT DISTINCT exercise, canon_exercise FROM workout_sets_dedup
-            WHERE day_d = ? AND source = 'hevy' AND NOT is_warmup
-            """,
-            [d],
-        ).fetchall()
-        if not logged:
+    for d, m in sorted(match_plans(conn, before - timedelta(days=365), before).items()):
+        if m.status not in ("matched", "plan_after_start") or m.plan is None:
             continue
-        try:
-            plan = json.loads(pj)
-        except (TypeError, ValueError):
-            continue
-        day = plan.get("session_day")
-        exs = _plan_exercises(plan)
+        day = m.plan.get("session_day")
+        exs = _plan_exercises(m.plan)
         if day not in DAYS or not exs:
-            continue
-        names = {e.get("name") for e in exs}
-        matched = sum(1 for ex, canon in logged if ex in names or canon in names)
-        if matched * 2 < len(logged):
             continue
         first = exs[0]
         reps = first.get("reps")
-        was_done = any(first.get("name") in (ex, canon) for ex, canon in logged)
+        locked = m.status == "matched" and m.opener_status == "matched"
         out.append(
-            (d, day, first.get("name") if was_done else None, None if reps is None else str(reps))
+            (d, day, first.get("name") if locked else None, None if reps is None else str(reps))
         )
     return out
 
 
-def _last_logged(conn: Any, before: date) -> tuple[date, str] | None:
-    """(date, region) of the most recent logged lifting session, by majority of SETS.
+def _last_logged(conn: Any, before: date) -> tuple[date, frozenset[str]] | None:
+    """(date, regions touched) of the most recent logged lifting session.
 
-    Each set counts once, as lower when most of its exercise's primaries are
-    lower-body. lower_back counts as lower here (it sits in the "pull" group for
-    gating) because its lifts are hinges: on 2026-11-08 a stiff-legged deadlift
-    split half to upper and a 7-leg-set vs 6-arm-set day read as upper.
+    Read off the per-muscle exposure vector, not a raw set majority: a region is touched
+    when its anchor muscles took real primary credit, so a day of seven leg sets then
+    paired curls and two rear-delt sets is lower, a full-body day touches both, and an
+    arms-only day touches neither (the empty set).
     """
+    from shc.training.execution import exposure_vector, regions_touched
+
     row = conn.execute(
         """
-        WITH ex AS (
-            SELECT exercise_name,
-                   AVG(CASE WHEN muscle IN ('quads','hamstrings','glutes','calves',
-                                            'adductors','lower_back')
-                            THEN 1.0 ELSE 0.0 END) > 0.5 AS is_lower
-            FROM exercise_muscle WHERE role = 'primary' GROUP BY exercise_name
-        )
-        SELECT SUM(CASE WHEN ex.is_lower THEN 1 ELSE 0 END), COUNT(*), MAX(s.day_d)
-        FROM workout_sets_dedup s
-        JOIN ex ON ex.exercise_name = s.exercise
-        WHERE s.source = 'hevy' AND NOT s.is_warmup
-          AND s.day_d = (SELECT MAX(day_d) FROM workout_sets_dedup
-                         WHERE source = 'hevy' AND NOT is_warmup AND day_d < ?)
+        SELECT MAX(day_d) FROM workout_sets_dedup
+        WHERE source = 'hevy' AND NOT is_warmup AND day_d < ?
         """,
         [before],
     ).fetchone()
-    if not row or not row[1]:
+    if not row or row[0] is None:
         return None
-    return row[2], "lower" if row[0] * 2 > row[1] else "upper"
+    return row[0], frozenset(regions_touched(exposure_vector(conn, row[0])))
 
 
 def _sessions_28d(conn: Any, before: date) -> int:
@@ -250,15 +225,28 @@ def scheduled_session(
     four_day = n28 >= FOUR_DAY_MIN_SESSIONS_28D
     cycle = FOUR_DAY if four_day else THREE_DAY
     logged = _last_logged(conn, today)
+    if logged and len(logged[1]) == 2:
+        logged_region = "full"
+    elif logged and logged[1]:
+        logged_region = next(iter(logged[1]))
+    else:
+        # Nothing logged, or only arm / rear-delt / calf work: no region was trained, so
+        # the cycle starts from the fixed default rather than from a guessed region.
+        logged_region = _NO_REGION_DEFAULT
     if hist:
         last_region = DAYS[hist[-1][1]][0]
         why = f"last trained day was {hist[-1][1]} ({hist[-1][0]})"
     else:
-        last_region = logged[1] if logged else "lower"
-        why = f"no designed day trained yet; last session read as {last_region}"
+        last_region = logged_region
+        read = (
+            f"read as {last_region}"
+            if logged and logged[1]
+            else f"touched no region, so the cycle starts as if {last_region} was last"
+        )
+        why = f"no designed day trained yet; last session {read}"
     # A region trained yesterday is not trained again today (48 h between sessions
     # for the same muscles, `training-frequency-hypertrophy.md`).
-    recent = logged[1] if logged and (today - logged[0]).days <= 1 else None
+    recent: frozenset[str] = logged[1] if logged and (today - logged[0]).days <= 1 else frozenset()
     why += (
         f"; {n28} sessions in the last 28 days, so the "
         + ("4-day Upper/Lower A/B" if four_day else "3-day Upper/Lower/Full Body")
@@ -280,10 +268,11 @@ def scheduled_session(
     open_days = [d for d in candidates if not _region_gated(DAYS[d][0], gates)]
     if not open_days:
         return None
-    rested = [d for d in open_days if DAYS[d][0] not in (recent, "full")] if recent else []
+    rested = [d for d in open_days if DAYS[d][0] not in recent | {"full"}] if recent else []
     day = (rested or open_days)[0]
     if recent and day != open_days[0]:
-        why += f"; {recent} body was trained yesterday, so {open_days[0]} waits"
+        trained = " and ".join(sorted(recent))
+        why += f"; {trained} body was trained yesterday, so {open_days[0]} waits"
     region, variant = DAYS[day]
     if open_days[0] != candidates[0]:
         why += f"; {candidates[0]} is gated today, so {open_days[0]} moves up"
@@ -391,7 +380,7 @@ def session_context_block(conn: Any, gates: dict, today: date) -> str:
     """Markdown block that tells the planner today's day, purpose, order and anchor."""
     from shc.training.mesocycle import active_mesocycle
 
-    meso = active_mesocycle(conn)
+    meso = active_mesocycle(conn, today)
     sched = scheduled_session(conn, gates, today, meso.started_on if meso else None)
     if sched is None:
         return (
