@@ -12,7 +12,9 @@ from shc.api.middleware import HostOriginMiddleware
 from shc.api.routers import (
     apple,
     auth,
+    availability,
     block_experiments,
+    coach_questions,
     dashboard,
     events,
     experiments,
@@ -25,6 +27,7 @@ from shc.api.routers import (
     report,
     research,
     research_team,
+    set_compare,
     subject,
     training,
     vault,
@@ -90,6 +93,9 @@ app.include_router(experiments.router, prefix="/api")
 app.include_router(subject.router, prefix="/api")
 app.include_router(research.router, prefix="/api")
 app.include_router(research_team.router, prefix="/api")
+app.include_router(set_compare.router, prefix="/api")
+app.include_router(availability.router, prefix="/api")
+app.include_router(coach_questions.router, prefix="/api")
 
 
 @app.get("/healthz")

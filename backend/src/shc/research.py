@@ -2735,7 +2735,7 @@ def brief(conn: duckdb.DuckDBPyConnection) -> dict:
         "beliefs": beliefs(conn),
         "hypotheses": hypotheses(conn),
         # The job runner's heartbeats (~8 a day) would crowd research out of the window.
-        "notebook": notebook(conn, 80, exclude_authors=("job-runner",)),
+        "notebook": notebook(conn, 80, exclude_authors=("job-runner", "coach-queue")),
         "features": dictionary(conn),
     }
 
