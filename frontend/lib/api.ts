@@ -1161,6 +1161,60 @@ export interface CoverageReport {
   };
 }
 
+export type ScheduleKind = "lift" | "court" | "cardio" | "sleep_opportunity" | "mobility";
+
+export interface SchedulePreviewRequest {
+  week_start: string;
+  available_minutes: number[];
+  locked_minutes: number[];
+  optional_slots: { id: string; day: number; kind: ScheduleKind; minutes: number; template_id?: string }[];
+  objectives: string[];
+  one_more_hour?: { day: number; candidate_slot_ids: string[] };
+  obligations_unrepresentable?: boolean;
+}
+
+export interface ScheduleOption {
+  slot_ids: string[];
+  axes: Record<string, number>;
+  adjacent_court_lift_pairs: number;
+}
+export interface ScheduleFrontierRow {
+  objectives: Record<string, number>;
+  option_count: number;
+  options: ScheduleOption[];
+  text: string;
+}
+export interface SchedulePreview {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: { key: string; first_date: string | null; last_date: string | null; valid_dates: number; unit: string; definition_version: string }[];
+  counts: Record<string, unknown>;
+  data: {
+    week_start: string;
+    provisional: boolean;
+    protocol_compatibility: "unknown" | "time_budget_only";
+    suggestion_enabled: boolean;
+    objectives: string[];
+    days: { day: number; available: number; locked: number; residual: number }[];
+    subsets_enumerated: number;
+    subsets_feasible: number;
+    subsets_dominated: number;
+    frontier: ScheduleFrontierRow[];
+    binding: { slot_id: string; day: number; minutes: number; residual: number; deficit: number }[];
+    one_more_hour: {
+      day: number;
+      added_minutes: number;
+      newly_feasible_count: number;
+      newly_feasible: { slot_ids: string[]; axes: Record<string, number> }[];
+      frontier: ScheduleFrontierRow[];
+      text: string;
+    } | null;
+    claims: string;
+  };
+}
+
 export interface ShadowArm {
   coverage: { scored: number; issued: number };
   paired: { n: number; mae: number | null; rmse: number | null; bias: number | null };
@@ -1621,6 +1675,18 @@ export const api = {
     get<ForecastPreview>(`/api/research/forecast/preview${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchMisses: (metric?: string) => get<ForecastMisses>(`/api/research/misses${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchFeatures: () => get<FeatureInfo[]>("/api/research/features"),
+  schedulePreview: async (body: SchedulePreviewRequest): Promise<SchedulePreview> => {
+    const r = await fetch(`${BASE}/api/research/schedules/preview`, {
+      method: "POST",
+      headers: mutHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(typeof err.detail === "string" ? err.detail : `schedulePreview ${r.status}`);
+    }
+    return r.json();
+  },
   researchShadow: (target: string, window: number) =>
     get<ShadowReport>(`/api/research/shadow?target=${encodeURIComponent(target)}&window=${window}`),
   researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),

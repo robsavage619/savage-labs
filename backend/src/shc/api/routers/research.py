@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from shc import research, research_coverage, shadow
+from shc import research, research_coverage, schedules, shadow
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
 
@@ -322,3 +322,14 @@ async def retire(slug: str, body: RetireIn) -> dict:
             return research.retire(conn, slug, body.reason, body.author)
         except research.SpecError as exc:
             raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/research/schedules/preview", dependencies=[Depends(require_admin_key)])
+def schedules_preview(body: schedules.SchedulePreviewIn) -> dict:
+    conn = get_read_conn()
+    try:
+        return schedules.build(body, conn)
+    except schedules.ScheduleInputError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    finally:
+        conn.close()

@@ -10,6 +10,7 @@ import { BeliefLenses, Coverage, LaneBoard, ForecastDesk, Masthead, Misses, Pipe
 import { EffectForest, HrvDrivers, PriorsShelf, ScorecardBullets, TrialProgress } from "@/components/lab-charts";
 import { CoverageAudit } from "@/components/lab-coverage";
 import { ShadowCompare } from "@/components/lab-shadow";
+import { LabScenarios } from "@/components/lab-scenarios";
 import { LabProfile } from "@/components/lab-profile";
 import { LabExperiments } from "@/components/lab-experiments";
 import { BehaviorImpactPanel, StressPanel } from "@/components/stress-panel";
@@ -39,7 +40,7 @@ const readHash = () => window.location.hash.slice(1);
  */
 export default function LabPage() {
   const hash = useSyncExternalStore(subscribeHash, readHash, () => "");
-  const tab = hash === "profile" ? "profile" : INSTRUMENT_IDS.has(hash) ? "instruments" : "floor";
+  const tab = hash === "profile" ? "profile" : hash === "scenarios" ? "scenarios" : INSTRUMENT_IDS.has(hash) ? "instruments" : "floor";
 
   return (
     <SurfaceShell>
@@ -54,6 +55,9 @@ export default function LabPage() {
             </a>
             <a href="#profile" className={tab === "profile" ? "on" : ""} aria-current={tab === "profile" ? "page" : undefined}>
               What the lab knows
+            </a>
+            <a href="#scenarios" className={tab === "scenarios" ? "on" : ""} aria-current={tab === "scenarios" ? "page" : undefined}>
+              Scenarios
             </a>
           </nav>
           {tab === "floor" ? (
@@ -90,6 +94,8 @@ export default function LabPage() {
             </>
           ) : tab === "profile" ? (
             <LabProfile />
+          ) : tab === "scenarios" ? (
+            <LabScenarios />
           ) : (
             <div className="k-page">
             <Section n="01" title="The trials">
