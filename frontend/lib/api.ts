@@ -1355,6 +1355,57 @@ export interface PickleballLab {
   };
 }
 
+export interface MeasurementDay {
+  date: string;
+  status: string;
+  reason: string | null;
+  value?: number | null;
+}
+
+export interface MeasurementRequest {
+  id: string;
+  opportunity_id: string;
+  metric: string;
+  unit: string;
+  prompt: string;
+  eligibility: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  state: "draft" | "accepted" | "declined" | "stopped" | "expired";
+  decided_at: string | null;
+  version: number;
+  days: MeasurementDay[];
+  feasibility: {
+    call: string;
+    eligible_opportunities: number;
+    valid_answers: number;
+    rate: number | null;
+    performance_claim: null;
+    forecast_input: boolean;
+  };
+}
+
+export interface MeasurementsReport {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: CoverageSource[];
+  counts: {
+    raw: number;
+    eligible: number;
+    excluded_by_reason: Record<string, number>;
+    missing: Record<string, number>;
+    independent_units: number;
+  };
+  data: {
+    requests: MeasurementRequest[];
+    active_id: string | null;
+    prompt: { request_id: string; prompt: string; unit: string; min: number; max: number; ends_on: string } | null;
+    suggestions: { slug: string; opportunity_id: string | null; draft_request: string; can_draft: boolean }[];
+  };
+}
+
 export interface CoverageReport {
   as_of: string;
   generated_at: string;
@@ -1927,6 +1978,17 @@ export const api = {
   },
   researchDirector: () => get<DirectorReport>("/api/research/director"),
   pickleballLab: (days = 365) => get<PickleballLab>(`/api/research/court?days=${days}`),
+  researchMeasurements: () => get<MeasurementsReport>("/api/research/measurements"),
+  draftMeasurement: (opportunityId: string) =>
+    post("/api/research/measurements", { opportunity_id: opportunityId, metric: "leg_tiredness_pre_lift" }),
+  decideMeasurement: (id: string, decision: string) =>
+    post(`/api/research/measurements/${encodeURIComponent(id)}/decision`, { decision }),
+  answerMeasurement: (id: string, value: number | null) =>
+    post(`/api/research/measurements/${encodeURIComponent(id)}/responses`, {
+      local_date: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }),
+      value,
+      skip: value === null,
+    }),
   researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),
   researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */

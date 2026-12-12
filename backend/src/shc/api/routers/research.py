@@ -5,13 +5,14 @@ admin-keyed routes; the Lab page reads the rest."""
 from __future__ import annotations
 
 import time
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from shc import (
+    measurements,
     periods,
     pickleball_lab,
     research,
@@ -398,3 +399,68 @@ async def record_challenges(slug: str) -> dict:
 @router.get("/research/court")
 def court_lab(days: int = Query(365, ge=7, le=1825)) -> dict:
     return _read(lambda conn: pickleball_lab.build(conn, days=days))
+
+
+class DraftIn(BaseModel):
+    opportunity_id: str
+    metric: str = "leg_tiredness_pre_lift"
+
+
+class DecisionIn(BaseModel):
+    decision: str
+
+
+class ResponseIn(BaseModel):
+    local_date: date
+    value: int | None = None
+    skip: bool = False
+
+
+_MEASURE_STATUS = {"not_found": 404, "invalid": 422, "conflict": 409}
+
+
+def _measure_error(e: measurements.MeasurementError) -> HTTPException:
+    return HTTPException(_MEASURE_STATUS.get(e.kind, 422), str(e))
+
+
+def _measurements_view(conn):
+    out = measurements.build(conn)
+    out["data"]["suggestions"] = measurements.suggestions(
+        conn, measurements.local_date(datetime.now().astimezone())
+    )
+    return out
+
+
+@router.get("/research/measurements")
+def research_measurements() -> dict:
+    """Requests, today's one prompt and feasibility. No writes on GET."""
+    return _read(_measurements_view)
+
+
+@router.post("/research/measurements", dependencies=[Depends(require_admin_key)])
+async def draft_measurement(body: DraftIn) -> dict:
+    async with write_ctx() as conn:
+        try:
+            return measurements.create_draft(conn, body.opportunity_id, body.metric)
+        except measurements.MeasurementError as e:
+            raise _measure_error(e) from e
+
+
+@router.post("/research/measurements/{rid}/decision", dependencies=[Depends(require_admin_key)])
+async def decide_measurement(rid: str, body: DecisionIn) -> dict:
+    async with write_ctx() as conn:
+        try:
+            return measurements.decide(conn, rid, body.decision, datetime.now().astimezone())
+        except measurements.MeasurementError as e:
+            raise _measure_error(e) from e
+
+
+@router.post("/research/measurements/{rid}/responses", dependencies=[Depends(require_admin_key)])
+async def respond_measurement(rid: str, body: ResponseIn) -> dict:
+    async with write_ctx() as conn:
+        try:
+            return measurements.respond(
+                conn, rid, body.local_date, body.value, datetime.now().astimezone(), body.skip
+            )
+        except measurements.MeasurementError as e:
+            raise _measure_error(e) from e
