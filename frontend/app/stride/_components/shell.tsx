@@ -8,6 +8,7 @@ import { useToday } from "./use-today";
 import { stamp } from "./format";
 import { StateBanners } from "./state-banners";
 import { loadStride } from "./store";
+import { RoutinesPalette } from "./routines-palette";
 
 const NAV = [
   { href: "/stride/today", label: "Today" },
@@ -140,6 +141,7 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
         </Link>
         <div className="st-header-tools">
           <span className="st-mono st-team">{meta ? `Demo · ${state?.team_name ?? ""}` : "Demo"}</span>
+          <RoutinesPalette />
           <button type="button" id="st-focus-btn" className="st-text-btn" aria-pressed={focus} disabled={!local} onClick={() => void strideActions.setFocus(!focus)}>
             {focus ? "Exit focus" : "Focus"}
           </button>

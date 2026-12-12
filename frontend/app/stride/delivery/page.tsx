@@ -1,5 +1,6 @@
 "use client";
 
+import { RoutineButton } from "../_components/routines-palette";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -76,7 +77,7 @@ function DeliveryBody() {
 
   return (
     <>
-      <div className="st-titlerow"><h1 className="st-h1">Delivery</h1></div>
+      <div className="st-titlerow"><h1 className="st-h1">Delivery</h1><RoutineButton id="unblock" label="Needs me" /><RoutineButton id="retro" label="Retrospective" /></div>
       <p className="st-sub">
         {d.sprint ? `${d.sprint.name} · Day ${d.sprint.day} of ${d.sprint.total_days}` : "No sprint selected"}
         {d.sprint?.goal ? ` · Goal: ${d.sprint.goal}` : ""}

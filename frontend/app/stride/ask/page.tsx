@@ -1,8 +1,10 @@
 "use client";
 
+import { RoutineButton } from "../_components/routines-palette";
 import { useState } from "react";
 import { clock, titleLookup } from "../_components/format";
 import { useToday } from "../_components/use-today";
+import { RoutinesDrafts } from "../_components/routines-drafts";
 
 export default function AskPage() {
   const { state, q } = useToday();
@@ -29,7 +31,7 @@ export default function AskPage() {
   const chosen = pick ? answers[pick] : null;
   return (
     <>
-      <div className="st-titlerow"><h1 className="st-h1">Ask Stride</h1></div>
+      <div className="st-titlerow"><h1 className="st-h1">Ask Stride</h1><RoutineButton id="weekly" label="Weekly update" /></div>
       <p className="st-sub">No approved AI provider is connected, so Run is not available. These are labeled sample answers computed from the sample data only.</p>
       <section className="st-block" aria-labelledby="a-q">
         <div className="st-section-head"><h2 id="a-q" className="st-h2">Suggested questions</h2></div>
@@ -52,6 +54,7 @@ export default function AskPage() {
           </div>
         ) : <p className="st-sub" style={{ padding: "12px 0" }}>Pick a question.</p>}
       </section>
+      <RoutinesDrafts />
     </>
   );
 }

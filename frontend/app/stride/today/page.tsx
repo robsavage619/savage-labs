@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { useToday } from "../_components/use-today";
 import { stamp } from "../_components/format";
 import { strideActions } from "../_components/store";
+import { RoutineButton } from "../_components/routines-palette";
+import { PlanMyDay } from "../_components/plan-day";
 import { Day, Decision, Needs, Promises, TeamFlow } from "../_components/today-parts";
 
 function Since({ s }: { s: NonNullable<ReturnType<typeof useToday>["state"]>["since"] }) {
@@ -33,6 +35,9 @@ function TodayBody() {
       <div className="st-titlerow">
         <h1 className="st-h1">Today</h1>
         <p className="st-stamp">{stamp(state)}</p>
+        <RoutineButton id="morning" label="Start day" />
+        <RoutineButton id="catchup" label="Since you last checked" />
+        <RoutineButton id="shutdown" label="Close the day" />
       </div>
       {state.woken.length > 0 && (
         <div className="st-warn" role="status">
@@ -60,6 +65,7 @@ function TodayBody() {
         <div className="st-needs-area"><Needs state={state} /></div>
         <div className="st-promises-area"><Promises state={state} /></div>
       </div>
+      <PlanMyDay />
       <TeamFlow state={state} />
       {state.since.state === "first_run" && (
         <p className="st-meta">

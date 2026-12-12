@@ -1,5 +1,6 @@
 "use client";
 
+import { RoutineButton } from "../_components/routines-palette";
 import type { PromiseRow } from "@/lib/stride-api";
 import { dueText } from "../_components/format";
 import { strideActions } from "../_components/store";
@@ -34,7 +35,7 @@ export default function PromisesPage() {
   );
   return (
     <>
-      <div className="st-titlerow"><h1 className="st-h1">Promises</h1></div>
+      <div className="st-titlerow"><h1 className="st-h1">Promises</h1><RoutineButton id="promises" label="Review" /></div>
       {group("p-over", "Overdue", overdue.map((r) => row(r)), "None overdue.")}
       {group("p-today", "Today", dueToday.map((r) => row(r)), "Nothing due today.")}
       {group("p-wait", "Waiting on others", state.deferred.filter((d) => d.waiting_on).map((d) => <li key={d.action_id}>{d.title} · {d.waiting_on}</li>), "Nothing waiting.")}

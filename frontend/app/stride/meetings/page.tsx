@@ -1,5 +1,6 @@
 "use client";
 
+import { RoutineButton } from "../_components/routines-palette";
 import { clock, minutesBetween, titleLookup } from "../_components/format";
 import { useToday } from "../_components/use-today";
 
@@ -14,7 +15,7 @@ export default function MeetingsPage() {
   const brief = ag.next_two[0] ?? ag.current[0];
   return (
     <>
-      <div className="st-titlerow"><h1 className="st-h1">Meetings</h1></div>
+      <div className="st-titlerow"><h1 className="st-h1">Meetings</h1><RoutineButton id="standup" label="Standup" /><RoutineButton id="prep" label="Prepare" params={{ query: "Alex" }} /></div>
       <section className="st-block" aria-labelledby="m-now">
         <div className="st-section-head"><h2 id="m-now" className="st-h2">Current window</h2></div>
         <p className="st-day-now" style={{ padding: "12px 0" }}>{ag.headline}</p>
