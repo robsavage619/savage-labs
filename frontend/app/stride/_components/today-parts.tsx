@@ -2,19 +2,120 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { ActionView, Metric, TodayState } from "@/lib/stride-api";
-import { clock, dueText, minutesBetween, sourcesOf, titleLookup } from "./format";
-import { focusRequest, strideActions } from "./store";
+import type { ActionView, LocalSnapshot, Metric, TodayState } from "@/lib/stride-api";
+import { clock, dueText, minutesBetween, sourcesOf, titleLookup, toLocalInput, zonedIso } from "./format";
+import { focusRequest, strideActions, useStrideLocal } from "./store";
 
 function done(a: ActionView) {
-  if (a.is_promise) strideActions.toggleComplete(a.id);
-  else strideActions.close(a.id);
+  if (a.is_promise) void strideActions.complete(a.id, true);
+  else void strideActions.close(a.id);
 }
 
-export function Decision({ state, a }: { state: TodayState; a: ActionView }) {
+/** Local draft reply. Stored on this device as you type; never sent. A failed save keeps the text. */
+function DraftPanel({ id, saved, onClose }: { id: string; saved: string; onClose: () => void }) {
+  const ui = useStrideLocal();
+  const [text, setText] = useState(saved);
+  const last = useRef(saved);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const problem = ui.problem?.scope === "draft" ? ui.problem : null;
+
+  async function flush(value: string) {
+    if (timer.current) clearTimeout(timer.current);
+    if (value === last.current) return true;
+    const ok = await strideActions.saveDraft(id, value);
+    if (ok) last.current = value;
+    return ok;
+  }
+
+  function change(value: string) {
+    setText(value);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(value), 600);
+  }
+
+  return (
+    <div className="st-block">
+      <label htmlFor="st-draft" className="st-meta">Local draft · stored on this device · nothing is sent</label>
+      <textarea
+        id="st-draft"
+        className="st-input"
+        rows={4}
+        value={text}
+        onChange={(e) => change(e.target.value)}
+        onBlur={() => void flush(text)}
+        placeholder="Write a reply. Copy it yourself when ready."
+      />
+      {problem && (
+        <p className="st-warn" role="alert">
+          {problem.message} Your text is kept here. <button type="button" className="st-link-btn" onClick={() => void flush(text)}>Try again</button>
+        </p>
+      )}
+      <div className="st-row">
+        <button type="button" className="st-link-btn" onClick={() => void navigator.clipboard?.writeText(text)}>Copy</button>
+        <button type="button" className="st-link-btn" onClick={async () => { if (await flush(text)) onClose(); }}>Close draft</button>
+      </div>
+    </div>
+  );
+}
+
+function WaitingForm({ state, id, onClose }: { state: TodayState; id: string; onClose: () => void }) {
+  const [who, setWho] = useState("");
+  const [at, setAt] = useState(() => toLocalInput(new Date(new Date(state.as_of).getTime() + 3600_000).toISOString(), state.timezone));
+  const [err, setErr] = useState<string | null>(null);
+  const min = toLocalInput(state.as_of, state.timezone);
+
+  async function save() {
+    const iso = zonedIso(at, state.timezone);
+    if (!who.trim()) return setErr("Say who you are waiting on.");
+    if (!iso) return setErr("Pick a check-back time.");
+    setErr(null);
+    focusRequest.pending = true;
+    if (await strideActions.wait(id, who.trim(), iso)) onClose();
+    else focusRequest.pending = false;
+  }
+
+  return (
+    <div className="st-block" role="group" aria-label="Waiting on">
+      <label htmlFor="st-wait-who" className="st-meta">Waiting on</label>
+      <input id="st-wait-who" className="st-input" value={who} maxLength={80} onChange={(e) => setWho(e.target.value)} autoFocus />
+      <label htmlFor="st-wait-at" className="st-meta">Check back (required, {state.timezone})</label>
+      <input id="st-wait-at" className="st-input" type="datetime-local" min={min} value={at} onChange={(e) => setAt(e.target.value)} />
+      {err && <p className="st-warn" role="alert">{err}</p>}
+      <div className="st-row">
+        <button type="button" className="st-pill" onClick={() => void save()}>Save</button>
+        <button type="button" className="st-link-btn" onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function ResumeNote({ saved }: { saved: string | null }) {
+  const [text, setText] = useState(saved ?? "");
+  return (
+    <div className="st-block">
+      <label htmlFor="st-resume" className="st-meta">Resume with…</label>
+      <input
+        id="st-resume"
+        className="st-input"
+        value={text}
+        maxLength={200}
+        placeholder="One line for when you come back"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => { if (text !== (saved ?? "")) void strideActions.setResume(text); }}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      />
+    </div>
+  );
+}
+
+export function Decision({ state, a, local }: { state: TodayState; a: ActionView; local: LocalSnapshot }) {
   const head = useRef<HTMLHeadingElement>(null);
-  const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
+  const draftBtn = useRef<HTMLButtonElement>(null);
+  const waitBtn = useRef<HTMLButtonElement>(null);
+  const [drafting, setDrafting] = useState(() => (local.drafts[a.id] ?? "") !== "");
+  const [waiting, setWaiting] = useState(false);
   const [pastDeadline, setPastDeadline] = useState(false);
+  const saved = local.drafts[a.id] ?? "";
   const tz = state.timezone;
 
   useEffect(() => {
@@ -33,12 +134,12 @@ export function Decision({ state, a }: { state: TodayState; a: ActionView }) {
     if (!next) return;
     const late = dl.instant !== null && new Date(next.end) >= new Date(dl.instant);
     if (late && !pastDeadline) return setPastDeadline(true);
-    strideActions.defer(a.id, next.end, clock(next.end, tz));
+    focusRequest.pending = true;
+    void strideActions.defer(a.id, next.end);
     setPastDeadline(false);
   }
 
   const sources = sourcesOf(a);
-  const drafting = draft?.id === a.id;
   return (
     <section className="st-decision" aria-labelledby="st-primary-title">
       <div className="st-track" aria-hidden="true" />
@@ -56,7 +157,7 @@ export function Decision({ state, a }: { state: TodayState; a: ActionView }) {
       {state.switch_offer && (
         <p className="st-switch">
           {state.switch_offer.text}{" "}
-          <button type="button" className="st-link-btn" onClick={() => { focusRequest.pending = true; strideActions.select(state.switch_offer!.action_id); }}>
+          <button type="button" className="st-link-btn" onClick={() => { focusRequest.pending = true; void strideActions.select(state.switch_offer!.action_id); }}>
             Switch
           </button>
         </p>
@@ -81,21 +182,22 @@ export function Decision({ state, a }: { state: TodayState; a: ActionView }) {
       </details>
       <div className="st-actions">
         {!a.is_promise && (
-          <button type="button" className="st-pill" onClick={() => setDraft(drafting ? null : { id: a.id, text: "" })}>
+          <button ref={draftBtn} type="button" className="st-pill" aria-expanded={drafting} onClick={() => { setDrafting(!drafting); }}>
             Draft reply
           </button>
+        )}
+        {!a.is_promise && (
+          <button ref={waitBtn} type="button" className="st-ghost" aria-expanded={waiting} onClick={() => setWaiting(!waiting)}>Waiting on</button>
         )}
         {canDefer && <button type="button" className="st-ghost" onClick={afterMeeting}>{pastDeadline ? "Defer anyway" : "After standup"}</button>}
         <button type="button" className="st-ghost" onClick={() => done(a)}>Done</button>
       </div>
       {pastDeadline && <p className="st-warn">This wakes at or after the deadline. Press again to defer anyway.</p>}
-      {drafting && draft && (
-        <div className="st-block">
-          <label htmlFor="st-draft" className="st-meta">Local draft · nothing is sent</label>
-          <textarea id="st-draft" className="st-input" rows={4} value={draft.text} onChange={(e) => setDraft({ id: a.id, text: e.target.value })} placeholder="Write a reply. Copy it yourself when ready." />
-          <button type="button" className="st-link-btn" onClick={() => void navigator.clipboard?.writeText(draft.text)}>Copy</button>
-        </div>
+      {drafting && (
+        <DraftPanel key={a.id} id={a.id} saved={saved} onClose={() => { setDrafting(false); draftBtn.current?.focus(); }} />
       )}
+      {waiting && <WaitingForm state={state} id={a.id} onClose={() => { setWaiting(false); waitBtn.current?.focus(); }} />}
+      {local.view.focus && <ResumeNote saved={local.view.resume_note} />}
     </section>
   );
 }
@@ -105,7 +207,7 @@ export function Needs({ state }: { state: TodayState }) {
   const tz = state.timezone;
   const row = (a: ActionView) => (
     <li key={a.id}>
-      <button type="button" className="st-needs-title" onClick={() => { focusRequest.pending = true; strideActions.select(a.id); }} aria-label={`Make primary: ${a.title}`}>
+      <button type="button" className="st-needs-title" onClick={() => { focusRequest.pending = true; void strideActions.select(a.id); }} aria-label={`Make primary: ${a.title}`}>
         {a.title} <span aria-hidden="true">↗</span>
       </button>
       <p className="st-needs-meta">
@@ -140,9 +242,9 @@ export function Needs({ state }: { state: TodayState }) {
                 <span>
                   {d.title}
                   <br />
-                  <span className="st-sub">Deferred until {d.wake_label ?? "brought back"}{d.wake_after_deadline ? " · after the deadline" : ""}</span>
+                  <span className="st-sub">{d.waiting_on ? `Waiting on ${d.waiting_on} · check back ` : "Deferred until "}{d.wake_label ?? "brought back"}{d.wake_after_deadline ? " · after the deadline" : ""}</span>
                 </span>
-                <button type="button" className="st-link-btn" onClick={() => strideActions.bringBack(d.action_id)}>Bring back</button>
+                <button type="button" className="st-link-btn" onClick={() => void strideActions.bringBack(d.action_id)}>Bring back</button>
               </li>
             ))}
           </ul>
@@ -207,6 +309,34 @@ export function Day({ state }: { state: TodayState }) {
   );
 }
 
+export const REASONS: [string, string][] = [
+  ["", "No reason"],
+  ["wrong_owner", "Wrong owner"],
+  ["already_handled", "Already handled"],
+  ["duplicate", "Duplicate"],
+  ["incorrect_deadline", "Incorrect deadline"],
+];
+
+export function SuggestionItem({ s }: { s: TodayState["promises"]["suggestions"][number] }) {
+  const [reason, setReason] = useState("");
+  return (
+    <li>
+      <q>{s.supporting_words}</q>
+      <p className="st-sub">{[s.recipient && `To ${s.recipient}`, s.deadline.label, s.ambiguity].filter(Boolean).join(" · ")}</p>
+      <div className="st-row">
+        <button type="button" className="st-ghost" onClick={() => void strideActions.confirmPromise(s.action_id)}>Confirm</button>
+        <button type="button" className="st-ghost" disabled aria-describedby={`st-edit-${s.action_id}`}>Edit</button>
+        <label className="st-sr" htmlFor={`st-reason-${s.action_id}`}>Dismissal reason (optional)</label>
+        <select id={`st-reason-${s.action_id}`} className="st-input st-select" value={reason} onChange={(e) => setReason(e.target.value)}>
+          {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <button type="button" className="st-ghost" onClick={() => void strideActions.dismissPromise(s.action_id, reason || null)}>Dismiss</button>
+      </div>
+      <p id={`st-edit-${s.action_id}`} className="st-meta">Editing a suggestion is not available yet. Confirm keeps the date as written.</p>
+    </li>
+  );
+}
+
 export function Promises({ state }: { state: TodayState }) {
   const [all, setAll] = useState(false);
   const p = state.promises;
@@ -217,7 +347,7 @@ export function Promises({ state }: { state: TodayState }) {
       <ul>
         {shown.map((r) => (
           <li key={r.action_id} className="st-promise">
-            <input id={`pr-${r.action_id}`} type="checkbox" className="st-check" checked={false} onChange={() => strideActions.toggleComplete(r.action_id)} />
+            <input id={`pr-${r.action_id}`} type="checkbox" className="st-check" checked={false} onChange={() => void strideActions.complete(r.action_id, true)} />
             <label htmlFor={`pr-${r.action_id}`}>
               <span className="st-promise-title">{r.title}</span>
               <span className="st-sub" style={{ display: "block" }}>
@@ -239,7 +369,7 @@ export function Promises({ state }: { state: TodayState }) {
           <ul>
             {p.completed.map((r) => (
               <li key={r.action_id} className="st-promise st-promise-done">
-                <input id={`pd-${r.action_id}`} type="checkbox" className="st-check" checked readOnly={false} onChange={() => strideActions.toggleComplete(r.action_id)} />
+                <input id={`pd-${r.action_id}`} type="checkbox" className="st-check" checked readOnly={false} onChange={() => void strideActions.complete(r.action_id, false)} />
                 <label htmlFor={`pd-${r.action_id}`}><span className="st-promise-title">{r.title}</span></label>
               </li>
             ))}
@@ -251,16 +381,9 @@ export function Promises({ state }: { state: TodayState }) {
           <summary>{p.suggestions.length} possible promise{p.suggestions.length > 1 ? "s" : ""} · {[...new Set(p.suggestions.map((s) => s.source ?? "Local"))].join(", ")}</summary>
           <ul className="st-list">
             {p.suggestions.map((s) => (
-              <li key={s.action_id}>
-                <q>{s.supporting_words}</q>
-                <p className="st-sub">{[s.recipient && `To ${s.recipient}`, s.deadline.label, s.ambiguity].filter(Boolean).join(" · ")}</p>
-                <div className="st-row">
-                  {["Confirm", "Edit", "Dismiss"].map((t) => <button key={t} type="button" className="st-ghost" disabled aria-describedby="st-review-note">{t}</button>)}
-                </div>
-              </li>
+              <SuggestionItem key={s.action_id} s={s} />
             ))}
           </ul>
-          <p id="st-review-note" className="st-meta">Reviewing suggestions is not enabled in this preview.</p>
         </details>
       )}
     </section>

@@ -157,6 +157,7 @@ export interface TodayState {
     moved_forward: SinceChange[];
     still_waiting: { entity_id: string; text: string }[];
     coverage_warnings: string[];
+    displayed_revisions: Record<string, string>;
   };
   selected_id: string | null;
 }
@@ -181,44 +182,95 @@ export interface Delivery {
 }
 export interface SampleMeta { mode: "sample"; label: string; clock: "frozen" }
 
-/** Local, never-synced changes the client applies on top of the sample. */
-export interface StrideOverrides {
-  closed: string[];
-  completed: string[];
-  deferred: Record<string, string>;
-  selected: string | null;
+/** The server's record of local work. Revisions are what a write must echo back. */
+export interface LocalSnapshot {
+  revision: number;
+  revisions: { actions: Record<string, number>; promises: Record<string, number>; drafts: Record<string, number>; view: number };
+  drafts: Record<string, string>;
+  view: { selected_id: string | null; focus: boolean; resume_note: string | null; open_draft_for: string | null };
+  undo: { id: string; label: string } | null;
+  dismissals: Record<string, { reason: string | null }>;
+  captures: { id: string; text: string; revision: number }[];
+}
+export interface StateResponse extends SampleMeta {
+  state: TodayState;
+  local: LocalSnapshot;
+}
+export interface WriteResponse extends StateResponse {
+  replayed: boolean;
+  notice: string | null;
+  record_id?: string;
 }
 
-function query(o: StrideOverrides, withSelected: boolean): string {
-  const p = new URLSearchParams();
-  if (o.closed.length) p.set("closed", o.closed.join(","));
-  if (o.completed.length) p.set("completed", o.completed.join(","));
-  const d = Object.entries(o.deferred).map(([id, at]) => `${id}@${at}`);
-  if (d.length) p.set("deferred", d.join(","));
-  if (withSelected && o.selected) p.set("selected", o.selected);
-  const s = p.toString();
-  return s ? `?${s}` : "";
+/** A failed write. ``attempted`` is what the user was saving, so the UI can keep it. */
+export class StrideWriteError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly status: number,
+    readonly attempted: Record<string, unknown> | null,
+  ) {
+    super(message);
+  }
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}/api/stride/${path}`, { cache: "no-store" });
+let token: Promise<string> | null = null;
+
+async function sessionToken(fresh: boolean): Promise<string> {
+  if (!token || fresh) {
+    token = fetch(`${BASE}/api/stride/session`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new StrideWriteError("The local service refused this page.", "no_session", r.status, null);
+      return ((await r.json()) as { token: string }).token;
+    });
+    token.catch(() => { token = null; });
+  }
+  return token;
+}
+
+export async function getState(): Promise<StateResponse> {
+  const res = await fetch(`${BASE}/api/stride/state`, { cache: "no-store" });
   if (!res.ok) throw new Error(`STRIDE sample request failed (${res.status})`);
-  return (await res.json()) as T;
+  return (await res.json()) as StateResponse;
 }
 
-export function useStrideToday(o: StrideOverrides) {
-  return useQuery({
-    queryKey: ["stride", "today", o],
-    queryFn: () => getJson<SampleMeta & { state: TodayState }>(`today${query(o, true)}`),
-    placeholderData: keepPreviousData,
-    staleTime: Infinity,
-  });
+/** Send one local write with the session token. Throws ``StrideWriteError`` with the attempted values. */
+export async function strideWrite(method: "POST" | "PATCH" | "PUT", path: string, body: unknown): Promise<WriteResponse> {
+  const attempted = body as Record<string, unknown>;
+  for (const fresh of [false, true]) {
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}/api/stride/${path}`, {
+        method,
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-Stride-Session": await sessionToken(fresh) },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new StrideWriteError("Could not reach the local service. Nothing was saved.", "unreachable", 0, attempted);
+    }
+    if (res.status === 401 && !fresh) continue;
+    if (res.ok) return (await res.json()) as WriteResponse;
+    const detail = ((await res.json().catch(() => ({}))) as { detail?: unknown }).detail;
+    const d = typeof detail === "object" && detail ? (detail as Record<string, unknown>) : {};
+    throw new StrideWriteError(
+      String(d.message ?? "The local write failed. Nothing was saved."),
+      String(d.code ?? "failed"),
+      res.status,
+      (d.attempted as Record<string, unknown> | undefined) ?? attempted,
+    );
+  }
+  throw new StrideWriteError("The local service refused this page.", "no_session", 401, attempted);
 }
 
-export function useStrideDelivery(o: StrideOverrides) {
+/** Delivery view with the stored local work applied. ``revision`` re-queries after each local write. */
+export function useStrideDelivery(revision: number) {
   return useQuery({
-    queryKey: ["stride", "delivery", o.closed, o.completed, o.deferred],
-    queryFn: () => getJson<SampleMeta & { delivery: Delivery }>(`delivery${query(o, false)}`),
+    queryKey: ["stride", "delivery", revision],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/api/stride/local-delivery`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`STRIDE sample request failed (${res.status})`);
+      return (await res.json()) as SampleMeta & { delivery: Delivery };
+    },
     placeholderData: keepPreviousData,
     staleTime: Infinity,
   });

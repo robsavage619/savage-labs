@@ -201,3 +201,7 @@
 .st-focus .st-nowline { display: none; }
 .st-focus .st-day-now-row { display: grid; }
 .st-focus .st-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "decision" "day"; }
+
+.stride-root .st-promise-title { white-space: pre-line; }
+.stride-root .st-select { width: auto; min-width: 150px; }
+.stride-root .st-problem { padding: 8px 0; }

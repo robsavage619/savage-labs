@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import { useToday } from "../_components/use-today";
 import { stamp } from "../_components/format";
+import { strideActions } from "../_components/store";
 import { Day, Decision, Needs, Promises, TeamFlow } from "../_components/today-parts";
 
 function Since({ s }: { s: NonNullable<ReturnType<typeof useToday>["state"]>["since"] }) {
@@ -10,21 +11,23 @@ function Since({ s }: { s: NonNullable<ReturnType<typeof useToday>["state"]>["si
   return (
     <details className="st-secondary-only">
       <summary className="st-sub">{s.label}</summary>
-      {s.resume_note && <p>Resume note: {s.resume_note}</p>}
+      {s.resume_note && <p>Resume with: {s.resume_note}</p>}
       {[["Needs a decision", s.need_decision], ["Moved forward", s.moved_forward]].map(([h, list]) => (
         <div key={h as string}><h3 className="st-meta">{h as string}</h3>
           <ul>{(list as typeof s.need_decision).map((c) => <li key={c.text}>{c.text}</li>)}</ul></div>
       ))}
       <h3 className="st-meta">Still waiting</h3>
       <ul>{s.still_waiting.map((w) => <li key={w.entity_id}>{w.text}</li>)}</ul>
+      {s.coverage_warnings.map((w) => <p key={w} className="st-warn">{w}</p>)}
+      <button type="button" className="st-ghost" onClick={() => void strideActions.review()}>Mark reviewed</button>
     </details>
   );
 }
 
 function TodayBody() {
-  const { state, q } = useToday();
+  const { state, q, local } = useToday();
   if (q.isError) return <p className="st-err" role="alert">Could not load the sample data. Is the API running?</p>;
-  if (!state) return <p className="st-sub" role="status">Loading sample data…</p>;
+  if (!state || !local) return <p className="st-sub" role="status">Loading sample data…</p>;
   const warn = !state.sources.all_current;
   return (
     <>
@@ -37,11 +40,21 @@ function TodayBody() {
           {state.sources.line}. {state.sources.rows.filter((r) => r.warning).map((r) => r.warning).join(" · ")}
         </p>
       )}
+      {state.woken.length > 0 && (
+        <div className="st-warn" role="status">
+          {state.woken.map((id) => (
+            <p key={id}>
+              Follow-up due: {[state.primary, ...state.secondary, ...state.more].find((x) => x?.id === id)?.title ?? id}{" "}
+              <button type="button" className="st-link-btn" onClick={() => void strideActions.acknowledgeWake(id)}>Got it</button>
+            </p>
+          ))}
+        </div>
+      )}
       <div className="st-grid">
         <div className="st-decision-area">
           <p className="st-nowline">{state.agenda.headline}</p>
           {state.primary ? (
-            <Decision state={state} a={state.primary} />
+            <Decision key={state.primary.id} state={state} a={state.primary} local={local} />
           ) : (
             <section className="st-decision"><div className="st-track" aria-hidden="true" />
               <h2 className="st-dtitle">{state.empty_text ?? "Nothing needs you"}</h2>
@@ -54,7 +67,12 @@ function TodayBody() {
         <div className="st-promises-area"><Promises state={state} /></div>
       </div>
       <TeamFlow state={state} />
-      {state.since.state === "first_run" && <p className="st-meta">{state.since.label}</p>}
+      {state.since.state === "first_run" && (
+        <p className="st-meta">
+          {state.since.label}{" "}
+          <button type="button" className="st-link-btn" onClick={() => void strideActions.review()}>Start tracking</button>
+        </p>
+      )}
     </>
   );
 }

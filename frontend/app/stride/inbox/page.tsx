@@ -27,7 +27,7 @@ export default function InboxPage() {
                 </p>
                 {last?.excerpt && <p className="st-sub"><q>{last.excerpt}</q></p>}
                 <div className="st-row">
-                  <button type="button" className="st-ghost" onClick={() => strideActions.close(a.id)}>Done</button>
+                  <button type="button" className="st-ghost" onClick={() => void strideActions.close(a.id)}>Done</button>
                 </div>
               </li>
             );
@@ -40,8 +40,8 @@ export default function InboxPage() {
         <ul className="st-list">
           {state.deferred.map((d) => (
             <li key={d.action_id} className="st-row" style={{ justifyContent: "space-between" }}>
-              <span>{d.title}<br /><span className="st-sub">Deferred until {d.wake_label}</span></span>
-              <button type="button" className="st-link-btn" onClick={() => strideActions.bringBack(d.action_id)}>Bring back</button>
+              <span>{d.title}<br /><span className="st-sub">{d.waiting_on ? `Waiting on ${d.waiting_on} · check back ${d.wake_label}` : `Deferred until ${d.wake_label}`}</span></span>
+              <button type="button" className="st-link-btn" onClick={() => void strideActions.bringBack(d.action_id)}>Bring back</button>
             </li>
           ))}
         </ul>

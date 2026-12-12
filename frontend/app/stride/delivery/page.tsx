@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useStrideDelivery, type Delivery, type DeliveryIssue } from "@/lib/stride-api";
-import { overridesOf, useStrideLocal } from "../_components/store";
+import { useToday } from "../_components/use-today";
 
 const GROUPS: { id: string; title: string; statuses: string[] }[] = [
   { id: "blocked", title: "Blocked", statuses: ["blocked"] },
@@ -24,8 +24,8 @@ function DeliveryBody() {
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-  const local = useStrideLocal();
-  const { data, isError } = useStrideDelivery(overridesOf(local));
+  const { local } = useToday();
+  const { data, isError } = useStrideDelivery(local?.revision ?? -1);
 
   const href = (patch: Record<string, string | null>) => {
     const p = new URLSearchParams(params.toString());

@@ -38,3 +38,28 @@ export function titleLookup(s: TodayState): Map<string, string> {
 /** Every open request on the page, promises excluded (they live in My promises). */
 export const requestsOf = (s: TodayState): ActionView[] =>
   [s.primary, ...s.secondary, ...s.more].filter((a): a is ActionView => !!a && !a.is_promise);
+
+function offsetMs(utc: number, tz: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+  }).formatToParts(new Date(utc));
+  const n = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) - Math.floor(utc / 1000) * 1000;
+}
+
+/** Wall time typed in a ``datetime-local`` field, read in ``tz``, as a UTC ISO instant. */
+export function zonedIso(local: string, tz: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local);
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  let guess = wall;
+  for (let i = 0; i < 2; i++) guess = wall - offsetMs(guess, tz);
+  return new Date(guess).toISOString();
+}
+
+/** An instant as ``YYYY-MM-DDTHH:mm`` wall time in ``tz``, for a ``datetime-local`` field. */
+export function toLocalInput(iso: string, tz: string): string {
+  const wall = new Date(new Date(iso).getTime() + offsetMs(new Date(iso).getTime(), tz));
+  return wall.toISOString().slice(0, 16);
+}

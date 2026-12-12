@@ -1,11 +1,13 @@
 "use client";
 
-import { useStrideToday } from "@/lib/stride-api";
-import { overridesOf, useStrideLocal } from "./store";
+import { useEffect } from "react";
+import { loadStride, useStrideLocal } from "./store";
 
-/** Today state with the client's local overrides applied by the (pure) sample endpoint. */
+/** Stored page state (sample data plus local work). Loads once; every write updates it in place. */
 export function useToday() {
-  const local = useStrideLocal();
-  const q = useStrideToday(overridesOf(local));
-  return { local, q, state: q.data?.state, meta: q.data };
+  const ui = useStrideLocal();
+  useEffect(() => {
+    void loadStride();
+  }, []);
+  return { ui, local: ui.server?.local ?? null, q: { isError: ui.loadError && !ui.server }, state: ui.server?.state, meta: ui.server };
 }

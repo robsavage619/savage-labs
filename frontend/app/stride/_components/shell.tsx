@@ -31,26 +31,37 @@ function isEditing(el: EventTarget | null): boolean {
 }
 
 function CaptureDialog() {
-  const local = useStrideLocal();
-  const { state } = useToday();
+  const ui = useStrideLocal();
   const ref = useRef<HTMLDialogElement>(null);
-  const [error, setError] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const [empty, setEmpty] = useState(false);
+  const problem = ui.problem?.scope === "capture" ? ui.problem : null;
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (local.captureOpen && !d.open) d.showModal();
-    if (!local.captureOpen && d.open) d.close();
-  }, [local.captureOpen]);
+    if (ui.captureOpen && !d.open) {
+      const a = document.activeElement;
+      opener.current = a instanceof HTMLElement && a !== document.body ? a : null;
+      d.showModal();
+    }
+    if (!ui.captureOpen && d.open) d.close();
+  }, [ui.captureOpen]);
 
-  function save(text: string) {
-    if (!strideActions.saveCapture(text, state?.as_of ?? new Date(0).toISOString())) {
-      setError("Nothing to save. Type a line first.");
-    } else setError(null);
+  function closed() {
+    strideActions.closeCapture();
+    const back = opener.current && document.contains(opener.current) ? opener.current : document.getElementById("st-capture-btn");
+    back?.focus();
+  }
+
+  async function save() {
+    if (!ui.captureText.trim()) return setEmpty(true);
+    setEmpty(false);
+    await strideActions.saveCapture(ui.captureText);
   }
 
   return (
-    <dialog ref={ref} className="st-dialog" aria-labelledby="st-capture-title" onClose={() => strideActions.closeCapture()}>
+    <dialog ref={ref} className="st-dialog" aria-labelledby="st-capture-title" onClose={closed}>
       <h2 id="st-capture-title" className="st-h2">Capture</h2>
       <label className="st-sr" htmlFor="st-capture-text">Capture a note or commitment</label>
       <textarea
@@ -58,20 +69,29 @@ function CaptureDialog() {
         className="st-input"
         rows={4}
         autoFocus
-        value={local.captureDraft}
+        value={ui.captureText}
         placeholder="What do you want to remember? Enter saves, Shift+Enter adds a line."
-        onChange={(e) => { setError(null); strideActions.setDraft(e.target.value); }}
+        onChange={(e) => { setEmpty(false); strideActions.setCaptureText(e.target.value); }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            save(e.currentTarget.value);
+            void save();
           }
         }}
       />
-      <p className="st-meta" role="status">{error ?? "Saved on this device only. No deadline is guessed."}</p>
+      {(empty || problem) && (
+        <p className="st-warn" role="alert">
+          {empty ? "Nothing to save. Type a line first." : `${problem?.message} Your text is still here.`}
+        </p>
+      )}
+      <p className="st-meta" role="status">
+        {ui.pending ? "Saving…" : "Saved on this device only. No deadline is guessed."}
+      </p>
       <div className="st-row">
-        <button type="button" className="st-pill" onClick={() => save(local.captureDraft)}>Save</button>
-        <button type="button" className="st-link-btn" onClick={() => strideActions.closeCapture()}>Cancel (Esc)</button>
+        <button type="button" className="st-pill" disabled={ui.pending} onClick={() => void save()}>
+          {problem ? "Retry save" : "Save"}
+        </button>
+        <button type="button" className="st-link-btn" onClick={() => ref.current?.close()}>Cancel (Esc)</button>
       </div>
     </dialog>
   );
@@ -79,8 +99,10 @@ function CaptureDialog() {
 
 export function StrideShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const local = useStrideLocal();
-  const { state, meta } = useToday();
+  const { ui, state, meta, local } = useToday();
+  const focus = local?.view.focus ?? false;
+  const slot = local?.undo ?? null;
+  const problem = ui.problem && ui.problem.scope !== "capture" ? ui.problem : null;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -94,7 +116,7 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className={`stride-root${local.focus ? " st-focus" : ""}`}>
+    <div className={`stride-root${focus ? " st-focus" : ""}`}>
       <a className="st-skip" href="#st-main">Skip to content</a>
       <div className="st-bar">
       <header className="st-header">
@@ -104,16 +126,16 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
         </Link>
         <div className="st-header-tools">
           <span className="st-mono st-team">{meta ? `Demo · ${state?.team_name ?? ""}` : "Demo"}</span>
-          <button type="button" className="st-text-btn" aria-pressed={local.focus} onClick={() => strideActions.setFocus(!local.focus)}>
-            {local.focus ? "Exit focus" : "Focus"}
+          <button type="button" id="st-focus-btn" className="st-text-btn" aria-pressed={focus} disabled={!local} onClick={() => void strideActions.setFocus(!focus)}>
+            {focus ? "Exit focus" : "Focus"}
           </button>
-          <button type="button" className="st-capture" onClick={() => strideActions.openCapture()} aria-keyshortcuts="C">
+          <button type="button" id="st-capture-btn" className="st-capture" onClick={() => strideActions.openCapture()} aria-keyshortcuts="C">
             + Capture
           </button>
         </div>
       </header>
       </div>
-      {!local.focus && (
+      {!focus && (
         <div className="st-bar">
           <nav className="st-nav" aria-label="STRIDE sections">
             {NAV.map((n) => (
@@ -125,14 +147,21 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <div className="st-notice" role="status" aria-live="polite">
-        {local.notice && (
+        {!problem && (ui.notice || slot) && (
           <>
-            <span>{local.notice}</span>
-            {local.canUndo && <button type="button" className="st-link-btn" onClick={() => strideActions.undo()}>Undo</button>}
-            <button type="button" className="st-link-btn" onClick={() => strideActions.dismissNotice()}>Dismiss</button>
+            <span>{ui.notice ?? slot?.label}</span>
+            {slot && <button type="button" id="st-undo-btn" className="st-link-btn" disabled={ui.pending} onClick={() => void strideActions.undo()}>Undo</button>}
+            {ui.notice && <button type="button" className="st-link-btn" onClick={() => strideActions.dismissNotice()}>Dismiss</button>}
           </>
         )}
       </div>
+      {problem && (
+        <div className="st-notice st-problem" role="alert">
+          <span className="st-warn">{problem.message}</span>{" "}
+          {problem.retry && <button type="button" className="st-link-btn" onClick={() => problem.retry?.()}>Retry</button>}
+          <button type="button" className="st-link-btn" onClick={() => strideActions.dismissNotice()}>Dismiss</button>
+        </div>
+      )}
       <main id="st-main" className="st-page" tabIndex={-1}>
         {children}
         {state && (
@@ -149,3 +178,4 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+

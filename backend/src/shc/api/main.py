@@ -26,6 +26,7 @@ from shc.api.routers import (
     research,
     research_team,
     stride,
+    stride_local,
     subject,
     training,
     vault,
@@ -92,6 +93,7 @@ app.include_router(subject.router, prefix="/api")
 app.include_router(research.router, prefix="/api")
 app.include_router(research_team.router, prefix="/api")
 app.include_router(stride.router, prefix="/api")
+app.include_router(stride_local.router, prefix="/api")
 
 
 @app.get("/healthz")
