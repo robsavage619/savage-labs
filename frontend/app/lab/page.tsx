@@ -11,6 +11,7 @@ import { EffectForest, HrvDrivers, PriorsShelf, ScorecardBullets, TrialProgress 
 import { CoverageAudit } from "@/components/lab-coverage";
 import { ShadowCompare } from "@/components/lab-shadow";
 import { LabScenarios } from "@/components/lab-scenarios";
+import { LabTwin } from "@/components/lab-twin";
 import { LabDirector } from "@/components/lab-director";
 import { LabHistory } from "@/components/lab-history";
 import { LabHealthspan } from "@/components/lab-healthspan";
@@ -102,7 +103,14 @@ export default function LabPage() {
           ) : tab === "profile" ? (
             <LabProfile />
           ) : tab === "scenarios" ? (
-            <LabScenarios />
+            <>
+              <LabScenarios />
+              <div className="k-page">
+                <Panel id="twin" span={4} title="Digital twin" question="What do two repeating schedules cost in time over up to 12 weeks?" bare>
+                  <LabTwin />
+                </Panel>
+              </div>
+            </>
           ) : (
             <div className="k-page">
             <Section n="01" title="The trials">

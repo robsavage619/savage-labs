@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from shc import (
+    digital_twin,
     measurements,
     periods,
     physiology_graph,
@@ -343,6 +344,17 @@ def schedules_preview(body: schedules.SchedulePreviewIn) -> dict:
     try:
         return schedules.build(body, conn)
     except schedules.ScheduleInputError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    finally:
+        conn.close()
+
+
+@router.post("/research/scenarios/preview", dependencies=[Depends(require_admin_key)])
+def scenarios_preview(body: digital_twin.TwinPreviewIn) -> dict:
+    conn = get_read_conn()
+    try:
+        return digital_twin.build(body, conn)
+    except digital_twin.TwinInputError as exc:
         raise HTTPException(422, str(exc)) from exc
     finally:
         conn.close()

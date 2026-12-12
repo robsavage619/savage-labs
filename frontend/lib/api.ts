@@ -2002,6 +2002,18 @@ export const api = {
     get<ForecastPreview>(`/api/research/forecast/preview${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchMisses: (metric?: string) => get<ForecastMisses>(`/api/research/misses${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchFeatures: () => get<FeatureInfo[]>("/api/research/features"),
+  twinPreview: async (body: TwinRequest): Promise<TwinPreview> => {
+    const r = await fetch(`${BASE}/api/research/scenarios/preview`, {
+      method: "POST",
+      headers: mutHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(typeof err.detail === "string" ? err.detail : `twinPreview ${r.status}`);
+    }
+    return r.json();
+  },
   schedulePreview: async (body: SchedulePreviewRequest): Promise<SchedulePreview> => {
     const r = await fetch(`${BASE}/api/research/schedules/preview`, {
       method: "POST",
@@ -2342,3 +2354,85 @@ export type HealthMarker = {
   } | null;
   status: HealthMarkerStatus;
 };
+
+export interface TwinSlot {
+  id: string;
+  day: number;
+  kind: "lift" | "court" | "cardio" | "sleep_opportunity" | "mobility";
+  minutes: number;
+}
+
+export interface TwinWeekIn {
+  available_minutes: number[];
+  locked_minutes: number[];
+  optional_slots: TwinSlot[];
+  selected_slot_ids: string[];
+}
+
+export interface TwinRequest {
+  week_start: string;
+  horizon_weeks: number;
+  baseline: { label: string; week: TwinWeekIn; overrides?: { week: number; replacement: TwinWeekIn }[] };
+  alternatives: { label: string; week: TwinWeekIn; overrides?: { week: number; replacement: TwinWeekIn }[] }[];
+}
+
+export interface TwinTotals {
+  committed_minutes: number;
+  selected_minutes: number;
+  free_minutes: number;
+  sessions: number;
+  lift_days: number;
+  court_minutes: number;
+  adjacent_court_lift_pairs: number;
+  minutes_by_kind: Record<string, number>;
+}
+
+export interface TwinAnalogue {
+  lift_days: number;
+  matched_on: string[];
+  not_matched: string[];
+  weeks: number;
+  date_range: [string, string] | null;
+  era?: string;
+  reason: string | null;
+  outcomes: Record<
+    string,
+    {
+      label: string;
+      weeks: number;
+      reason: string | null;
+      summary: { median: number; q1: number; q3: number; note: string } | null;
+    }
+  >;
+}
+
+export interface TwinArm {
+  label: string;
+  weeks: { week: number; start: string; feasible: boolean; shortfall_minutes: number }[];
+  unavailable_weeks: number[];
+  totals: TwinTotals | null;
+  shortfall_per_week: number[];
+  reason: string | null;
+  analogues: TwinAnalogue[];
+  readiness: { status: string; note: string };
+  delta_vs_baseline?: Record<string, number | Record<string, number>> | null;
+}
+
+export interface TwinPreview {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: { key: string; first_date: string | null; last_date: string | null; valid_dates: number; unit: string; definition_version: number }[];
+  counts: Record<string, unknown>;
+  data: {
+    horizon_weeks: number;
+    week_start: string;
+    assumptions: string[];
+    baseline: TwinArm;
+    alternatives: TwinArm[];
+    tier_c: { status: "blocked"; forecast: null; effect: null; reasons: string[]; missing_requirements: string[]; shadow_ledger: Record<string, unknown> };
+    findings_used: string[];
+    claims: string;
+  };
+}
