@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./afterburn.css";
 import { Providers } from "@/lib/providers";
 import { TactileFeedback } from "@/components/tactile-feedback";
 

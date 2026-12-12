@@ -355,7 +355,7 @@ export function EnergyOut() {
         />
       </svg>
       <p className="td-foot">
-        One point a week: WHOOP&apos;s energy per cycle, summed over the week and scaled to a 24-hour day, dated by when the cycle ended (Lab measure <code>{q.data.measure}</code>). The copper band is pickleball sessions over the same week. Shaded weeks are the two windows the change above compares.
+        One point a week: WHOOP&apos;s energy per cycle, summed over the week and scaled to a 24-hour day, dated by when the cycle ended (Lab measure <code>{q.data.measure}</code>). The pink band is pickleball sessions over the same week. Shaded weeks are the two windows the change above compares.
       </p>
     </div>
   );

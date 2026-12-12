@@ -1,0 +1,156 @@
+/* Shared instrument styling. On route-specific sheets, leave the chart surface to this file. */
+:root {
+  --sl-stripes: linear-gradient(90deg, var(--series-1) 26%, transparent 26% 37%, var(--series-3) 37% 63%, transparent 63% 74%, var(--series-2) 74%);
+  --sl-bezel: linear-gradient(115deg, #ffffff08, transparent 42%), var(--card);
+  --sl-meter-y: repeating-linear-gradient(to top, black 0 7px, #0004 7px 9px);
+  --sl-meter-x: repeating-linear-gradient(to right, black 0 6px, #0004 6px 8px);
+}
+
+.sl-shell :is(.k-question, .lf-mast h1, .td-verdict, .tr-sess-head h1) {
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1.03;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sl-shell :is(.k-section-title, .td-bhead h2, .tr-bhead h2) {
+  font: italic 800 clamp(21px, 2vw, 29px)/1.1 var(--font-display);
+  letter-spacing: -.035em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.sl-shell :is(.td-n, .tr-n, .k-section-title span) {
+  display: grid;
+  gap: 5px;
+  border: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font: 600 11px/1 var(--font-data);
+}
+.sl-shell :is(.td-n, .tr-n, .k-section-title span, .k-eyebrow, .lf-eyebrow)::before {
+  content: "";
+  display: inline-block;
+  width: 24px;
+  height: 12px;
+  margin-inline: 2px 10px;
+  transform: skew(-19deg);
+  background: var(--sl-stripes);
+  vertical-align: middle;
+}
+.sl-shell .k-section-title { align-items: center; }
+.sl-shell :is(.k-eyebrow, .td-eyebrow, .tr-eyebrow) { color: var(--sl-accent); }
+.sl-shell :is(.k-panel:not(.k-bare), .shc-card, .td-card, .td-roster, .td-tape,
+  .td-sheet, .td-body, .td-eq, .tr-card, .bo-stats, .lf-desk-chart, .lf-bet-card) {
+  border: 1px solid var(--hairline);
+  border-top-color: var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--sl-bezel);
+}
+.sl-shell .shc-card::before { display: none; }
+.sl-shell :is(.k-panel-title, .td-roster-head b, .tr-rot-head b, .sbs-head h3) {
+  font: 700 19px/1.2 var(--font-display);
+  letter-spacing: -.025em;
+}
+.sl-shell :is(.k-panel-head, .sbs-head) {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.sl-shell :is(.sl-shell-nav a, .lf-tabs > *, .k-tag, .tr-chip, .tr-lrow, .td-ticket, select) {
+  border-radius: 4px;
+}
+.sl-shell .tr-lrow.on { border-color: var(--series-3); background: var(--chart-band); }
+.sl-shell :is(.lf-stats b, .bo-stats b, .tr-lane-val, .k-end) {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.sl-shell :is(.k-panel, .tr-card, .td-card, .lf-desk-chart):focus-within {
+  border-color: var(--series-3);
+}
+
+/* Axes, plot wells and data cursors. Keep scales and missing intervals in the renderer. */
+:is(.k-chart, .sbs-chart, .bo-chart, .tr-emph-chart, .tr-court-chart, .tr-lchart, .lf-curve, .lf-ribbon, .lp-strip, .lf-network) > svg,
+.recharts-surface {
+  background: linear-gradient(180deg, #090b174d, #090b1799);
+  font-variant-numeric: tabular-nums;
+}
+.sl-shell :is(.k-gridline, .td-grid, .tr-grid), .recharts-cartesian-grid line {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.sl-shell .k-axis { stroke: #59607e; }
+.sl-shell :is(.k-tick:not(.k-ref-bad-t), .lf-tick, .td-tick:not(.today), .tr-tick:not(.now)), .recharts-cartesian-axis-tick-value {
+  fill: var(--text-dim);
+  font: 500 11px var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+.sl-shell .k-cross { stroke: var(--series-3); stroke-dasharray: 3 3; }
+.sl-shell .k-end { fill: var(--text-primary); font-size: 12px; }
+.sl-shell :is(.k-tip, .lf-tip), .xp-tip {
+  border: 1px solid var(--hairline-strong);
+  border-left: 3px solid var(--series-3);
+  background: var(--card-hover);
+  color: var(--text-primary);
+  border-radius: 3px;
+  box-shadow: 0 6px 16px #0006;
+  font: 500 12px/1.5 var(--font-data);
+  max-width: 100%;
+  white-space: normal;
+}
+.sl-shell :is(.k-legend, .bo-chart-key, .sbs-key, .tr-mtable-key) {
+  font: 500 11px/1.5 var(--font-data);
+  color: var(--text-muted);
+  letter-spacing: .04em;
+}
+.sl-shell :is(.k-legend, .k-tip, .sbs-key) i {
+  width: 10px;
+  height: 8px;
+  border-radius: 0;
+  transform: skew(-16deg);
+}
+.sl-shell .sbs-a { background: var(--series-1); }
+.sl-shell .sbs-b { background: var(--series-2); }
+.sl-shell :is(.sbs-bar-a, .sbs-rpe-a) { fill: var(--series-1); }
+.sl-shell :is(.sbs-bar-b, .sbs-rpe-b) { fill: var(--series-2); }
+
+/* Translucent seams keep even the smallest nonzero bar visible. */
+:is(.k-meter, .sbs-bar-a, .sbs-bar-b, .td-bar, .tr-bar, .tr-cbar, .cr-bar),
+.recharts-bar-rectangle > path {
+  rx: 0;
+  mask-image: var(--sl-meter-y);
+  mask-origin: fill-box;
+  mask-clip: fill-box;
+}
+.sl-shell :is(.td-eq-track, .mix-bar, .tp-track, .sb-track, .sn-track, .lf-wbar, .tr-mrow-track) {
+  border-radius: 2px;
+}
+.sl-shell .td-eq-fill { mask-image: var(--sl-meter-y); }
+.sl-shell :is(.tp-track i, .sb-track i, .lf-wbar i, .lf-ctrack i, .lf-drv-track i, .tr-mrow-bar) {
+  border-radius: 0;
+  mask-image: var(--sl-meter-x);
+}
+.sl-shell .lf-bline { stroke: var(--series-3); stroke-width: 2; }
+.sl-shell .lf-b80 { fill: var(--chart-band); }
+.sl-shell .lf-b50 { fill: color-mix(in srgb, var(--series-3) 32%, transparent); }
+.sl-shell .lf-ring { stroke-linecap: butt; }
+.lf-network { max-width: 600px; font: 500 11px var(--font-data); }
+.sl-shell .ab-num { font: italic 800 32px var(--font-display); }
+.sl-shell .ab-sub { fill: var(--text-muted); }
+.sl-shell .k-chart svg { touch-action: pan-y pinch-zoom; }
+.sl-shell .k-chart:focus-visible { outline: 2px solid var(--series-3); outline-offset: 4px; }
+.sl-shell .k-chart .k-tip { overflow-wrap: anywhere; }
+@media (hover: hover) {
+  .sl-shell-nav a:hover { box-shadow: inset 0 -2px var(--series-3); }
+  .sl-shell .k-chart svg { cursor: crosshair; }
+}
+@media (pointer: coarse) {
+  .sl-shell :is(.lf-tabs > *, .sl-shell-nav a, .lf-switch button, select) { min-height: 44px; }
+  .sl-shell .k-tip { top: auto; bottom: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-shell :is(.td-bar, .td-eq-fill, .tr-mrow-bar, .sb-track i, .tp-track i) {
+    transition: none;
+    animation: none;
+  }
+}

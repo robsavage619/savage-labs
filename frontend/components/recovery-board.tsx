@@ -317,9 +317,12 @@ export function AerobicBase() {
   return (
     <div className="ts-card">
       <div className="ab-gauge">
-        <svg width={180} height={104} viewBox="0 0 180 104" role="img" aria-label={`${base ?? 0} of ${Z2_DOSE_MIN} aerobic-base minutes`}>
-          <path d="M20 94 A70 70 0 0 1 160 94" fill="none" stroke="oklch(1 0 0 / 0.07)" strokeWidth={12} strokeLinecap="round" />
-          <path d="M20 94 A70 70 0 0 1 160 94" fill="none" stroke={pct >= 1 ? "var(--positive)" : "var(--neutral)"} strokeWidth={12} strokeLinecap="round" strokeDasharray={`${arc * pct} ${arc}`} className="ts-ring-fill" />
+        <svg width={180} height={104} viewBox="0 0 180 104" role="img" aria-label={base == null ? "Aerobic-base minutes unavailable" : `${base} of ${Z2_DOSE_MIN} aerobic-base minutes`}>
+          <path d="M20 94 A70 70 0 0 1 160 94" fill="none" stroke="var(--hairline-strong)" strokeWidth={12} />
+          <path d="M20 94 A70 70 0 0 1 160 94" fill="none" stroke={pct >= 1 ? "var(--positive)" : "var(--neutral)"} strokeWidth={12} strokeDasharray={`${arc * pct} ${arc}`} className="ts-ring-fill" />
+          {Array.from({ length: 19 }, (_, i) => (
+            <line key={i} transform={`rotate(${i * 10} 90 94)`} x1={7} x2={i % 3 === 0 ? 17 : 12} y1={94} y2={94} stroke={i % 3 === 0 ? "var(--series-3)" : "var(--text-faint)"} />
+          ))}
           <text x={90} y={80} textAnchor="middle" className="ab-num">
             {base ?? "–"}
           </text>
@@ -694,7 +697,7 @@ export function DayStrip() {
             ))}
             {[0, 1, 2, 3].map((v) => (
               <g key={v}>
-                <line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="oklch(1 0 0 / 0.06)" />
+                <line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="var(--chart-grid)" />
                 <text x={P.l - 6} y={y(v) + 4} textAnchor="end" fontSize="10" fill="var(--text-dim)">{v}</text>
               </g>
             ))}
@@ -742,7 +745,7 @@ export function StressRhythm() {
             Array.from({ length: 24 }, (_, h) => {
               const c = cell.get(`${r}-${h}`);
               return (
-                <rect key={`${r}-${h}`} x={L + h * cw + 1} y={r * ch + 1} width={Math.max(1, cw - 2)} height={ch - 2} rx="2" fill={c ? "var(--series-2)" : "oklch(1 0 0 / 0.04)"} opacity={c ? 0.15 + 0.85 * (c.mean / max) : 1}>
+                <rect key={`${r}-${h}`} x={L + h * cw + 1} y={r * ch + 1} width={Math.max(1, cw - 2)} height={ch - 2} rx="1" fill={c ? "var(--series-3)" : "var(--hairline)"} opacity={c ? 0.15 + 0.85 * (c.mean / max) : 1}>
                   <title>{c ? `${WEEKDAYS[r]} ${clock(h)}: ${c.mean.toFixed(1)} (${c.n} readings)` : `${WEEKDAYS[r]} ${clock(h)}: not enough readings`}</title>
                 </rect>
               );
@@ -753,7 +756,7 @@ export function StressRhythm() {
           ))}
         </svg>
       </div>
-      <p className="ts-foot">Darker is more stressed. A block needs 20 readings before it shows, so early on the grid is patchy.</p>
+      <p className="ts-foot">Brighter violet means higher stress. A block needs 20 readings before it shows, so early on the grid is patchy.</p>
     </div>
   );
 }

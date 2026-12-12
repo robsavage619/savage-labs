@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { ExploreButton, type MetricKey } from "@/components/metric-explorer";
 import { ErrorBoundary } from "@/components/error-boundary";
 import type { Span } from "@/lib/sections";
@@ -221,6 +221,34 @@ export function FillBars({ min = 110, ...props }: Omit<Parameters<typeof Bars>[0
   return <Fill min={min}>{(h) => <Bars {...props} height={h} />}</Fill>;
 }
 
+function useChartCursor(count: number) {
+  const [index, setIndex] = useState<number | null>(null);
+  const hov = index != null && index < count ? index : null;
+  const clear = () => setIndex(null);
+  const controls = {
+    tabIndex: count ? 0 : -1,
+    role: "group",
+    "aria-label": "Chart. Use left and right arrows to inspect values.",
+    onBlur: clear,
+    onMouseLeave: clear,
+    onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") return clear();
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      setIndex(e.key === "ArrowRight" ? Math.min(count - 1, (hov ?? -1) + 1) : Math.max(0, (hov ?? count) - 1));
+    },
+  };
+  function inspect(first: number, step: number) {
+    function pick(e: PointerEvent<SVGSVGElement>) {
+      if (!count || step <= 0) return;
+      const offset = e.clientX - e.currentTarget.getBoundingClientRect().left - first;
+      setIndex(Math.max(0, Math.min(count - 1, Math.round(offset / step))));
+    }
+    return { onPointerDown: pick, onPointerMove: pick, onPointerCancel: clear };
+  }
+  return { hov, controls, inspect };
+}
+
 /** Stacked columns: one column per label, segments bottom-up, 2px surface gaps. */
 export function StackBars({
   labels,
@@ -236,7 +264,8 @@ export function StackBars({
   tip?: (i: number) => ReactNode;
 }) {
   const [ref, W] = useWidth();
-  const [hov, setHov] = useState<number | null>(null);
+  const still = useReducedMotion();
+  const { hov, controls, inspect } = useChartCursor(labels.length);
   const totals = labels.map((_, i) => segments.reduce((s, g) => s + (g.values[i] ?? 0), 0));
   const ticks = niceTicks(0, Math.max(...totals, 1), height < 130 ? 2 : 3);
   const hi = ticks[ticks.length - 1];
@@ -248,8 +277,8 @@ export function StackBars({
   const cx = (i: number) => P.l + slot * (i + 0.5);
   const every = Math.ceil(n / Math.max(2, Math.floor((W - P.l) / 64)));
   return (
-    <div className="k-chart" ref={ref} onMouseLeave={() => setHov(null)}>
-      <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`}>
+    <div className="k-chart" ref={ref} {...controls}>
+      <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} {...inspect(P.l + slot / 2, slot)}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className={t === 0 ? "k-axis" : "k-gridline"} />
@@ -262,7 +291,7 @@ export function StackBars({
           let acc = 0;
           const x0 = cx(i) - bw / 2;
           return (
-            <motion.g key={i} onMouseEnter={() => setHov(i)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: hov == null || hov === i ? 1 : 0.45, y: 0 }} transition={{ delay: i * 0.015, ease }}>
+            <motion.g key={i} initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: hov == null || hov === i ? 1 : 0.45, y: 0 }} transition={{ duration: still ? 0 : 0.22, ease }}>
               <rect x={cx(i) - slot / 2} y={P.t} width={slot} height={height - P.b - P.t} fill="transparent" />
               {segments.map((g, si) => {
                 const v = g.values[i] ?? 0;
@@ -272,11 +301,13 @@ export function StackBars({
                 const top = si === segments.length - 1;
                 const h = Math.max(0, y1 - y2 - (top ? 0 : 2));
                 if (h <= 0) return null;
-                const r = top ? Math.min(3, h) : 0;
                 return (
-                  <path
+                  <rect
                     key={g.name}
-                    d={`M${x0},${y2 + h}V${y2 + r}Q${x0},${y2} ${x0 + r},${y2}H${x0 + bw - r}Q${x0 + bw},${y2} ${x0 + bw},${y2 + r}V${y2 + h}Z`}
+                    x={x0}
+                    y={y2}
+                    width={bw}
+                    height={h}
                     fill={g.color}
                   />
                 );
@@ -292,9 +323,9 @@ export function StackBars({
           ) : null,
         )}
       </svg>
-      {hov != null && tip && (
-        <div className="k-tip" style={cx(hov) > W * 0.6 ? { right: W - cx(hov) + 12 } : { left: cx(hov) + 12 }}>
-          {tip(hov)}
+      {hov != null && (
+        <div className="k-tip" role="status" style={cx(hov) > W * 0.6 ? { right: W - cx(hov) + 12 } : { left: cx(hov) + 12 }}>
+          {tip ? tip(hov) : <>{fmtX(labels[hov])} <b>{fmt(totals[hov])}</b></>}
         </div>
       )}
       <div className="k-legend">
@@ -333,7 +364,8 @@ export function Bars({
   max?: number;
 }) {
   const [ref, W] = useWidth();
-  const [hov, setHov] = useState<number | null>(null);
+  const still = useReducedMotion();
+  const { hov, controls, inspect } = useChartCursor(labels.length);
   const ticks = niceTicks(0, Math.max(max ?? 0, ...values, ...refs.map((r) => r.y), 1), height < 130 ? 2 : 3);
   const hi = ticks[ticks.length - 1];
   const P = { l: Math.max(...ticks.map((t) => fmt(t).length)) * 6.6 + 12, r: 6, t: 12, b: 24 };
@@ -344,8 +376,8 @@ export function Bars({
   const cx = (i: number) => P.l + slot * (i + 0.5);
   const every = Math.ceil(n / Math.max(2, Math.floor((W - P.l) / 64)));
   return (
-    <div className="k-chart" ref={ref} onMouseLeave={() => setHov(null)}>
-      <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`}>
+    <div className="k-chart" ref={ref} {...controls}>
+      <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} {...inspect(P.l + slot / 2, slot)}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className={t === 0 ? "k-axis" : "k-gridline"} />
@@ -358,19 +390,21 @@ export function Bars({
           const top = y(v);
           const x0 = cx(i) - bw / 2;
           const hgt = y(0) - top;
-          const r = Math.min(4, bw / 2, Math.max(0, hgt));
-          const d = hgt <= 0 ? "" : `M${x0},${y(0)}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + bw - r}Q${x0 + bw},${top} ${x0 + bw},${top + r}V${y(0)}Z`;
           return (
-            <g key={i} onMouseEnter={() => setHov(i)}>
+            <g key={i}>
               <rect x={cx(i) - slot / 2} y={P.t} width={slot} height={height - P.b - P.t} fill="transparent" />
-              <motion.path
-                d={d}
+              <motion.rect
+                className="k-meter"
+                x={x0}
+                y={top}
+                width={bw}
+                height={Math.max(0, hgt)}
                 fill={color(v, i)}
                 opacity={hov == null || hov === i ? 1 : 0.45}
-                initial={{ scaleY: 0 }}
+                initial={still ? false : { scaleY: 0 }}
                 animate={{ scaleY: 1 }}
                 style={{ transformOrigin: `0px ${y(0)}px` }}
-                transition={{ duration: 0.55, delay: i * 0.02, ease }}
+                transition={{ duration: 0.38, delay: Math.min(i * 0.012, 0.12), ease }}
               />
             </g>
           );
@@ -391,9 +425,9 @@ export function Bars({
           ) : null,
         )}
       </svg>
-      {hov != null && tip && (
-        <div className="k-tip" style={cx(hov) > W * 0.6 ? { right: W - cx(hov) + 14 } : { left: cx(hov) + 14 }}>
-          {tip(hov)}
+      {hov != null && (
+        <div className="k-tip" role="status" style={cx(hov) > W * 0.6 ? { right: W - cx(hov) + 14 } : { left: cx(hov) + 14 }}>
+          {tip ? tip(hov) : <>{fmtX(labels[hov])} <b>{fmt(values[hov])}</b></>}
         </div>
       )}
     </div>
@@ -447,7 +481,8 @@ export function Lines({
 }) {
   const [ref, W] = useWidth();
   const gid = useId().replace(/:/g, "");
-  const [hov, setHov] = useState<number | null>(null);
+  const still = useReducedMotion();
+  const { hov, controls, inspect } = useChartCursor(labels.length);
   const vals = [...series.flatMap((s) => s.y), ...(band ?? []).flat(), ...refs.map((r) => r.y)].filter((v): v is number => v != null);
   if (!vals.length || labels.length < 2) return <div ref={ref} className="k-empty">Not enough data yet.</div>;
   const ticks = niceTicks(Math.min(...vals), Math.max(...vals), height < 120 ? 2 : 4);
@@ -475,25 +510,26 @@ export function Lines({
       band.map((_, j) => band.length - 1 - j).map((i) => `L${x(i).toFixed(1)},${y(band[i][0]).toFixed(1)}`).join("") +
       "Z"
     : null;
+  const sparse = (W - P.l - P.r) / (n - 1) >= 24;
   const k = Math.max(2, Math.min(6, Math.floor(W / 110)));
   const xTicks = [...new Set(Array.from({ length: k }, (_, i) => Math.round((i * (n - 1)) / (k - 1))))];
   return (
-    <div className="k-chart" ref={ref} onMouseLeave={() => setHov(null)}>
+    <div className="k-chart" ref={ref} {...controls}>
       <svg
         width={W}
         height={height}
         viewBox={`0 0 ${W} ${height}`}
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          setHov(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - P.l) / (W - P.l - P.r)) * (n - 1)))));
-        }}
+        {...inspect(P.l, (W - P.l - P.r) / (n - 1))}
       >
         <defs>
           <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor={first.color} stopOpacity="0.22" />
+            <stop offset="0" stopColor={first.color} stopOpacity="0.34" />
             <stop offset="1" stopColor={first.color} stopOpacity="0" />
           </linearGradient>
         </defs>
+        {xTicks.map((i) => (
+          <line key={i} x1={x(i)} x2={x(i)} y1={P.t} y2={height - P.b} className="k-gridline" />
+        ))}
         {ticks.map((t) => (
           <g key={t}>
             <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className={t === lo ? "k-axis" : "k-gridline"} />
@@ -507,8 +543,8 @@ export function Lines({
             {fmtX(labels[i])}
           </text>
         ))}
-        {bandPath && <motion.path d={bandPath} fill="var(--series-band)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }} />}
-        {area && <motion.path d={area} fill={`url(#${gid})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1, delay: 0.4 }} />}
+        {bandPath && <motion.path d={bandPath} fill="var(--chart-band)" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }} />}
+        {area && <motion.path d={area} fill={`url(#${gid})`} initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.1 }} />}
         {refs.map((r) => (
           <g key={r.label}>
             <line x1={P.l} x2={W - P.r} y1={y(r.y)} y2={y(r.y)} className="k-ref" />
@@ -539,17 +575,25 @@ export function Lines({
             strokeWidth={2}
             strokeLinejoin="round"
             strokeLinecap="round"
-            initial={{ pathLength: 0 }}
+            initial={still ? false : { pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 1.2, delay: 0.12 * i, ease }}
+            transition={{ duration: 0.55, delay: 0.06 * i, ease }}
           />
         ))}
+        {series.map((s, si) =>
+          s.y.map((v, i) => {
+            if (v == null || (!sparse && (s.y[i - 1] != null || s.y[i + 1] != null))) return null;
+            return si === 0
+              ? <rect key={i} x={x(i) - 3} y={y(v) - 3} width={6} height={6} stroke={s.color} strokeWidth={1.6} fill="var(--card)" />
+              : <circle key={i} cx={x(i)} cy={y(v)} r={3} stroke={s.color} strokeWidth={1.6} fill="var(--card)" />;
+          }),
+        )}
         {series.map((s, si) => {
           const i = s.y.length - 1 - [...s.y].reverse().findIndex((v) => v != null);
           const v = s.y[i];
           return v == null ? null : (
             <g key={s.name}>
-              <circle cx={x(i)} cy={y(v)} r={4.5} fill={s.color} stroke="var(--card)" strokeWidth={2} />
+              <rect x={x(i) - 4} y={y(v) - 4} width={8} height={8} transform={`rotate(45 ${x(i)} ${y(v)})`} fill={s.color} stroke="var(--card)" strokeWidth={1.5} />
               {si === 0 && (
                 <text x={x(i) + 9} y={y(v) + 4} className="k-end">
                   {fmt(v)}
@@ -566,7 +610,7 @@ export function Lines({
           })}
       </svg>
       {hov != null && (
-        <div className="k-tip" style={x(hov) > W * 0.6 ? { right: W - x(hov) + 12 } : { left: x(hov) + 12 }}>
+        <div className="k-tip" role="status" style={x(hov) > W * 0.6 ? { right: W - x(hov) + 12 } : { left: x(hov) + 12 }}>
           <div className="k-tip-date">{fmtX(labels[hov])}</div>
           {series.map((s) => (
             <div key={s.name}>

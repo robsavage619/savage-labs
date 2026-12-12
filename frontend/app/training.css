@@ -39,7 +39,7 @@
 .tr-enddot { stroke: var(--card); stroke-width: 2.5; }
 .tr-lane-name { font: 600 10.5px var(--font-data); letter-spacing: .12em; text-transform: uppercase; fill: var(--text-faint); }
 .tr-lane-val { font: 600 24px var(--font-display); fill: var(--series-1); }
-.tr-lane-val.copper { fill: var(--series-2); }
+.tr-lane-val.secondary { fill: var(--series-2); }
 
 /* 01 The session and the rotation */
 .tr-mast { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: stretch; padding-top: 6px; }

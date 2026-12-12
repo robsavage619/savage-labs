@@ -103,7 +103,7 @@ export function TrialProgress() {
         })}
       </div>
       <p className="ts-foot">
-        Bars fill toward the days each trial needs to detect the effect it was set up to find, at 80% power, from the spread of its own outcome and how much one day resembles the next. Copper still needs days.
+        Bars fill toward the days each trial needs to detect the effect it was set up to find, at 80% power, from the spread of its own outcome and how much one day resembles the next. Pink still needs days.
       </p>
     </Frame>
   );
@@ -162,7 +162,7 @@ export function EffectForest() {
           ))}
         </div>
       )}
-      <p className="ts-foot">The diamond is the best estimate; the bar is where the true effect probably sits. Grey crosses zero, so it isn&apos;t a finding yet. Copper is a clear effect in the opposite direction to the hypothesis: a finding against it, which can never confirm. Each row has its own scale and unit.</p>
+      <p className="ts-foot">The diamond is the best estimate; the bar is where the true effect probably sits. Grey crosses zero, so it isn&apos;t a finding yet. Pink is a clear effect in the opposite direction to the hypothesis: a finding against it, which can never confirm. Each row has its own scale and unit.</p>
     </Frame>
   );
 }
@@ -327,7 +327,7 @@ function PValueLadder({ trials }: { trials: Experiment[] }) {
           );
         })}
       </div>
-      <p className="ts-foot">Longer bars are stronger evidence; a cyan bar past the line, in a randomized trial, becomes a prior. Copper bars point the other way and can never confirm.</p>
+      <p className="ts-foot">Longer bars are stronger evidence; a cyan bar past the line, in a randomized trial, becomes a prior. Pink bars point the other way and can never confirm.</p>
     </div>
   );
 }

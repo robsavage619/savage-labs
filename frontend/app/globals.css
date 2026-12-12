@@ -1,16 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  /* ──────────────────────────────────────────────────────────────────────────
-   * Retrofit, 2026-09-04. The token NAMES are unchanged so all ~50 panels keep
-   * working; only the values move. The panels were already ~87% tokenized
-   * (~1,500 var() reads against 229 literals), which is why re-valuing here
-   * restyles the whole app rather than requiring a rewrite.
-   *
-   * Direction: calm premium instrument, not sci-fi HUD. Neutrals carry a
-   * slight cool (250°) bias so they read as chosen rather than inherited.
-   * Colour is spent on MEANING — a value out of its band — and nowhere else.
-   * ────────────────────────────────────────────────────────────────────────── */
+  /* Afterburn. See frontend/DESIGN.md for the shared chart and panel rules. */
 
   /* Type. Display carries verdicts and big numerals; body carries prose; data
      carries labels, units and anything tabular. */
@@ -42,8 +33,8 @@
   --foreground:    oklch(0.965 0.003 250);
   --text-primary:  oklch(0.965 0.003 250);
   --text-muted:    oklch(0.760 0.010 250);
-  --text-dim:      oklch(0.615 0.012 250);
-  --text-faint:    oklch(0.480 0.012 250);
+  --text-dim:      #abb3d1;
+  --text-faint:    #939cbb;
   --muted:            oklch(0.215 0.010 250);
   --muted-foreground: var(--text-muted);
 
@@ -81,22 +72,19 @@
   --negative-soft: oklch(0.680 0.170 25 / 0.12);
 
   /* ── Chart ─────────────────────────────────────────────────────────────── */
-  --chart-baseline: oklch(0.480 0.012 250);
-  --chart-grid:     oklch(0.235 0.010 250);
-  --chart-line:     var(--series-1);
-  --chart-line-2:   var(--series-2);
-  /* Two-series pair, validated with the dataviz palette checker on the card
-     surface (lightness band, CVD and normal-vision separation all pass). The
-     old cyan/violet pair failed normal-vision separation (dE 14.3 < 15). */
-  --series-1: #2fa4bf;
-  --series-2: #ce7951;
-  --chart-band:     oklch(0.760 0.115 215 / 0.10);
+  --chart-baseline: var(--text-faint);
+  --chart-grid: #303550;
+  --series-1: #5feaff;
+  --series-2: #ff59ae;
+  --series-3: #a991ff;
+  --chart-line: var(--series-1);
+  --chart-line-2: var(--series-2);
+  --chart-band: color-mix(in srgb, var(--series-3) 16%, transparent);
 
-  /* ── Sleep stages — one hue, four depths. Was four unrelated hues. ─────── */
-  --stage-deep:  oklch(0.520 0.090 265);
-  --stage-rem:   oklch(0.660 0.075 235);
-  --stage-light: oklch(0.400 0.030 250);
-  --stage-awake: oklch(0.300 0.008 250);
+  --stage-deep: #6754c3;
+  --stage-rem: var(--series-3);
+  --stage-light: var(--series-1);
+  --stage-awake: var(--series-2);
 
   /* ── Radii ─────────────────────────────────────────────────────────────── */
   --r-sm: 6px;
@@ -570,17 +558,8 @@ body::before {
 .sl-shell-nav a[aria-current="page"] {
   box-shadow: inset 0 -2px var(--sl-accent);
 }
-.sl-shell .sbs-a { background: var(--chart-line); }
-.sl-shell .sbs-b { background: var(--chart-line-2); }
-.sl-shell :is(.sbs-bar-a, .sbs-rpe-a) { fill: var(--chart-line); }
-.sl-shell :is(.sbs-bar-b, .sbs-rpe-b) { fill: var(--chart-line-2); }
-.sl-shell :is(.sbs-bar-a, .sbs-bar-b) {
-  mask-image: repeating-linear-gradient(to top, black 0 8px, transparent 8px 10px);
-  mask-origin: fill-box;
-  mask-clip: fill-box;
-}
 .sl-lab {
-  --sl-accent: #b9a4ff;
+  --sl-accent: var(--series-3);
   --card: #101025;
   --hairline: #2a2643;
 }
@@ -1032,11 +1011,7 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
 .xp-empty { margin: 0; color: var(--text-dim); font-size: 13px; }
 .xp-skeleton { border-radius: var(--r-md); background: oklch(1 0 0 / 0.04); }
 
-/* ══ Kit: the approved overhaul look (components/kit.tsx) ═══════════════════
-   Layout: one page question, numbered sections, flat panels on a 4-column
-   grid, reading guides open under each chart. Pages move onto this one at a
-   time; old .shc-card pages are untouched. */
-:root { --series-band: oklch(0.66 0.11 215 / 0.16); }
+/* Shared kit layout. Afterburn chart and panel styling lives in afterburn.css. */
 .k-page { max-width: 1480px; margin: 0 auto; padding-bottom: 96px; }
 .k-page-head { margin: 8px 0 8px; display: grid; gap: 10px; }
 .k-eyebrow { margin: 0; font: 500 11px var(--font-data); letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); }
@@ -1730,7 +1705,7 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
 /* Lab > What the lab knows (WP 1.3) */
 .lp { display: grid; gap: 28px; }
 .lp-lede, .lp-state { color: var(--text-dim); max-width: 70ch; }
-.lp-state.hot { color: var(--copper, #ce7951); }
+.lp-state.hot { color: var(--series-2); }
 .lp-domain h2 { font: 900 13px var(--font-data); letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 10px; }
 .lp-domain ul { list-style: none; display: grid; gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); border-radius: 10px; overflow: hidden; }
 .lp-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(160px, 1fr); gap: 20px; align-items: center; padding: 14px 16px; background: var(--bg); }

@@ -56,9 +56,9 @@ export default function RecoveryPage() {
               explore="hrv"
               guide={{
                 what: "Heart rate variability each night, with your rolling 28-day average and a band of plus or minus one standard deviation.",
-                read: "Cyan is each night, copper the 28-day average, the shaded band your normal range. One night below the band means little; several in a row means something.",
+                read: "Cyan is each night, pink the 28-day average, the shaded band your normal range. One night below the band means little; several in a row means something.",
                 why: "HRV reflects how settled your nervous system is. Only compare it to yourself; it varies hugely between people.",
-                ctx: "Watch the copper line: a sliding average is a bigger story than any single night.",
+                ctx: "Watch the pink line: a sliding average is a bigger story than any single night.",
               }}
             >
               <HrvBand />
@@ -126,7 +126,7 @@ export default function RecoveryPage() {
               question="Last night's need, by part, against what you got."
               guide={{
                 what: "WHOOP's estimate of last night's need: baseline, plus debt, plus yesterday's strain, minus naps.",
-                read: "Copper bars add up to the need; the cyan bar is what you slept.",
+                read: "Pink bars add up to the need; the cyan bar is what you slept.",
                 why: "Eight hours is the wrong target after a hard day.",
               }}
             >
@@ -194,7 +194,7 @@ export default function RecoveryPage() {
               question="Stress through one day, with where you were and when you trained."
               guide={{
                 what: "WHOOP's stress score across the day in 10-minute averages, over shaded bands for the places you stayed and your workouts.",
-                read: "Higher is more stressed, 0 to 3. Cyan bands are places, copper are workouts. Hover or drag across the line for a value.",
+                read: "Higher is more stressed, 0 to 3. Cyan bands are places, pink are workouts. Hover or drag across the line for a value.",
                 why: "A number for the day hides when it went wrong. This shows whether the load was the commute, the desk or the workout.",
               }}
             >
@@ -207,7 +207,7 @@ export default function RecoveryPage() {
               question="Which weekday and hour blocks run hot."
               guide={{
                 what: "Average stress for each weekday and hour over the last four weeks, with workouts left out.",
-                read: "Darker blocks are higher. A block needs 20 readings to show.",
+                read: "Brighter violet blocks mean higher stress. A block needs 20 readings to show.",
                 why: "Recurring hot blocks are the ones worth changing; one-offs are not.",
               }}
             >

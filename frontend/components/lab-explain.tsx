@@ -331,7 +331,7 @@ export function CoverageExplain() {
     <ExplainBody
       plain={
         <p>
-          Every stream of data the researchers can measure, drawn from its first reading to its latest. Long bars are long histories; copper bars have stopped arriving, so any question that depends on them
+          Every stream of data the researchers can measure, drawn from its first reading to its latest. Long bars are long histories; pink bars have stopped arriving, so any question that depends on them
           is stuck until they resume.
         </p>
       }

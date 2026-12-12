@@ -14,3 +14,9 @@ and the synth "tick" + haptic + accent ripple are driven by
 Use a real `<button>` (or `role="button"`) and it inherits the feedback automatically.
 Only suppress it with the class `no-tactile`, and only when there's a clear reason.
 Never strip the global feedback or add a button that bypasses it.
+
+## Afterburn visual standard
+
+Read [DESIGN.md](DESIGN.md) before changing any surface, chart or panel.
+Use the shared kit and Afterburn styles. Data series are cyan, pink and violet.
+Keep the existing health-status colors and update reading guides with chart changes.

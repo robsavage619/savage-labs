@@ -217,13 +217,13 @@ function MetricChart({ k, days, height }: { k: MetricKey; days: number; height: 
               tickFormatter={(v: number) => fmt(v, def.digits > 0 && Math.abs(v) < 10 ? 1 : 0)}
             />
             <Tooltip content={<ExplorerTooltip def={def} />} cursor={{ stroke: "var(--text-dim)", strokeWidth: 1 }} />
-            {def.band && <Area dataKey="band" stroke="none" fill="var(--series-1)" fillOpacity={0.12} isAnimationActive={false} />}
+            {def.band && <Area dataKey="band" stroke="none" fill="var(--chart-band)" isAnimationActive={false} />}
             {def.refs?.map((r) => (
               <ReferenceLine key={r.label} y={r.y} stroke="var(--text-dim)" strokeDasharray="4 4" label={{ value: r.label, position: "insideTopLeft", fill: "var(--text-dim)", fontSize: 11 }} />
             ))}
             {def.lines.map((l, i) =>
               def.bars ? (
-                <Bar key={l.key} dataKey={l.key} name={l.name} fill={l.color} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+                <Bar key={l.key} dataKey={l.key} name={l.name} fill={l.color} radius={0} maxBarSize={24} isAnimationActive={false} />
               ) : (
                 <Line
                   key={l.key}

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { api, type GraphEdge } from "@/lib/api";
+import { useWidth } from "@/components/kit";
 import { Eyebrow } from "@/components/ui/metric";
 
 const DOMAINS = ["all", "muscle", "body", "cardio", "recovery", "other"];
@@ -154,22 +155,32 @@ export function LabGraph() {
 }
 
 function Drawing({ edges, outcome }: { edges: GraphEdge[]; outcome: string }) {
+  const [ref, width] = useWidth(420);
+  const left = Math.round(width * 0.36);
+  const right = Math.round(width * 0.71);
+  const label = (text: string, px: number) => {
+    const limit = Math.max(2, Math.floor(px / 7));
+    return text.length > limit ? text.slice(0, limit - 1) + "…" : text;
+  };
   const h = Math.max(60, edges.length * 28 + 20);
   const summary = `${edges.length} link${edges.length === 1 ? "" : "s"} into ${name(outcome)}; the table above lists each one.`;
   return (
     <figure className="mt-4">
-      <svg viewBox={`0 0 420 ${h}`} width="100%" role="img" aria-label={summary} style={{ maxWidth: 420 }}>
-        {edges.map((e, i) => {
-          const y = 20 + i * 28;
-          return (
-            <g key={e.key}>
-              <text x={4} y={y + 4} fontSize={10} fill="currentColor">{name(e.exposure).slice(0, 22)}</text>
-              <line x1={150} y1={y} x2={300} y2={h / 2} stroke={STATUS_COLOR[e.status] ?? "currentColor"} strokeWidth={1.5} strokeDasharray={DASH[e.evidence_type]} />
-            </g>
-          );
-        })}
-        <text x={305} y={h / 2 + 4} fontSize={10} fill="currentColor">{name(outcome).slice(0, 18)}</text>
-      </svg>
+      <div ref={ref} className="lf-network">
+        <svg width={width} height={h} role="img" aria-label={summary}>
+          {edges.map((e, i) => {
+            const y = 20 + i * 28;
+            return (
+              <g key={e.key}>
+                <text x={4} y={y + 4} fill="currentColor"><title>{name(e.exposure)}</title>{label(name(e.exposure), left - 12)}</text>
+                <line x1={left} y1={y} x2={right} y2={h / 2} stroke={STATUS_COLOR[e.status] ?? "currentColor"} strokeWidth={1.5} strokeDasharray={DASH[e.evidence_type]} />
+              </g>
+            );
+          })}
+          <circle cx={right} cy={h / 2} r={4} fill="var(--series-3)" />
+          <text x={right + 9} y={h / 2 + 4} fill="currentColor"><title>{name(outcome)}</title>{label(name(outcome), width - right - 10)}</text>
+        </svg>
+      </div>
       <figcaption className="text-[10.5px] text-[var(--text-dim)]">
         {summary} Line style shows evidence type (solid randomized, long dash fixed block, dotted observational); color shows status. A line is a studied link, not a mechanism.
       </figcaption>

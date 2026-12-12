@@ -5,14 +5,14 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type HealthMarker, type HealthMarkerStatus } from "@/lib/api";
 import { PageHead, useWidth } from "@/components/kit";
 
-const CYAN = "#2fa4bf";
-const COPPER = "#ce7951";
+const RANGE = "var(--series-1)";
+const ATTENTION = "var(--neutral)";
 
 const STATUS: Record<HealthMarkerStatus, { label: string; color: string }> = {
   "on target": { label: "On target", color: "var(--positive)" },
-  drifting: { label: "Drifting", color: COPPER },
+  drifting: { label: "Drifting", color: ATTENTION },
   "out of range": { label: "Out of range", color: "var(--negative)" },
-  stale: { label: "Re-test due", color: COPPER },
+  stale: { label: "Re-test due", color: ATTENTION },
   "no target set": { label: "No target set", color: "var(--text-faint)" },
   "no data": { label: "No reading", color: "var(--text-faint)" },
 };
@@ -50,7 +50,7 @@ function RangeStrip({ m }: { m: HealthMarker }) {
   if (m.value == null || (low == null && high == null)) return <div ref={ref} />;
   const edges = [low, high].filter((v): v is number => v != null);
   const hi = Math.max(m.value, ...edges) * 1.25 || 1;
-  const x = (v: number) => Math.round((v / hi) * (W - 8)) + 4;
+  const x = (v: number) => Math.round((v / hi) * (W - 12)) + 6;
   const bx0 = low != null ? x(low) : 4;
   const bx1 = high != null ? x(high) : W - 4;
   const inside = (low == null || m.value >= low) && (high == null || m.value <= high);
@@ -58,8 +58,8 @@ function RangeStrip({ m }: { m: HealthMarker }) {
     <div ref={ref}>
       <svg width={W} height={22} role="img" aria-label={`${m.label} against its target range`}>
         <rect x={4} y={9} width={W - 8} height={4} rx={2} fill="var(--hairline)" />
-        <rect x={bx0} y={7} width={Math.max(2, bx1 - bx0)} height={8} rx={2} fill={CYAN} opacity={0.35} />
-        <circle cx={x(m.value)} cy={11} r={5} fill={inside ? CYAN : COPPER} />
+        <rect x={bx0} y={7} width={Math.max(2, bx1 - bx0)} height={8} fill="var(--series-3)" opacity={0.45} />
+        <path d={`M${x(m.value)} 3l5 8-5 8-5-8Z`} fill={inside ? RANGE : ATTENTION} stroke="var(--card)" />
       </svg>
     </div>
   );
@@ -72,7 +72,7 @@ function Trend({ m }: { m: HealthMarker }) {
   const s = t.slope_per_30d;
   const flat = s === 0 || t.note === "no clear trend";
   const improving = m.target.direction === "higher_better" ? s > 0 : m.target.direction === "lower_better" ? s < 0 : null;
-  const color = flat || improving == null ? "var(--text-dim)" : improving ? "var(--positive)" : COPPER;
+  const color = flat || improving == null ? "var(--text-dim)" : improving ? "var(--positive)" : ATTENTION;
   return (
     <span style={{ color }}>
       {flat ? "→" : s > 0 ? "↑" : "↓"} {s > 0 ? "+" : ""}
@@ -133,7 +133,7 @@ function Row({ m }: { m: HealthMarker }) {
         <dd>
           {retest ? (
             retest.days < 0 ? (
-              <span style={{ color: COPPER }}>
+              <span style={{ color: ATTENTION }}>
                 Was due {retest.on} ({-retest.days}d overdue)
               </span>
             ) : (

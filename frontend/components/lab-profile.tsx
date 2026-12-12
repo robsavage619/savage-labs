@@ -31,8 +31,8 @@ const range = (m: { mean: number | null; sd: number | null }, unit: string | nul
 function Strip({ p }: { p: ModelParameter }) {
   const [ref, W] = useWidth(320);
   const rows = [
-    { name: "Literature", m: p.literature, color: "var(--sl-accent)" },
-    { name: "You", m: p.rob, color: "var(--copper, #ce7951)" },
+    { name: "Literature", m: p.literature, color: "var(--series-1)" },
+    { name: "You", m: p.rob, color: "var(--series-2)" },
   ].filter((r) => r.m.mean != null);
   const H = 22 * rows.length + 4;
   const pts = rows.flatMap((r) => [r.m.mean! - (r.m.sd ?? 0), r.m.mean! + (r.m.sd ?? 0)]);

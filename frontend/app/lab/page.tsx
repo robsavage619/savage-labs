@@ -120,7 +120,7 @@ export default function LabPage() {
                 question="Days in each condition against the days needed to detect the effect it was set up to find."
                 guide={{
                   what: "For each running trial, the qualifying days in conditions A and B against a power estimate: how many days it takes to see the hypothesised effect 80% of the time.",
-                  read: "Cyan bars have enough days; copper still need more. The estimate uses the outcome's own day-to-day spread and how much one day resembles the next. Observational trials classify days after the fact; randomized ones assign them up front, which is stronger evidence.",
+                  read: "Cyan bars have enough days; pink still need more. The estimate uses the outcome's own day-to-day spread and how much one day resembles the next. Observational trials classify days after the fact; randomized ones assign them up front, which is stronger evidence.",
                   why: "A trial scored before it has enough days can only miss. This says which trials can answer, when, and the smallest effect each can see today.",
                   ctx: "Next-morning HRV is noisy, so small HRV effects take many months of days. That's the true cost of the question, not a fault in the trial.",
                 }}
@@ -134,7 +134,7 @@ export default function LabPage() {
                 question="Each scored effect with its 95% range."
                 guide={{
                   what: "The difference between conditions B and A on each trial's outcome, with its 95% confidence interval.",
-                  read: "The diamond is the best estimate; the bar is the 95% range. Grey crosses zero. Copper is a clear effect in the opposite direction to the hypothesis.",
+                  read: "The diamond is the best estimate; the bar is the 95% range. Grey crosses zero. Pink is a clear effect in the opposite direction to the hypothesis.",
                   why: "An average difference on its own overstates what you know. The range shows how sure to be.",
                   ctx: "Observational findings against the hypothesis usually mean the arrow points the other way (you play more when you already feel good), not that you should do more of the thing.",
                 }}

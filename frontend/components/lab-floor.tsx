@@ -152,8 +152,8 @@ function Ribbon({ series, bet, miss, height, floor, tag }: { series: { date: str
       <svg width={W} height={height}>
         <defs>
           <linearGradient id="lf-band" x1="0" x2="1">
-            <stop offset="0" stopColor="var(--series-1)" stopOpacity="0.02" />
-            <stop offset="1" stopColor="var(--series-1)" stopOpacity="0.16" />
+            <stop offset="0" stopColor="var(--series-3)" stopOpacity="0.02" />
+            <stop offset="1" stopColor="var(--series-3)" stopOpacity="0.16" />
           </linearGradient>
         </defs>
         {ticks.map((t) => (
@@ -264,7 +264,7 @@ export function ForecastDesk() {
             <b className={`lf-big ${call === "better" ? "up" : call === "worse" ? "down" : "flat"}`}>{signed(bt.skill * 100, 1)}%</b>
           </div>
           <p>
-            {lead} guessing &quot;{cfg.base}&quot; across {bt.n} {cfg.points}{call === "tie" ? ": a gap this small is inside the noise" : ""}. The line is the lab&apos;s forecast, the band its typical miss of ±{miss.toFixed(miss < 10 ? 1 : 0)}%, the dots what {cfg.subject} actually did; copper dots landed outside the band.
+            {lead} guessing &quot;{cfg.base}&quot; across {bt.n} {cfg.points}{call === "tie" ? ": a gap this small is inside the noise" : ""}. The line is the lab&apos;s forecast, the band its typical miss of ±{miss.toFixed(miss < 10 ? 1 : 0)}%, the dots what {cfg.subject} actually did; pink dots landed outside the band.
           </p>
         </div>
         <Fill min={deskW < 760 ? 240 : 280}>{(h) => <Ribbon series={bt.series} bet={{ date: p.data!.target_date, v: p.data!.predicted }} miss={miss} height={h} floor={cfg.floor} tag={cfg.tag} />}</Fill>
@@ -704,7 +704,7 @@ export function Coverage() {
           <span className="lf-cdays">{f.stale ? `quiet since ${short(f.last!)}` : `${f.days.toLocaleString()} days`}</span>
         </div>
       ))}
-      <p className="lf-foot">Every stream the team can study, from the first reading to the latest. Copper streams have gone quiet; questions on them can&apos;t run until they resume.</p>
+      <p className="lf-foot">Every stream the team can study, from the first reading to the latest. Pink streams have gone quiet; questions on them can&apos;t run until they resume.</p>
     </div>
   );
 }

@@ -521,7 +521,7 @@ export function CourtCost() {
           <text x={0} y={P.t + 12} className="tr-lane-name">Glute sets</text>
           <text x={0} y={P.t + 40} className="tr-lane-val">{n1(g[hi])}</text>
           <text x={0} y={ctop + 12} className="tr-lane-name">Court days</text>
-          <text x={0} y={ctop + 40} className="tr-lane-val copper">{c[hi]}</text>
+          <text x={0} y={ctop + 40} className="tr-lane-val secondary">{c[hi]}</text>
           {land && (
             <>
               <text x={W - P.r + 6} y={gy(land.mrv) + 4} className="tr-tick">MRV {land.mrv}</text>
