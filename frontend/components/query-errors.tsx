@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -11,13 +12,14 @@ import { useSyncExternalStore } from "react";
  */
 export function QueryErrors() {
   const qc = useQueryClient();
+  const onToday = usePathname() === "/"; // HealthSummary owns failures on Today
   const cache = qc.getQueryCache();
   const count = useSyncExternalStore(
     (notify) => cache.subscribe(notify),
     () => cache.findAll({ predicate: (q) => q.state.status === "error" }).length,
     () => 0,
   );
-  if (!count) return null;
+  if (!count || onToday) return null;
   const failed = cache.findAll({ predicate: (q) => q.state.status === "error" });
   const names = [...new Set(failed.map((q) => String(q.queryKey[0])))];
   return (

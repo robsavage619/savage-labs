@@ -2,6 +2,7 @@
 
 import "./today.css";
 import { CheckinCard } from "@/components/checkin-card";
+import { HealthSummary } from "@/components/health-summary";
 import { CoachRun } from "@/components/coach-run";
 import { MiddaySessionCard } from "@/components/midday-session-card";
 import { SurfaceShell } from "@/components/surface-shell";
@@ -19,6 +20,7 @@ export default function TodayPage() {
   return (
     <SurfaceShell>
       <div className="td-page">
+        <HealthSummary />
         <TheCall />
         <PainTap />
         <MeasurementsDue />

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -30,11 +31,15 @@ export const useDailyState = () => useQuery({ queryKey: ["daily-state"], queryFn
 const usePlan = () => useQuery({ queryKey: ["workout-next"], queryFn: () => api.workoutNext(false), staleTime: 60 * 60 * 1000, retry: 1 });
 
 const Skel = ({ h }: { h: number }) => <div className="ts-skeleton td-skel" style={{ height: h }} />;
-const Err = ({ what, e }: { what: string; e: unknown }) => (
-  <p className="td-err">
-    Couldn&apos;t load {what}: {String(e)}
-  </p>
-);
+// On Today the one failure presentation is HealthSummary; the raw error lives in its diagnostics.
+const Err = ({ what, e }: { what: string; e: unknown }) => {
+  const today = usePathname() === "/";
+  return (
+    <p className="td-err">
+      {today ? `Unavailable: ${what}. Details are in the data status above.` : `Couldn't load ${what}: ${String(e)}`}
+    </p>
+  );
+};
 
 /** Section header: number, title, one-line question. */
 export function Block({ n, title, sub, aside, children, id }: { n: string; title: string; sub: string; aside?: ReactNode; children: ReactNode; id?: string }) {
