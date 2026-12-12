@@ -12,14 +12,12 @@
  * Adding a section means adding a row here. There is no second place.
  */
 
-export type SurfaceId = "today" | "training" | "recovery" | "body" | "healthspan" | "lab" | "stride";
+export type SurfaceId = "today" | "training" | "recovery" | "body" | "healthspan" | "lab";
 
 export interface Surface {
   id: SurfaceId;
   route: string;
   label: string;
-  /** Shorter label for the phone tab bar, where seven columns leave ~50px each. */
-  tab?: string;
   /** What this surface is for, in one line. Used by the palette. */
   purpose: string;
 }
@@ -29,9 +27,8 @@ export const SURFACES: readonly Surface[] = [
   { id: "training", route: "/training", label: "Training", purpose: "Am I growing, muscle by muscle" },
   { id: "recovery", route: "/recovery", label: "Recovery", purpose: "Am I absorbing the work" },
   { id: "body", route: "/body", label: "Body", purpose: "Composition, energy out, slow signals, clinical record" },
-  { id: "healthspan", route: "/healthspan", label: "Healthspan", tab: "Health", purpose: "Markers, cited targets, next re-test" },
+  { id: "healthspan", route: "/healthspan", label: "Healthspan", purpose: "Markers, cited targets, next re-test" },
   { id: "lab", route: "/lab", label: "Lab", purpose: "Trials, findings, what the engine has learned" },
-  { id: "stride", route: "/stride", label: "Stride", purpose: "Sample manager Today dashboard (fictional data)" },
 ] as const;
 
 export interface Section {
