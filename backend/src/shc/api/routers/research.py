@@ -11,7 +11,15 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from shc import periods, research, research_coverage, research_director, schedules, shadow
+from shc import (
+    periods,
+    research,
+    research_challenges,
+    research_coverage,
+    research_director,
+    schedules,
+    shadow,
+)
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
 
@@ -365,3 +373,22 @@ async def director_weekly() -> dict:
     """Write this ISO week's Director note to the notebook (once per week)."""
     async with write_ctx() as conn:
         return research_director.record_weekly(conn)
+
+
+@router.get("/research/challenges/{slug}")
+def challenges(slug: str) -> dict:
+    """Deterministic challenges to a question's latest result. Read-only."""
+    try:
+        return _read(research_challenges.build, slug)
+    except research.SpecError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/research/challenges/{slug}/record", dependencies=[Depends(require_admin_key)])
+async def record_challenges(slug: str) -> dict:
+    """Append this cutoff's checks and objections once. A retired question writes nothing."""
+    try:
+        async with write_ctx() as conn:
+            return research_challenges.record(conn, slug)
+    except research.SpecError as exc:
+        raise HTTPException(404, str(exc)) from exc

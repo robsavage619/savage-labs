@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { api, type LabLane, type FeatureInfo, type NotebookEntry, type ResearchBelief, type ResearchHypothesis } from "@/lib/api";
 import { Fill, useWidth } from "@/components/kit";
+import { LabChallenges } from "@/components/lab-challenges";
 
 /**
  * The research floor: the Lab redrawn as a team at work. Forecast desk first
@@ -450,6 +451,7 @@ const STAGES: { key: Stage; label: string }[] = [
 const VERDICT: Record<string, string> = { supported: "supported", against: "runs the other way", ruled_out: "ruled out", inconclusive: "not clear yet", insufficient: "too few days", direction: "real, smaller than asked", retrospective: "waiting on new days" };
 
 function QuestionCard({ h }: { h: ResearchHypothesis }) {
+  const [challenges, setChallenges] = useState(false);
   const st = stageOf(h);
   const r = h.result;
   const need = h.power?.needed_per_arm ?? 0;
@@ -476,6 +478,12 @@ function QuestionCard({ h }: { h: ResearchHypothesis }) {
           {st === "rejected" ? `${h.status} · ` : ""}
           {need ? `${have}/${need} ${unit} a side` : "unsized"} · value {h.value_score?.toFixed(2) ?? "–"} · {h.author}
         </p>
+        {r && (
+          <button type="button" aria-expanded={challenges} onClick={() => setChallenges((v) => !v)}>
+            {challenges ? "Hide challenges" : "Challenge this result"}
+          </button>
+        )}
+        {challenges && <LabChallenges slug={h.slug} />}
       </div>
     </motion.article>
   );
