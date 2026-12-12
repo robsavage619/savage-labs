@@ -16,11 +16,11 @@ export function TactileFeedback() {
     let audioCtx: AudioContext | null = null;
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
-    ).matches;
+    );
 
     function tick() {
-      if (localStorage.getItem("sl-tactile-mute") === "1") return;
       try {
+        if (localStorage.getItem("sl-tactile-mute") === "1") return;
         audioCtx ??= new (window.AudioContext ||
           (window as unknown as { webkitAudioContext: typeof AudioContext })
             .webkitAudioContext)();
@@ -56,7 +56,7 @@ export function TactileFeedback() {
     }
 
     function ripple(x: number, y: number) {
-      if (reduceMotion) return;
+      if (reduceMotion.matches) return;
       const el = document.createElement("span");
       el.className = "sl-tactile-ripple";
       el.style.left = `${x}px`;
@@ -68,12 +68,13 @@ export function TactileFeedback() {
     }
 
     function onPointerDown(e: PointerEvent) {
+      if (!e.isPrimary || e.button !== 0) return;
       const target = e.target as Element | null;
       const btn = target?.closest?.(
         'button:not(:disabled):not(.no-tactile), [role="button"]:not(.no-tactile)',
       );
       if (!btn) return;
-      if ((btn as HTMLButtonElement).disabled) return;
+      if (btn.matches(':disabled, [aria-disabled="true"]')) return;
       tick();
       navigator.vibrate?.(8);
       ripple(e.clientX, e.clientY);
