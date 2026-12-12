@@ -9,7 +9,8 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Savage Labs",
-  description: "Personal health intelligence platform",
+  applicationName: "Savage Labs",
+  description: "A sports-science lab with a sample size of one.",
   appleWebApp: { capable: true, title: "Savage Labs", statusBarStyle: "black-translucent" },
 };
 
