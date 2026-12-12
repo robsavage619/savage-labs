@@ -57,8 +57,8 @@ export function PlanMyDay() {
   const toggle = (id: string) => setPicked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   return (
     <section id="plan-my-day" aria-label="Plan my day">
-      <h2 className="st-h2">Plan my day</h2>
-      <p className="st-meta">Sample data · fictional · not live. Moves are previews: nothing changes until you apply, and Outlook is never edited.</p>
+      <h2 className="k-panel-title">Plan my day</h2>
+      <p className="k-eyebrow">Sample data · fictional · not live. Moves are previews: nothing changes until you apply, and Outlook is never edited.</p>
       <div aria-live="polite">
         {q.isPending && <p>Loading plan…</p>}
         {q.isError && (
@@ -79,7 +79,7 @@ export function PlanMyDay() {
               {p.moves.map((m) => (
                 <label key={m.id} style={{ display: "flex", gap: 8, minHeight: 44, alignItems: "center" }}>
                   <input type="checkbox" checked={picked.includes(m.id)} onChange={() => toggle(m.id)} />
-                  <span>{q.data?.tasks.find((t) => t.id === m.task_id)?.title ?? m.task_id}, {hhmm(m.start)} to {hhmm(m.end)} ({m.minutes} min). <span className="st-sub">{m.reason}</span></span>
+                  <span>{q.data?.tasks.find((t) => t.id === m.task_id)?.title ?? m.task_id}, {hhmm(m.start)} to {hhmm(m.end)} ({m.minutes} min). <span className="k-panel-q">{m.reason}</span></span>
                 </label>
               ))}
             </fieldset>
@@ -88,7 +88,7 @@ export function PlanMyDay() {
           <button type="button" className="st-ghost" disabled={!batch || undo.isPending} onClick={() => undo.mutate()}>Undo last batch</button>
           {p.conflicts.length > 0 && (
             <section aria-label="Conflicts">
-              <h3 className="st-mono">Conflicts</h3>
+              <h3 className="k-eyebrow">Conflicts</h3>
               <ul>
                 {p.conflicts.map((c) => (
                   <li key={`${c.task_id}-${c.kind}`}>

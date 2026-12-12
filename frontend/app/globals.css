@@ -1503,7 +1503,7 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
   .sl-shell { overflow-x: clip; }
   .sl-shell-nav { display: none; }
   .sl-tabbar {
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); /* one column per surface */
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     background: color-mix(in oklch, var(--bg) 84%, transparent);
@@ -1679,7 +1679,7 @@ button.nf-row:hover { background: oklch(1 0 0 / 0.035); }
   .sl-shell .td-ex-name { padding: 8px 0; }
   /* Tab bar: icon over label, the active surface lit. */
   .sl-tabbar { padding-top: 0; background: color-mix(in oklch, var(--bg) 90%, transparent); }
-  .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 11px; letter-spacing: .06em; transition: color .2s, transform .12s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .sl-tab { position: relative; gap: 4px; min-height: 56px; padding-top: 4px; font-size: 10px; letter-spacing: 0; transition: color .2s, transform .12s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .sl-tab:active { transform: scale(0.92); }
   .sl-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .sl-tab i { position: absolute; top: 0; left: 50%; width: 28px; margin-left: -14px; height: 2px; border-radius: 0 0 2px 2px; }

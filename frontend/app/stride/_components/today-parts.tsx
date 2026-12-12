@@ -35,7 +35,7 @@ function DraftPanel({ id, saved, onClose }: { id: string; saved: string; onClose
 
   return (
     <div className="st-block">
-      <label htmlFor="st-draft" className="st-meta">Local draft · stored on this device · nothing is sent</label>
+      <label htmlFor="st-draft" className="k-eyebrow">Local draft · stored on this device · nothing is sent</label>
       <textarea
         id="st-draft"
         className="st-input"
@@ -76,9 +76,9 @@ function WaitingForm({ state, id, onClose }: { state: TodayState; id: string; on
 
   return (
     <div className="st-block" role="group" aria-label="Waiting on">
-      <label htmlFor="st-wait-who" className="st-meta">Waiting on</label>
+      <label htmlFor="st-wait-who" className="k-eyebrow">Waiting on</label>
       <input id="st-wait-who" className="st-input" value={who} maxLength={80} onChange={(e) => setWho(e.target.value)} autoFocus />
-      <label htmlFor="st-wait-at" className="st-meta">Check back (required, {state.timezone})</label>
+      <label htmlFor="st-wait-at" className="k-eyebrow">Check back (required, {state.timezone})</label>
       <input id="st-wait-at" className="st-input" type="datetime-local" min={min} value={at} onChange={(e) => setAt(e.target.value)} />
       {err && <p className="st-warn" role="alert">{err}</p>}
       <div className="st-row">
@@ -93,7 +93,7 @@ function ResumeNote({ saved }: { saved: string | null }) {
   const [text, setText] = useState(saved ?? "");
   return (
     <div className="st-block">
-      <label htmlFor="st-resume" className="st-meta">Resume with…</label>
+      <label htmlFor="st-resume" className="k-eyebrow">Resume with…</label>
       <input
         id="st-resume"
         className="st-input"
@@ -141,14 +141,13 @@ export function Decision({ state, a, local }: { state: TodayState; a: ActionView
 
   const sources = sourcesOf(a);
   return (
-    <section className="st-decision" aria-labelledby="st-primary-title">
-      <div className="st-track" aria-hidden="true" />
-      <p className={`st-kicker${risk ? " risk" : ""}`}>{a.kicker}</p>
+    <section className="shc-card st-decision" aria-labelledby="st-primary-title">
+      <p className={`k-eyebrow${risk ? " risk" : ""}`}>{a.kicker}</p>
       <h2 id="st-primary-title" ref={head} tabIndex={-1} className="st-dtitle">{a.title}</h2>
       {a.impact && <p className="st-impact">{a.impact}</p>}
-      {a.is_promise && <p className="st-kicker st-yourpromise">Your promise</p>}
+      {a.is_promise && <p className="k-eyebrow st-yourpromise">Your promise</p>}
       {a.source_changed && <p className="st-warn">{a.source_changed}</p>}
-      {a.suggestion && <p className="st-sub">Suggestion: {a.suggestion}</p>}
+      {a.suggestion && <p className="k-panel-q">Suggestion: {a.suggestion}</p>}
       {dl.conflict.length > 0 && (
         <p className="st-warn">
           Confirm deadline: {dl.conflict.map((c) => clock(c.at, tz)).join(" or ")}
@@ -165,13 +164,13 @@ export function Decision({ state, a, local }: { state: TodayState; a: ActionView
       <details className="st-why">
         <summary>
           <span style={{ whiteSpace: "nowrap" }}>Why this?</span>
-          <span className="st-meta">/ {sources.join(" · ") || "Local"}</span>
+          <span className="k-eyebrow">/ {sources.join(" · ") || "Local"}</span>
         </summary>
         <ul>
-          <li className="st-sub">Rank: {a.why.rank_reason}{a.why.stale ? " · some evidence is stale" : ""}</li>
+          <li className="k-panel-q">Rank: {a.why.rank_reason}{a.why.stale ? " · some evidence is stale" : ""}</li>
           {a.why.claims.map((c) => (
             <li key={c.evidence_id} className="st-claim">
-              <span className="st-meta">{c.source}{c.actor ? ` · ${c.actor}` : ""}{c.at ? ` · ${c.observed_only ? "observed " : ""}${clock(c.at, tz)}` : ""}</span>
+              <span className="k-eyebrow">{c.source}{c.actor ? ` · ${c.actor}` : ""}{c.at ? ` · ${c.observed_only ? "observed " : ""}${clock(c.at, tz)}` : ""}</span>
               <br />
               {c.hidden ? <span className="st-warn">Access revoked · excerpt hidden</span> : <q>{c.excerpt}</q>}
               {c.stale && !c.hidden && <span className="st-stale"> · stale</span>}
@@ -218,11 +217,11 @@ export function Needs({ state }: { state: TodayState }) {
   return (
     <section aria-labelledby="st-needs-h">
       <div className="st-section-head">
-        <h2 id="st-needs-h" className="st-h2">Needs you</h2>
-        <span className="st-meta">{state.remaining_count} more</span>
+        <h2 id="st-needs-h" className="k-panel-title">Needs you</h2>
+        <span className="k-eyebrow">{state.remaining_count} more</span>
       </div>
       {state.secondary.length === 0 && (
-        <p className="st-sub" style={{ padding: "12px 0" }}>{state.empty_text ?? "No other requests."}</p>
+        <p className="k-panel-q" style={{ padding: "12px 0" }}>{state.empty_text ?? (state.sources.all_current ? "No other requests." : "Cannot confirm there are no other requests: some sources are not current.")}</p>
       )}
       <ul className="st-needs-list">
         {state.secondary.map(row)}
@@ -242,7 +241,7 @@ export function Needs({ state }: { state: TodayState }) {
                 <span>
                   {d.title}
                   <br />
-                  <span className="st-sub">{d.waiting_on ? `Waiting on ${d.waiting_on} · check back ` : "Deferred until "}{d.wake_label ?? "brought back"}{d.wake_after_deadline ? " · after the deadline" : ""}</span>
+                  <span className="k-panel-q">{d.waiting_on ? `Waiting on ${d.waiting_on} · check back ` : "Deferred until "}{d.wake_label ?? "brought back"}{d.wake_after_deadline ? " · after the deadline" : ""}</span>
                 </span>
                 <button type="button" className="st-link-btn" onClick={() => void strideActions.bringBack(d.action_id)}>Bring back</button>
               </li>
@@ -272,7 +271,7 @@ export function Day({ state }: { state: TodayState }) {
     const prep = m.prep_action_ids.map((id) => titles.get(id)).filter(Boolean);
     const out = [
       <li key={m.occurrence_id} className="st-day-row">
-        <span className="st-mono">{clock(m.start, tz)}</span>
+        <span className="k-eyebrow">{clock(m.start, tz)}</span>
         <span>
           {m.title}{m.tentative ? " (tentative)" : ""}
           <span className="st-day-prep" style={{ display: "block" }}>
@@ -285,7 +284,7 @@ export function Day({ state }: { state: TodayState }) {
     if (first && m.occurrence_id === lastOfBlock?.occurrence_id && gapStart && ag.open_after_minutes !== null) {
       out.push(
         <li key={`gap-${m.occurrence_id}`} className="st-day-row st-day-rest">
-          <span className="st-mono">{clock(gapStart, tz)}</span>
+          <span className="k-eyebrow">{clock(gapStart, tz)}</span>
           <span>{ag.open_after_minutes} min open</span>
         </li>,
       );
@@ -294,15 +293,15 @@ export function Day({ state }: { state: TodayState }) {
   });
   return (
     <section aria-labelledby="st-day-h">
-      <div className="st-section-head st-day-head"><h2 id="st-day-h" className="st-h2">Your day</h2></div>
+      <div className="st-section-head st-day-head"><h2 id="st-day-h" className="k-panel-title">Your day</h2></div>
       <ul>
         <li className="st-day-row st-day-now-row">
-          <span className="st-mono" style={{ color: "var(--st-volt)" }}>Now</span>
+          <span className="k-eyebrow" style={{ color: "var(--sl-accent)" }}>Now</span>
           <span className="st-day-now">{ag.headline}</span>
         </li>
         {rows}
         {ag.free_time_suppressed && (
-          <li className="st-day-row"><span className="st-mono">Note</span><span className="st-warn">Free time hidden: calendar is not current</span></li>
+          <li className="st-day-row"><span className="k-eyebrow">Note</span><span className="st-warn">Free time hidden: calendar is not current</span></li>
         )}
       </ul>
     </section>
@@ -322,7 +321,7 @@ export function SuggestionItem({ s }: { s: TodayState["promises"]["suggestions"]
   return (
     <li>
       <q>{s.supporting_words}</q>
-      <p className="st-sub">{[s.recipient && `To ${s.recipient}`, s.deadline.label, s.ambiguity].filter(Boolean).join(" · ")}</p>
+      <p className="k-panel-q">{[s.recipient && `To ${s.recipient}`, s.deadline.label, s.ambiguity].filter(Boolean).join(" · ")}</p>
       <div className="st-row">
         <button type="button" className="st-ghost" onClick={() => void strideActions.confirmPromise(s.action_id)}>Confirm</button>
         <button type="button" className="st-ghost" disabled aria-describedby={`st-edit-${s.action_id}`}>Edit</button>
@@ -332,7 +331,7 @@ export function SuggestionItem({ s }: { s: TodayState["promises"]["suggestions"]
         </select>
         <button type="button" className="st-ghost" onClick={() => void strideActions.dismissPromise(s.action_id, reason || null)}>Dismiss</button>
       </div>
-      <p id={`st-edit-${s.action_id}`} className="st-meta">Editing a suggestion is not available yet. Confirm keeps the date as written.</p>
+      <p id={`st-edit-${s.action_id}`} className="k-eyebrow">Editing a suggestion is not available yet. Confirm keeps the date as written.</p>
     </li>
   );
 }
@@ -343,21 +342,21 @@ export function Promises({ state }: { state: TodayState }) {
   const shown = all ? p.confirmed : p.confirmed.slice(0, p.shown_limit);
   return (
     <section aria-labelledby="st-prom-h">
-      <div className="st-section-head"><h2 id="st-prom-h" className="st-h2">My promises</h2></div>
+      <div className="st-section-head"><h2 id="st-prom-h" className="k-panel-title">My promises</h2></div>
       <ul>
         {shown.map((r) => (
           <li key={r.action_id} className="st-promise">
             <input id={`pr-${r.action_id}`} type="checkbox" className="st-check" checked={false} onChange={() => void strideActions.complete(r.action_id, true)} />
             <label htmlFor={`pr-${r.action_id}`}>
               <span className="st-promise-title">{r.title}</span>
-              <span className="st-sub" style={{ display: "block" }}>
+              <span className="k-panel-q" style={{ display: "block" }}>
                 {[r.recipient, dueText(r.deadline)].filter(Boolean).join(" · ")}{r.is_primary ? " · Your promise (shown above)" : ""}
               </span>
             </label>
           </li>
         ))}
       </ul>
-      {p.confirmed.length === 0 && <p className="st-sub" style={{ padding: "12px 0" }}>No open promises.</p>}
+      {p.confirmed.length === 0 && <p className="k-panel-q" style={{ padding: "12px 0" }}>No open promises.</p>}
       {p.confirmed.length > p.shown_limit && (
         <button type="button" className="st-link-btn" onClick={() => setAll(!all)} aria-expanded={all}>
           {all ? "Show fewer" : `Show all ${p.confirmed.length}`}
@@ -407,13 +406,13 @@ export function TeamFlow({ state }: { state: TodayState }) {
     <section className="st-teamflow" aria-labelledby="st-team-h">
       <details>
         <summary>
-          <h2 id="st-team-h" className="st-h2" style={{ fontSize: 16, fontStyle: "normal" }}>Team flow</h2>
-          {t.sprint ? <span className="st-sprint">/ {t.sprint.name} · Day {t.sprint.day} of {t.sprint.total_days}</span> : <span className="st-sub">/ {t.empty_text}</span>}
+          <h2 id="st-team-h" className="k-panel-title" style={{ fontSize: 16, fontStyle: "normal" }}>Team flow</h2>
+          {t.sprint ? <span className="st-sprint">/ {t.sprint.name} · Day {t.sprint.day} of {t.sprint.total_days}</span> : <span className="k-panel-q">/ {t.empty_text}</span>}
         </summary>
-        {t.sprint?.goal && <p className="st-sub">Sprint goal: {t.sprint.goal}</p>}
+        {t.sprint?.goal && <p className="k-panel-q">Sprint goal: {t.sprint.goal}</p>}
         <ul className="st-list">
           {t.metrics.map((m) => (
-            <li key={m.key} className="st-sub">
+            <li key={m.key} className="k-panel-q">
               <Link className="st-link st-link-row" href={`/stride/delivery?measure=${m.key}`}>{metricParts(m).l}</Link>: {m.contributing_ids.join(", ") || "none"}
               {m.unmapped_ids.length ? ` · unmapped: ${m.unmapped_ids.join(", ")}` : ""}
             </li>

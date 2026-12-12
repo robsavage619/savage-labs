@@ -10,14 +10,14 @@ const NAMES: Record<string, string> = { jira: "Jira", github: "GitHub", slack: "
 export default function ConnectionsPage() {
   const { state, meta, q, local } = useToday();
   if (q.isError) return <p className="st-err" role="alert">Could not load the sample data.</p>;
-  if (!state) return <p className="st-sub" role="status">Loading sample data…</p>;
+  if (!state) return <p className="k-panel-q" role="status">Loading sample data…</p>;
   return (
     <>
-      <div className="st-titlerow"><h1 className="st-h1">Connections</h1></div>
-      <p className="st-sub">{meta?.label}. No provider is connected; every row below is part of the sample.</p>
-      <p className="st-meta">A green status describes this sample only. It never means all company data is included.</p>
+      <div className="st-titlerow"><h1 className="k-question">Connections</h1></div>
+      <p className="k-panel-q">{meta?.label}. No provider is connected; every row below is part of the sample.</p>
+      <p className="k-eyebrow">A green status describes this sample only. It never means all company data is included.</p>
       <div className="st-block">
-        <label htmlFor="st-scenario" className="st-meta">Simulate a failure (sample only)</label>{" "}
+        <label htmlFor="st-scenario" className="k-eyebrow">Simulate a failure (sample only)</label>{" "}
         <select
           id="st-scenario"
           className="st-input st-select"
@@ -31,8 +31,8 @@ export default function ConnectionsPage() {
       <ul className="st-list st-block">
         {state.sources.rows.map((r) => (
           <li key={`${r.source}:${r.account}`}>
-            <p><strong>{NAMES[r.source] ?? r.source}</strong> <span className={r.status === "fresh" ? "st-tag volt" : "st-warn"}>{r.status}</span></p>
-            <p className="st-sub">
+            <p><strong>{NAMES[r.source] ?? r.source}</strong> <span className={r.status === "fresh" ? "k-eyebrow volt" : "st-warn"}>{r.status}</span></p>
+            <p className="k-panel-q">
               Last complete read: {r.last_complete_success ? clock(r.last_complete_success, state.timezone) : "never"} · Last attempt: {r.last_attempt ? clock(r.last_attempt, state.timezone) : "never"}
             </p>
             {r.warning && <p className="st-warn">{r.warning}</p>}
@@ -42,7 +42,7 @@ export default function ConnectionsPage() {
           </li>
         ))}
       </ul>
-      <p id="c-why" className="st-meta">Disabled: the demo never contacts a provider.</p>
+      <p id="c-why" className="k-eyebrow">Disabled: the demo never contacts a provider.</p>
     </>
   );
 }

@@ -47,12 +47,12 @@ export function RoutinesPalette() {
 
   return (
     <>
-      <button ref={btn} type="button" className="st-text-btn" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={() => setListOpen(true)}>
+      <button ref={btn} type="button" className="st-ghost" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={() => setListOpen(true)}>
         Commands
       </button>
       {listOpen && (
-        <div role="dialog" aria-modal="true" aria-label="Commands" className="st-palette" style={{ position: "fixed", inset: "10% 0 auto", margin: "0 auto", width: "min(520px, 94vw)", background: "var(--st-ink, #111)", border: "1px solid var(--st-line, #333)", padding: 12, zIndex: 20 }}>
-          <label className="st-meta" htmlFor="st-palette-input">Type to filter</label>
+        <div role="dialog" aria-modal="true" aria-label="Commands" className="st-palette" style={{ position: "fixed", inset: "10% 0 auto", margin: "0 auto", width: "min(520px, 94vw)", background: "var(--card)", border: "1px solid var(--hairline-strong)", borderRadius: 14, padding: 12, zIndex: 20 }}>
+          <label className="k-eyebrow" htmlFor="st-palette-input">Type to filter</label>
           <input
             id="st-palette-input"
             autoFocus
@@ -77,15 +77,15 @@ export function RoutinesPalette() {
           <ul id="st-palette-list" role="listbox" aria-label="Routines" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {rows.map((r, i) => (
               <li key={r.id} id={`st-cmd-${r.id}`} role="option" aria-selected={i === active} style={{ minHeight: 44, display: "flex", alignItems: "center", gap: 12, cursor: "pointer", opacity: i === active ? 1 : 0.75 }} onClick={() => choose(r)}>
-                <span className="st-mono">{r.command}</span>
+                <span className="k-eyebrow">{r.command}</span>
                 <span>{r.label}</span>
-                <span className="st-meta">{r.entry}</span>
+                <span className="k-eyebrow">{r.entry}</span>
               </li>
             ))}
             {routines.isError && <li role="alert">Could not load commands.</li>}
             {routines.data && rows.length === 0 && <li>No matching command.</li>}
           </ul>
-          <p className="st-sub">Commands run locally. Nothing is sent and no calendar event changes.</p>
+          <p className="k-panel-q">Commands run locally. Nothing is sent and no calendar event changes.</p>
         </div>
       )}
       <RoutineDialog />
@@ -110,9 +110,9 @@ function RoutineBody({ open }: { open: Open }) {
   useEffect(() => { ref.current?.focus(); }, []);
   const p: RoutinePreview | undefined = q.data;
   return (
-    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={p ? `${p.command} ${p.label}` : `/${open.id}`} onKeyDown={(e) => { if (e.key === "Escape") closeRoutine(); }} style={{ position: "fixed", inset: "6% 0 auto", margin: "0 auto", width: "min(640px, 94vw)", maxHeight: "86vh", overflow: "auto", background: "var(--st-ink, #111)", border: "1px solid var(--st-line, #333)", padding: 16, zIndex: 21 }}>
-      <h2 className="st-h2">{p ? `${p.command} · ${p.label}` : `/${open.id}`}</h2>
-      <p className="st-meta">{p?.sample_label ?? "Sample data · fictional · not live"}</p>
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={p ? `${p.command} ${p.label}` : `/${open.id}`} onKeyDown={(e) => { if (e.key === "Escape") closeRoutine(); }} style={{ position: "fixed", inset: "6% 0 auto", margin: "0 auto", width: "min(640px, 94vw)", maxHeight: "86vh", overflow: "auto", background: "var(--card)", border: "1px solid var(--hairline-strong)", padding: 16, zIndex: 21 }}>
+      <h2 className="k-panel-title">{p ? `${p.command} · ${p.label}` : `/${open.id}`}</h2>
+      <p className="k-eyebrow">{p?.sample_label ?? "Sample data · fictional · not live"}</p>
       <div aria-live="polite">
         {q.isPending && <p>Loading…</p>}
         {q.isError && (
@@ -127,22 +127,22 @@ function RoutineBody({ open }: { open: Open }) {
             {p.candidates.map((c) => (
               <label key={c.id} style={{ display: "flex", gap: 8, minHeight: 44, alignItems: "center" }}>
                 <input type="radio" name="st-person" value={c.id} onChange={() => setPick(c.id)} />
-                {c.name} <span className="st-meta">{c.detail}</span>
+                {c.name} <span className="k-eyebrow">{c.detail}</span>
               </label>
             ))}
           </fieldset>
         )}
         {p?.sections.map((s) => (
           <section key={s.title} aria-label={s.title}>
-            <h3 className="st-mono">{s.title}</h3>
-            {s.items.length === 0 ? <p className="st-sub">None.</p> : (
+            <h3 className="k-eyebrow">{s.title}</h3>
+            {s.items.length === 0 ? <p className="k-panel-q">None.</p> : (
               <ul>{s.items.map((i, n) => <li key={`${i.ref ?? "x"}-${n}`}>{i.text}</li>)}</ul>
             )}
           </section>
         ))}
         {p && p.gaps.length > 0 && (
           <section aria-label="Coverage and gaps">
-            <h3 className="st-mono">Gaps</h3>
+            <h3 className="k-eyebrow">Gaps</h3>
             <ul>{p.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
           </section>
         )}

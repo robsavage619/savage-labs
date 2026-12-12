@@ -12,13 +12,13 @@ function Since({ s }: { s: NonNullable<ReturnType<typeof useToday>["state"]>["si
   if (s.state !== "valid") return null;
   return (
     <details className="st-secondary-only">
-      <summary className="st-sub">{s.label}</summary>
+      <summary className="k-panel-q">{s.label}</summary>
       {s.resume_note && <p>Resume with: {s.resume_note}</p>}
       {[["Needs a decision", s.need_decision], ["Moved forward", s.moved_forward]].map(([h, list]) => (
-        <div key={h as string}><h3 className="st-meta">{h as string}</h3>
+        <div key={h as string}><h3 className="k-eyebrow">{h as string}</h3>
           <ul>{(list as typeof s.need_decision).map((c) => <li key={c.text}>{c.text}</li>)}</ul></div>
       ))}
-      <h3 className="st-meta">Still waiting</h3>
+      <h3 className="k-eyebrow">Still waiting</h3>
       <ul>{s.still_waiting.map((w) => <li key={w.entity_id}>{w.text}</li>)}</ul>
       {s.coverage_warnings.map((w) => <p key={w} className="st-warn">{w}</p>)}
       <button type="button" className="st-ghost" onClick={() => void strideActions.review()}>Mark reviewed</button>
@@ -29,11 +29,11 @@ function Since({ s }: { s: NonNullable<ReturnType<typeof useToday>["state"]>["si
 function TodayBody() {
   const { state, q, local } = useToday();
   if (q.isError) return <p className="st-err" role="alert">Could not load the sample data. Is the API running?</p>;
-  if (!state || !local) return <p className="st-sub" role="status">Loading sample data…</p>;
+  if (!state || !local) return <p className="k-panel-q" role="status">Loading sample data…</p>;
   return (
     <>
       <div className="st-titlerow">
-        <h1 className="st-h1">Today</h1>
+        <h1 className="k-question">Today</h1>
         <p className="st-stamp">{stamp(state)}</p>
         <RoutineButton id="morning" label="Start day" />
         <RoutineButton id="catchup" label="Since you last checked" />
@@ -55,7 +55,7 @@ function TodayBody() {
           {state.primary ? (
             <Decision key={state.primary.id} state={state} a={state.primary} local={local} />
           ) : (
-            <section className="st-decision"><div className="st-track" aria-hidden="true" />
+            <section className="shc-card st-decision">
               <h2 className="st-dtitle">{state.empty_text ?? "Nothing needs you"}</h2>
             </section>
           )}
@@ -68,7 +68,7 @@ function TodayBody() {
       <PlanMyDay />
       <TeamFlow state={state} />
       {state.since.state === "first_run" && (
-        <p className="st-meta">
+        <p className="k-eyebrow">
           {state.since.label}{" "}
           <button type="button" className="st-link-btn" onClick={() => void strideActions.review()}>Start tracking</button>
         </p>
@@ -78,5 +78,5 @@ function TodayBody() {
 }
 
 export default function TodayPage() {
-  return <Suspense fallback={<p className="st-sub">Loading…</p>}><TodayBody /></Suspense>;
+  return <Suspense fallback={<p className="k-panel-q">Loading…</p>}><TodayBody /></Suspense>;
 }

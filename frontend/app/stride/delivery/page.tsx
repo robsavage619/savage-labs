@@ -40,7 +40,7 @@ function DeliveryBody() {
   const setParam = (k: string, v: string) => router.replace(href({ [k]: v || null }), { scroll: false });
 
   if (isError) return <p className="st-err" role="alert">Could not load the sample delivery data.</p>;
-  if (!data) return <p className="st-sub" role="status">Loading sample data…</p>;
+  if (!data) return <p className="k-panel-q" role="status">Loading sample data…</p>;
   const d: Delivery = data.delivery;
   const measure = MEASURES[params.get("measure") ?? ""];
   const status = params.get("status") ?? measure?.status ?? "";
@@ -77,12 +77,12 @@ function DeliveryBody() {
 
   return (
     <>
-      <div className="st-titlerow"><h1 className="st-h1">Delivery</h1><RoutineButton id="unblock" label="Needs me" /><RoutineButton id="retro" label="Retrospective" /></div>
-      <p className="st-sub">
+      <div className="st-titlerow"><h1 className="k-question">Delivery</h1><RoutineButton id="unblock" label="Needs me" /><RoutineButton id="retro" label="Retrospective" /></div>
+      <p className="k-panel-q">
         {d.sprint ? `${d.sprint.name} · Day ${d.sprint.day} of ${d.sprint.total_days}` : "No sprint selected"}
         {d.sprint?.goal ? ` · Goal: ${d.sprint.goal}` : ""}
       </p>
-      <p className="st-meta">{d.scope_note}</p>
+      <p className="k-eyebrow">{d.scope_note}</p>
 
       <form className="st-filters" aria-label="Delivery filters" onSubmit={(e) => e.preventDefault()}>
         {sel("project", "Project", project, d.projects)}
@@ -97,25 +97,25 @@ function DeliveryBody() {
           <button type="button" className="st-link-btn" onClick={() => router.back()}>Back</button>
         </p>
       )}
-      <p className="st-meta" role="status">{issues.length} of {d.issues.length} tickets · {prs.length} of {d.prs.length} PRs</p>
+      <p className="k-eyebrow" role="status">{issues.length} of {d.issues.length} tickets · {prs.length} of {d.prs.length} PRs</p>
 
       {!measure?.prs || issues.length ? GROUPS.map((g) => {
         const rows = issues.filter((i) => g.statuses.includes(i.status));
         if (!rows.length) return null;
         return (
           <section key={g.id} className="st-block" aria-labelledby={`g-${g.id}`}>
-            <div className="st-section-head"><h2 id={`g-${g.id}`} className="st-h2">{g.title}</h2><span className="st-meta">{rows.length}</span></div>
+            <div className="st-section-head"><h2 id={`g-${g.id}`} className="k-panel-title">{g.title}</h2><span className="k-eyebrow">{rows.length}</span></div>
             <ul className="st-list">
               {rows.map((i) => (
-                <li key={i.key} id={i.key} className={i.key === issueKey ? "st-card hl" : undefined}>
+                <li key={i.key} id={i.key} className={i.key === issueKey ? "k-panel hl" : undefined}>
                   <details open={i.key === issueKey}>
-                    <summary><span className="st-mono">{i.key}</span> {i.title}<span className="st-sub"> · {i.owner ?? "unassigned"}</span></summary>
-                    <p className="st-sub">
+                    <summary><span className="k-eyebrow">{i.key}</span> {i.title}<span className="k-panel-q"> · {i.owner ?? "unassigned"}</span></summary>
+                    <p className="k-panel-q">
                       Status: {i.status.replace("_", " ")} · Time in state: not tracked in the sample
                       {i.blocked_reason_key ? ` · Blocked on ${i.blocked_reason_key}` : ""}
                     </p>
                     <p className="st-row">
-                      {i.pr_refs.length === 0 && <span className="st-sub">No linked PR</span>}
+                      {i.pr_refs.length === 0 && <span className="k-panel-q">No linked PR</span>}
                       {i.pr_refs.map((r) => (
                         <Link key={r} scroll={false} className="st-link st-link-row" href={href({ pr: r, issue: null })}>
                           PR #{prByRef.get(r)?.number} · {prByRef.get(r)?.label}
@@ -131,20 +131,20 @@ function DeliveryBody() {
       }) : null}
 
       <section className="st-block" aria-labelledby="st-prs">
-        <div className="st-section-head"><h2 id="st-prs" className="st-h2">Pull requests</h2><span className="st-meta">{prs.length}</span></div>
-        {prs.length === 0 && <p className="st-sub">None match these filters.</p>}
+        <div className="st-section-head"><h2 id="st-prs" className="k-panel-title">Pull requests</h2><span className="k-eyebrow">{prs.length}</span></div>
+        {prs.length === 0 && <p className="k-panel-q">None match these filters.</p>}
         <ul className="st-list">
           {prs.map((p) => (
-            <li key={p.ref} id={p.ref} className={p.ref === prRef ? "st-card hl" : undefined}>
-              <p><span className="st-mono">#{p.number}</span> {p.title} <span className="st-sub">· {p.author ?? "unknown author"}</span></p>
-              <p className="st-sub">
+            <li key={p.ref} id={p.ref} className={p.ref === prRef ? "k-panel hl" : undefined}>
+              <p><span className="k-eyebrow">#{p.number}</span> {p.title} <span className="k-panel-q">· {p.author ?? "unknown author"}</span></p>
+              <p className="k-panel-q">
                 {p.label}{p.wait_hours !== null && p.label !== "In review" ? ` · waiting ${p.wait_hours}h` : ""}
                 {p.reviewers.length ? ` · reviewer requested: ${p.reviewers.join(", ")}` : " · no reviewer requested"}
                 {p.on_today ? " · on Today" : " · not on Today"}
               </p>
               {p.ref === prRef && (
                 <p className="st-row">
-                  <span className="st-sub">{p.reason}</span>
+                  <span className="k-panel-q">{p.reason}</span>
                   {p.issue_key && <Link className="st-link st-link-row" scroll={false} href={href({ issue: p.issue_key, pr: null })}>Back to {p.issue_key}</Link>}
                   <button type="button" className="st-link-btn" onClick={() => router.back()}>Back</button>
                 </p>
@@ -153,12 +153,12 @@ function DeliveryBody() {
             </li>
           ))}
         </ul>
-        {d.unlinked_pr_refs.length === 0 && <p className="st-meta">Unlinked PRs: none</p>}
+        {d.unlinked_pr_refs.length === 0 && <p className="k-eyebrow">Unlinked PRs: none</p>}
       </section>
     </>
   );
 }
 
 export default function DeliveryPage() {
-  return <Suspense fallback={<p className="st-sub">Loading…</p>}><DeliveryBody /></Suspense>;
+  return <Suspense fallback={<p className="k-panel-q">Loading…</p>}><DeliveryBody /></Suspense>;
 }

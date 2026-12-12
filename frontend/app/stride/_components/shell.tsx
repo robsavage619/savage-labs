@@ -20,14 +20,6 @@ const NAV = [
   { href: "/stride/connections", label: "Connections" },
 ];
 
-function Mark() {
-  return (
-    <svg className="st-mark" viewBox="0 0 30 16" aria-hidden="true" focusable="false">
-      <path d="M7 0h6L6 16H0z M17 0h6l-7 16h-6z M27 0h3L23 16h-6z" fill="currentColor" />
-    </svg>
-  );
-}
-
 function isEditing(el: EventTarget | null): boolean {
   const t = el as HTMLElement | null;
   return !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
@@ -65,7 +57,7 @@ function CaptureDialog() {
 
   return (
     <dialog ref={ref} className="st-dialog" aria-labelledby="st-capture-title" onClose={closed}>
-      <h2 id="st-capture-title" className="st-h2">Capture</h2>
+      <h2 id="st-capture-title" className="k-panel-title">Capture</h2>
       <label className="st-sr" htmlFor="st-capture-text">Capture a note or commitment</label>
       <textarea
         id="st-capture-text"
@@ -87,7 +79,7 @@ function CaptureDialog() {
           {empty ? "Nothing to save. Type a line first." : `${problem?.message} Your text is still here.`}
         </p>
       )}
-      <p className="st-meta" role="status">
+      <p className="k-eyebrow" role="status">
         {ui.pending ? "Saving…" : "Saved on this device only. No deadline is guessed."}
       </p>
       <div className="st-row">
@@ -133,35 +125,27 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={`stride-root${focus ? " st-focus" : ""}`}>
       <a className="st-skip" href="#st-main">Skip to content</a>
-      <div className="st-bar">
-      <header className="st-header">
-        <Link href="/stride/today" className="st-brand" aria-label="STRIDE, Today">
-          <Mark />
-          <span className="st-word">STRIDE</span>
-        </Link>
+      {!focus && (
+        <nav className="lf-tabs" aria-label="Stride sections">
+          {NAV.map((n) => (
+            <Link key={n.href} href={n.href} className={path === n.href ? "on" : ""} aria-current={path === n.href ? "page" : undefined}>
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <header className="st-head">
+        <span className="k-eyebrow">{meta ? `Sample data · fictional · not live · ${state?.team_name ?? ""}` : "Sample data · fictional · not live"}</span>
         <div className="st-header-tools">
-          <span className="st-mono st-team">{meta ? `Demo · ${state?.team_name ?? ""}` : "Demo"}</span>
           <RoutinesPalette />
-          <button type="button" id="st-focus-btn" className="st-text-btn" aria-pressed={focus} disabled={!local} onClick={() => void strideActions.setFocus(!focus)}>
+          <button type="button" id="st-focus-btn" className="st-ghost" aria-pressed={focus} disabled={!local} onClick={() => void strideActions.setFocus(!focus)}>
             {focus ? "Exit focus" : "Focus"}
           </button>
-          <button type="button" id="st-capture-btn" className="st-capture" onClick={() => strideActions.openCapture()} aria-keyshortcuts="C">
+          <button type="button" id="st-capture-btn" className="st-pill" onClick={() => strideActions.openCapture()} aria-keyshortcuts="C">
             + Capture
           </button>
         </div>
       </header>
-      </div>
-      {!focus && (
-        <div className="st-bar">
-          <nav className="st-nav" aria-label="STRIDE sections">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined} className="st-nav-link">
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      )}
       <div className="st-notice" role="status" aria-live="polite">
         {!problem && (ui.notice || slot) && (
           <>
@@ -179,10 +163,10 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <StateBanners />
-      <main id="st-main" className="st-page" tabIndex={-1}>
+      <div id="st-main" className="st-page" tabIndex={-1}>
         {children}
         {state && (
-          <p className="st-meta st-footer-line">
+          <p className="k-eyebrow st-footer-line">
             {meta?.label}
             {" · "}
             {state.sources.line}
@@ -190,7 +174,7 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
             {stamp(state)}
           </p>
         )}
-      </main>
+      </div>
       <CaptureDialog />
     </div>
   );

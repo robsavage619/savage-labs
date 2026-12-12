@@ -20,7 +20,7 @@ export function RoutinesDrafts({ person = "Jo" }: { person?: string }) {
   const text = edits[audience] ?? q.data?.text ?? "";
   return (
     <section aria-label="Drafts by audience">
-      <h2 className="st-h2">Draft for</h2>
+      <h2 className="k-panel-title">Draft for</h2>
       <label>
         <span className="st-sr">Audience</span>
         <select value={audience} onChange={(e) => setAudience(e.target.value)} style={{ minHeight: 44 }}>
@@ -39,7 +39,7 @@ export function RoutinesDrafts({ person = "Jo" }: { person?: string }) {
       {q.data && (
         <>
           <label>
-            <span className="st-meta">{q.data.label} draft · local preview only · sample</span>
+            <span className="k-eyebrow">{q.data.label} draft · local preview only · sample</span>
             <textarea value={text} onChange={(e) => setEdits({ ...edits, [audience]: e.target.value })} rows={8} style={{ width: "100%" }} />
           </label>
           {edits[audience] !== undefined && (
@@ -47,7 +47,7 @@ export function RoutinesDrafts({ person = "Jo" }: { person?: string }) {
               Rebuild from allowed facts
             </button>
           )}
-          <p className="st-sub">Sources: {q.data.sources.length ? q.data.sources.join(", ") : "none for this audience"}. Opening, copying or editing never closes an item.</p>
+          <p className="k-panel-q">Sources: {q.data.sources.length ? q.data.sources.join(", ") : "none for this audience"}. Opening, copying or editing never closes an item.</p>
         </>
       )}
     </section>
