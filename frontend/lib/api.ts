@@ -1406,6 +1406,55 @@ export interface MeasurementsReport {
   };
 }
 
+export interface GraphEdge {
+  key: string;
+  exposure: string;
+  outcome: string;
+  lag: number;
+  temporal: string;
+  design: string;
+  evidence_type: "external_prior" | "observational" | "randomized" | "fixed_block";
+  spec_version: string;
+  status: "pending" | "supported" | "contradicted" | "inconclusive" | "withdrawn";
+  last_status_before_withdrawal: string | null;
+  question: string | null;
+  expected_sign: string | null;
+  effect: number | null;
+  unit: string | null;
+  interval: [number, number] | null;
+  independent_n: number | null;
+  design_effect: number | null;
+  date_span: { start: string | null; end: string | null };
+  confounders: string[];
+  prior: { mean: number; sd: number; citation: string | null; source: string } | null;
+  challenge: { status: string; objections: { check: string; status: string; reason: string | null }[] };
+  source_ids: { type: string; id: string; slug?: string }[];
+  history: { result_ids: string[]; runs: number; first_run: string; last_run: string; verdict: string; effect: number | null; interval: [number | null, number | null] }[];
+  decisions: { at: string; kind: string; title: string | null }[];
+  withdrawal: { date: string; reason: string; replacement: string | null } | null;
+  review_on: string | null;
+  protocol: { slug: string; design: string } | null;
+  missing: Record<string, string>;
+  opposed_by: string[];
+}
+export interface PhysiologyGraph {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: { key: string; first_date: string | null; last_date: string | null; valid_dates: number; unit: string; definition_version: string }[];
+  counts: Record<string, unknown>;
+  data: {
+    domain: string;
+    selected_outcome: string | null;
+    outcomes: { id: string; label: string; edges: number }[];
+    nodes: { id: string; kind: "feature" | "intervention"; label: string }[];
+    edges: GraphEdge[];
+    unlinked: { type: string; id: string; text: string | null; reason: string }[];
+    notes: string[];
+  };
+}
+
 export interface CoverageReport {
   as_of: string;
   generated_at: string;
@@ -1989,6 +2038,8 @@ export const api = {
       value,
       skip: value === null,
     }),
+  graph: (domain = "all", includeWithdrawn = false) =>
+    get<PhysiologyGraph>(`/api/research/graph?domain=${encodeURIComponent(domain)}&include_withdrawn=${includeWithdrawn}`),
   researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),
   researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */

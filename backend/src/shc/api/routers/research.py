@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from shc import (
     measurements,
     periods,
+    physiology_graph,
     pickleball_lab,
     research,
     research_challenges,
@@ -464,3 +465,19 @@ async def respond_measurement(rid: str, body: ResponseIn) -> dict:
             )
         except measurements.MeasurementError as e:
             raise _measure_error(e) from e
+
+
+@router.get("/research/graph")
+def evidence_graph(
+    domain: str = Query("all"),
+    outcome: str | None = Query(None),
+    include_withdrawn: bool = Query(False),
+) -> dict:
+    try:
+        return _read(
+            lambda conn: physiology_graph.build(
+                conn, domain=domain, outcome=outcome, include_withdrawn=include_withdrawn
+            )
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
