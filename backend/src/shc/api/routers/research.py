@@ -18,6 +18,7 @@ from shc import (
     pickleball_lab,
     research,
     research_challenges,
+    research_conference,
     research_coverage,
     research_director,
     schedules,
@@ -479,5 +480,14 @@ def evidence_graph(
                 conn, domain=domain, outcome=outcome, include_withdrawn=include_withdrawn
             )
         )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/research/conference")
+def conference(week: date | None = Query(None)) -> dict:
+    """Monday-start Pacific week: recorded work only. Stored edition if any, else a labeled preview."""
+    try:
+        return _read(research_conference.build, week)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

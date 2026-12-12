@@ -89,6 +89,16 @@ async def _run_shadow() -> None:
     log.info("shadow coach: issued=%s outcomes_appended=%d", issued, appended)
 
 
+async def _run_conference() -> None:
+    """Monday 07:00 Pacific: store last week's conference edition once."""
+    from shc import research_conference
+    from shc.db.schema import write_ctx
+
+    async with write_ctx() as conn:
+        out = research_conference.generate_last_week(conn)
+    log.info("research conference: %s", out)
+
+
 async def _run_research() -> None:
     """Nightly job: re-run every hypothesis, log the morning forecast, re-score the lab."""
     from shc import research, rob_model
@@ -437,6 +447,17 @@ def register_jobs(scheduler: AsyncIOScheduler) -> None:
             replace_existing=True,
             misfire_grace_time=3600,
         )
+    scheduler.add_job(
+        _run_conference,
+        "cron",
+        day_of_week="mon",
+        hour=7,
+        minute=0,
+        timezone="America/Los_Angeles",
+        id="research_conference",
+        replace_existing=True,
+        misfire_grace_time=6 * 3600,
+    )
     scheduler.add_job(
         whoop.sync_all,
         "interval",
