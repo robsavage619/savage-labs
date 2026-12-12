@@ -152,7 +152,7 @@ def test_route_maps_input_errors_to_422(conn, monkeypatch) -> None:
 
     monkeypatch.setattr(router, "get_read_conn", lambda: conn)
     body = schedules.SchedulePreviewIn(
-        week_start="2026-12-14",
+        week_start=date(2026, 12, 14),
         available_minutes=[30, 60, 60, 60, 60, 60, 60],
         locked_minutes=[45, 0, 0, 0, 0, 0, 0],
         optional_slots=[],
