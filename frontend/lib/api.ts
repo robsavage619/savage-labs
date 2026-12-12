@@ -1128,6 +1128,80 @@ export interface CoverageSource {
   definition_version: number;
 }
 
+export interface PeriodWeek {
+  start: string;
+  end: string;
+  value: number | null;
+  n: number;
+  qualified: boolean;
+  state: string;
+  era: string | null;
+}
+
+export interface PeriodWindow {
+  start: string;
+  end: string;
+  value: number | null;
+  weeks: PeriodWeek[];
+  raw: { qualified_weeks: number; weeks: number; observations: number; total: number | null };
+  coverage_pct: number;
+  eras: string[];
+  rankable: boolean;
+}
+
+export interface PeriodsReport {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: CoverageSource[];
+  counts: {
+    raw: number;
+    eligible: number;
+    excluded_by_reason: Record<string, number>;
+    missing: Record<string, number>;
+    independent_units: number;
+  };
+  data: {
+    metric: string;
+    label: string;
+    unit: string;
+    exercise: string | null;
+    weeks: number;
+    a: PeriodWindow;
+    b: PeriodWindow;
+    delta: {
+      absolute: number | null;
+      relative_pct: number | null;
+      reason: string | null;
+      noise: { swc: number | null; within_noise?: boolean; basis?: string; reason?: string } | null;
+    };
+    stale_rollup: { last_usable_date: string; note: string } | null;
+    best_period: {
+      label: string;
+      direction: string;
+      window_weeks: number;
+      windows_searched: number;
+      eligible: number;
+      skipped: { incompatible_era: number; insufficient_coverage: number };
+      top: { start: string; end: string; value: number; qualified_weeks: number; era: string }[];
+      reason: string | null;
+    };
+    drift_watch: {
+      metric: string;
+      recent_scored_weeks: number;
+      prior_scored_weeks: number;
+      recent_mae: number | null;
+      prior_mae: number | null;
+      change: number | null;
+      source_eras: string[];
+      source_changed: boolean;
+      note: string;
+      reason?: string;
+    };
+  };
+}
+
 export interface CoverageReport {
   as_of: string;
   generated_at: string;
@@ -1689,6 +1763,15 @@ export const api = {
   },
   researchShadow: (target: string, window: number) =>
     get<ShadowReport>(`/api/research/shadow?target=${encodeURIComponent(target)}&window=${window}`),
+  researchPeriods: (p: { metric: string; weeks: number; a: string; b: string; exercise: string; direction: string }) => {
+    const q = new URLSearchParams({ metric: p.metric, weeks: String(p.weeks), direction: p.direction });
+    if (p.a && p.b) {
+      q.set("a", p.a);
+      q.set("b", p.b);
+    }
+    if (p.metric === "weekly_e1rm" && p.exercise.trim()) q.set("exercise", p.exercise.trim());
+    return get<PeriodsReport>(`/api/research/periods?${q}`);
+  },
   researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),
   researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */

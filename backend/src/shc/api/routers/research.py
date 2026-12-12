@@ -1,16 +1,17 @@
-from __future__ import annotations
-
 """The research team's API: the data dictionary, beliefs, pre-registered
 hypotheses, runs, and the append-only notebook. Agents write through the
 admin-keyed routes; the Lab page reads the rest."""
 
+from __future__ import annotations
+
 import time
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from shc import research, research_coverage, schedules, shadow
+from shc import periods, research, research_coverage, schedules, shadow
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
 
@@ -333,3 +334,21 @@ def schedules_preview(body: schedules.SchedulePreviewIn) -> dict:
         raise HTTPException(422, str(exc)) from exc
     finally:
         conn.close()
+
+
+@router.get("/research/periods")
+def research_periods(
+    metric: str = Query(...),
+    a: date | None = Query(None),
+    b: date | None = Query(None),
+    weeks: int = Query(8),
+    exercise: str | None = Query(None, max_length=80),
+    direction: str = Query("higher"),
+) -> dict:
+    """Two Pacific-Monday windows of one whitelisted metric, descriptive only."""
+    try:
+        return _read(
+            periods.build, metric, a, b, weeks, periods.pacific_today(), exercise, direction
+        )
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
