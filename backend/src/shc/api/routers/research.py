@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from shc import research
+from shc import research, research_coverage
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
 
@@ -77,6 +77,12 @@ def features() -> list[dict]:
     out = _read(research.dictionary)
     _features_cache = (now, out)
     return out
+
+
+@router.get("/research/coverage")
+def coverage(days: int = Query(90, ge=1, le=3650)) -> dict:
+    """Source coverage and the eligible-session audit, with exclusion counts."""
+    return _read(research_coverage.coverage, days)
 
 
 @router.get("/research/beliefs")

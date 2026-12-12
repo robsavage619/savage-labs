@@ -25,7 +25,7 @@ from statistics import NormalDist, mean, pstdev
 import duckdb
 import numpy as np
 
-from shc import places
+from shc import places, research_coverage
 from shc.selflab import _ADHERENCE, _ALPHA, _design_effect, _needed_per_arm
 from shc.training.load_mechanics import set_weight_sql
 from shc.training.mesocycle import _CAPPED_E1RM, _MAX_E1RM_MEDIAN_DEVIATION
@@ -262,6 +262,13 @@ FEATURES: dict[str, Feature] = {
             "%",
             "day",
             "Hevy",
+        ),
+        Feature(
+            "completion_verified_pct",
+            "Plan completion, verified session",
+            "%",
+            "day",
+            "plan adherence",
         ),
         Feature(
             "session_quality",
@@ -578,6 +585,7 @@ _DERIVED: dict[str, Callable[[duckdb.DuckDBPyConnection], dict[date, float]]] = 
     "lnhrv_7d_pct": lambda c: _rolling7(series(c, "lnhrv_dev_pct")),
     "body_mass_7d": lambda c: _rolling7(series(c, "body_mass_lb"), min_n=1),
     "strength_emphasis_pct14": _emphasis,
+    "completion_verified_pct": research_coverage.completion_verified_series,
     "stress_high_min": _stress_high_min,
     "presleep_stress": _presleep_stress,
     "away_night": places.away_nights,
