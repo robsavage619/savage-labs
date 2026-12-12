@@ -70,6 +70,19 @@ _WANTED: dict[str, tuple[str, str | None]] = {
 }
 
 
+# Apple writes these in the phone's locale units (a US export says mi/hr, in, ft/s,
+# mi) whatever the metric name promises, so each is converted from the unit on
+# the record. A unit not listed is skipped and counted, never stored mislabeled.
+# Until 2026-12 the override label was trusted and mph/inch/mile values were
+# stored as m/s, m and km; migration 0137 converted those rows.
+_UNIT_CONV: dict[str, dict[str, float]] = {
+    "walking_speed_m_s": {"m/s": 1.0, "mi/hr": 0.44704, "km/hr": 1 / 3.6},
+    "walking_step_length_m": {"m": 1.0, "in": 0.0254, "cm": 0.01},
+    "stair_ascent_speed_m_s": {"m/s": 1.0, "ft/s": 0.3048},
+    "stair_descent_speed_m_s": {"m/s": 1.0, "ft/s": 0.3048},
+    "distance_walking_km": {"km": 1.0, "mi": 1.609344, "m": 0.001},
+}
+
 _KG_TYPES = {"HKQuantityTypeIdentifierBodyMass", "HKQuantityTypeIdentifierLeanBodyMass"}
 _LB_TO_KG = 0.453592
 _FT_TYPES = {"HKQuantityTypeIdentifierHeight"}
@@ -252,7 +265,15 @@ async def ingest_export(path: Path, batch_size: int = 50_000) -> dict[str, int]:
                 elem.clear()
                 continue
 
-            if rtype in _KG_TYPES:
+            if metric_name in _UNIT_CONV:
+                factor = _UNIT_CONV[metric_name].get(raw_unit)
+                if factor is None:
+                    key = f"skipped_unit:{metric_name}:{raw_unit}"
+                    counts[key] = counts.get(key, 0) + 1
+                    elem.clear()
+                    continue
+                val = round(val * factor, 4)
+            elif rtype in _KG_TYPES:
                 val = _to_kg(val, raw_unit)
             elif rtype in _FT_TYPES:
                 val = round(val * _FT_TO_CM, 2)
@@ -276,5 +297,8 @@ async def ingest_export(path: Path, batch_size: int = 50_000) -> dict[str, int]:
         await _flush(conn)
         conn.execute(f"DROP TABLE IF EXISTS {_STAGING_TABLE}")
 
+    skipped = {k: v for k, v in counts.items() if k.startswith("skipped_unit:")}
+    if skipped:
+        log.warning("Apple Health XML: records skipped for an unknown unit: %s", skipped)
     log.info("Apple Health XML import complete: %s", counts)
     return counts

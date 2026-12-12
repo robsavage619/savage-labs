@@ -153,11 +153,11 @@ _IMPERIAL_TO_SI: dict[str, tuple[str, str, float]] = {
 
 # Same 0-1-fraction quirk as ingest/apple.py's HAE path and apple_xml.py's
 # XML importer — Shortcuts' Health actions surface the raw HealthKit
-# percentUnit value, not a 0-100 display percentage.
+# percentUnit value, not a 0-100 display percentage. Not the gait percentages:
+# since 2026-11-11 the Shortcut sends those as 0-100 (double support arrived as
+# ~30, stored as ~3000); migration 0137 rescaled the rows stored that way.
 _SHORTCUT_PCT_FRACTION_METRICS = {
     "spo2_pct",
-    "walking_asymmetry_pct",
-    "walking_double_support_pct",
     "walking_steadiness_pct",
     "body_fat_pct",
 }
