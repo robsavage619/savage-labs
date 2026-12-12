@@ -6,13 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SurfaceShell } from "@/components/surface-shell";
 import { api } from "@/lib/api";
+import { READS, testClock } from "./timer";
 
-const WARMUP = 5 * 60;
-const READS = ["5:15", "5:30", "5:45", "6:00"];
-const READ_AT = [315, 330, 345, 360].map((s) => WARMUP + s);
 const KEY = "hr-test-start";
-
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 // The start time lives in storage so a locked or reloaded phone keeps the clock.
 const subscribe = (cb: () => void) => {
@@ -28,9 +24,10 @@ function setStart(v: number) {
 
 function Timer() {
   const start = useSyncExternalStore(subscribe, readStart, () => 0);
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const { time, phase, running } = testClock(start, now);
   useEffect(() => {
-    if (!start) return;
+    if (!running) return;
     const id = setInterval(() => setNow(Date.now()), 250);
     // Keeps the screen on where the browser allows it; the clock is right either way.
     const lock = navigator.wakeLock?.request("screen").catch(() => null);
@@ -38,23 +35,12 @@ function Timer() {
       clearInterval(id);
       lock?.then((l) => l?.release());
     };
-  }, [start]);
+  }, [running]);
 
-  const t = start ? Math.max(0, Math.floor((now - start) / 1000)) : 0;
-  const next = READ_AT.findIndex((at) => at >= t);
-  const phase = !start
-    ? "5 min warm-up, then 6 min at one fixed load."
-    : t < WARMUP
-      ? `Warm up. Set the test load in ${clock(WARMUP - t)}.`
-      : next < 0
-        ? "Done. Cool down and save."
-        : t < READ_AT[0]
-          ? `Hold the load. First reading at 5:15, in ${clock(READ_AT[0] - t)}.`
-          : `Read your heart rate at ${READS[next]}, in ${clock(READ_AT[next] - t)}.`;
   return (
     <section className="wk-card">
       <p style={{ fontSize: 56, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>
-        {clock(t < WARMUP ? t : t - WARMUP)}
+        {time}
       </p>
       <p className="wk-label" aria-live="polite">{phase}</p>
       <button
@@ -62,8 +48,9 @@ function Timer() {
         className="td-chip clear"
         style={{ marginTop: 8 }}
         onClick={() => {
-          setNow(Date.now());
-          setStart(start ? 0 : Date.now());
+          const timestamp = Date.now();
+          setNow(timestamp);
+          setStart(start ? 0 : timestamp);
         }}
       >
         {start ? "Reset" : "Start"}
@@ -92,7 +79,12 @@ function Entry() {
   const ready = m && l && reads.every((r) => Number.isInteger(Number(r)) && Number(r) >= 60 && Number(r) <= 220);
   return (
     <>
-      <section className="wk-card" style={{ display: "grid", gap: 10 }}>
+      <fieldset
+        className="wk-card"
+        disabled={save.isPending}
+        onChange={() => { if (!save.isIdle) save.reset(); }}
+        style={{ display: "grid", gap: 10, minWidth: 0 }}
+      >
         <label className="wk-label">
           Machine
           <input style={field} value={machine ?? prev?.machine ?? ""} onChange={(e) => setMachine(e.target.value)} placeholder="Stationary bike" />
@@ -113,11 +105,11 @@ function Entry() {
           Anything unusual (sleep, illness, caffeine)
           <input style={field} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <button type="button" className="td-chip clear" disabled={!ready || save.isPending} onClick={() => save.mutate()}>
-          {save.isSuccess ? "Saved ✓" : "Save test"}
+        <button type="button" className="td-chip clear" disabled={!ready || save.isPending || save.isSuccess} onClick={() => save.mutate()}>
+          {save.isPending ? "Saving…" : save.isSuccess ? "Saved ✓" : "Save test"}
         </button>
         {save.isError && <p className="wk-rpe">{(save.error as Error).message}</p>}
-      </section>
+      </fieldset>
       <section className="wk-card">
         <p className="wk-label">Past tests</p>
         {history.isError && <p className="wk-rpe">{(history.error as Error).message}</p>}
