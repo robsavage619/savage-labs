@@ -1237,6 +1237,61 @@ export interface DirectorReport {
   };
 }
 
+export interface ReviewMarker extends HealthMarker {
+  method: string;
+  collection_dates: number;
+  first_date: string | null;
+  last_date: string | null;
+  source_trend: {
+    segments: { source: string; first_date: string; last_date: string; n: number }[];
+    source_switches: number;
+    trend: { n: number; slope_per_30d: number | null; range_per_30d?: number[]; note?: string } | null;
+  };
+  unit_conflict_dates: string[];
+  next_retest: { due_on: string | null; overdue_days: number | null; note: string };
+  target_provenance: string;
+  periods_link: { metric: string } | null;
+}
+
+export interface HealthspanReview {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: CoverageSource[];
+  counts: {
+    raw: number;
+    eligible: number;
+    excluded_by_reason: Record<string, number>;
+    missing: Record<string, number>;
+    independent_units: number;
+  };
+  data: {
+    markers: ReviewMarker[];
+    categories: Record<
+      string,
+      {
+        measured: boolean;
+        note: string | null;
+        markers: { key: string; label: string; value: number; unit: string; date: string; status: string }[];
+        tests: { key: string; label: string; protocol: string; tests: number; last_date: string | null; measured: boolean }[];
+      }
+    >;
+    goals: {
+      id: string;
+      label: string;
+      horizon_year: number;
+      marker: string | null;
+      desired_value: number | null;
+      unit: string | null;
+      current_value: number | null;
+      current_date: string | null;
+      kind: string;
+    }[];
+    note: string;
+  };
+}
+
 export interface CoverageReport {
   as_of: string;
   generated_at: string;
@@ -2040,6 +2095,10 @@ export const api = {
   dailyReport: () => get<{ report: DailyReport | null }>("/api/daily/report"),
   subjectProfile: () => get<SubjectProfile>("/api/subject/profile"),
   healthspan: () => get<HealthMarker[]>("/api/healthspan"),
+  healthspanReview: () => get<HealthspanReview>("/api/healthspan/review"),
+  addCapabilityGoal: (g: { label: string; horizon_year: number; marker: string | null; desired_value: number | null; unit: string | null }) =>
+    post("/api/healthspan/goals", g),
+  archiveCapabilityGoal: (id: string) => post(`/api/healthspan/goals/${encodeURIComponent(id)}/archive`),
 };
 
 export interface DailyReport {
