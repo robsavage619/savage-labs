@@ -83,12 +83,14 @@ def refresh_flags(conn: Any, workout_id: str | None = None) -> int:
     return len(rows)
 
 
-def unflagged_sql(alias: str = "") -> str:
+def unflagged_sql(alias: str) -> str:
     """SQL predicate: this set's session or exercise has no e1RM-excluding note.
 
-    `alias` is the table alias of a `workout_sets_dedup` row (e.g. "ws").
+    `alias` is required: it is the alias of the `workout_sets_dedup` row (e.g. "ws").
+    Unqualified names inside the subquery bind to `snf` itself, which made one flag
+    row exclude every set.
     """
-    a = f"{alias}." if alias else ""
+    a = f"{alias}."
     return (
         "NOT EXISTS (SELECT 1 FROM session_note_flags snf "
         f"WHERE snf.workout_id = {a}workout_id AND snf.excludes_e1rm "

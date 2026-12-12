@@ -884,10 +884,10 @@ def backfill_weekly_e1rm(conn: duckdb.DuckDBPyConnection) -> None:
                AVG(rpe)                             AS weekly_avg_rpe,
                COUNT(rpe)                           AS rpe_set_count,
                NULL, NULL, now()
-        FROM workout_sets_dedup
+        FROM workout_sets_dedup ws
         WHERE weight_kg > 0 AND reps > 0
           AND source = 'hevy' AND is_warmup = FALSE
-          AND {unflagged_sql()}
+          AND {unflagged_sql("ws")}
         GROUP BY exercise, date_trunc('week', started_at)::DATE
         ON CONFLICT (exercise, week_start) DO UPDATE SET
             e1rm_kg          = excluded.e1rm_kg,
@@ -935,12 +935,12 @@ def compute_all_scores(conn: duckdb.DuckDBPyConnection) -> None:
         row = conn.execute(
             f"""
             SELECT MAX({_CAPPED_E1RM}), COUNT(*), SUM({_CAPPED_TONNAGE})
-            FROM workout_sets_dedup
+            FROM workout_sets_dedup ws
             WHERE exercise = ?
               AND started_at::DATE >= ? AND started_at::DATE < ?
               AND weight_kg > 0 AND reps > 0
               AND source = 'hevy' AND is_warmup = FALSE
-              AND {unflagged_sql()}
+              AND {unflagged_sql("ws")}
             """,
             [ex, this_week, this_week + timedelta(days=7)],
         ).fetchone()

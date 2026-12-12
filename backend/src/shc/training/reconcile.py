@@ -60,11 +60,11 @@ def _e1rm_from_raw(conn: duckdb.DuckDBPyConnection, exercise: str, days: int = 9
             * (1 + LEAST(reps + CASE WHEN rpe IS NULL THEN 0
                                      ELSE GREATEST(LEAST(10 - rpe, 3), 0) END, 12) / 30.0)
         )
-        FROM workout_sets_dedup
+        FROM workout_sets_dedup ws
         WHERE exercise = ? AND source = 'hevy' AND is_warmup = FALSE
           AND weight_kg > 0 AND reps > 0
           AND started_at::DATE >= CURRENT_DATE - ?
-          AND {unflagged_sql()}
+          AND {unflagged_sql("ws")}
         """,
         [exercise, days],
     ).fetchone()

@@ -58,3 +58,29 @@ def test_notes_reach_planner_context_but_auto_titles_do_not(conn) -> None:
     text = "\n".join(context_lines(conn, days=3650))
     assert "[sick]" in text and "[grip]" in text
     assert "Savage Labs WOD" not in text
+
+
+def test_flag_filter_in_rollup_writers_is_per_set_not_global(conn) -> None:
+    """One flagged session must not blank the weekly e1RM rollup for everyone else."""
+    from datetime import timedelta
+
+    from shc.training.mesocycle import backfill_weekly_e1rm, compute_all_scores
+
+    today = date.today()
+    this_week = today - timedelta(days=today.weekday())
+    flagged = (this_week - timedelta(days=14)).isoformat()
+    clean_old = (this_week - timedelta(days=7)).isoformat()
+    _sync(conn, _workout("f", flagged, 120.0, ex_note="No wraps"))
+    _sync(conn, _workout("o", clean_old, 100.0))
+    _sync(conn, _workout("n", today.isoformat(), 110.0))
+
+    backfill_weekly_e1rm(conn)
+    weeks = dict(conn.execute("SELECT week_start, e1rm_kg FROM exercise_weekly_e1rm").fetchall())
+    assert this_week - timedelta(days=7) in weeks
+    assert this_week - timedelta(days=14) not in weeks  # the flagged set stays out
+
+    conn.execute("DELETE FROM exercise_weekly_e1rm WHERE week_start = ?", [this_week])
+    compute_all_scores(conn)
+    assert conn.execute(
+        "SELECT count(*) FROM exercise_weekly_e1rm WHERE week_start = ?", [this_week]
+    ).fetchone() == (1,)
