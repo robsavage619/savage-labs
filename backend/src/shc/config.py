@@ -34,6 +34,9 @@ _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    # Shadow Coach writes forecasts nightly; off until its integration tests pass.
+    shadow_coach_enabled: bool = False
+
     # Paths — anchored to backend/ so cwd doesn't matter
     data_dir: Path = Field(default=_BACKEND_ROOT / "data")
     # Point BACKUP_PATH at another volume to survive disk loss, not just corruption.

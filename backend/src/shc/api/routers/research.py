@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from shc import research, research_coverage
+from shc import research, research_coverage, shadow
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
 
@@ -83,6 +83,14 @@ def features() -> list[dict]:
 def coverage(days: int = Query(90, ge=1, le=3650)) -> dict:
     """Source coverage and the eligible-session audit, with exclusion counts."""
     return _read(research_coverage.coverage, days)
+
+
+@router.get("/research/shadow")
+def shadow_contest(target: str = Query("completion_verified_pct"), window: int = Query(90)) -> dict:
+    """Shadow Coach contest: per-arm accuracy, paired contrasts and the locked review gate."""
+    if target not in shadow.TARGETS or window not in shadow.WINDOWS:
+        raise HTTPException(422, f"target in {shadow.TARGETS}, window in {shadow.WINDOWS}")
+    return _read(shadow.score, target, window)
 
 
 @router.get("/research/beliefs")

@@ -1161,6 +1161,26 @@ export interface CoverageReport {
   };
 }
 
+export interface ShadowArm {
+  coverage: { scored: number; issued: number };
+  paired: { n: number; mae: number | null; rmse: number | null; bias: number | null };
+}
+
+export interface ShadowReport {
+  as_of: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  counts: { raw: number; eligible: number; excluded_by_reason: Record<string, number>; independent_units: number };
+  data: {
+    target: string;
+    window: number;
+    arms: Record<string, ShadowArm>;
+    contrasts: Record<string, { paired_dates: number; skill?: number | null; mean_abs_error_diff?: number | null; interval95?: [number, number] | null }>;
+    outcome_revisions: number;
+    review: { first_valid_issue: string | null; review_on: string | null; verdict: string; gates_unmet: Record<string, { have: number; need: number }>; note: string };
+  };
+}
+
 export interface FeatureInfo {
   name: string;
   label: string;
@@ -1601,6 +1621,8 @@ export const api = {
     get<ForecastPreview>(`/api/research/forecast/preview${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchMisses: (metric?: string) => get<ForecastMisses>(`/api/research/misses${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchFeatures: () => get<FeatureInfo[]>("/api/research/features"),
+  researchShadow: (target: string, window: number) =>
+    get<ShadowReport>(`/api/research/shadow?target=${encodeURIComponent(target)}&window=${window}`),
   researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),
   researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */

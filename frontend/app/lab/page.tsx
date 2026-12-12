@@ -9,6 +9,7 @@ import { GuideProvider, Panel, Section } from "@/components/kit";
 import { BeliefLenses, Coverage, LaneBoard, ForecastDesk, Masthead, Misses, Pipeline, Threads } from "@/components/lab-floor";
 import { EffectForest, HrvDrivers, PriorsShelf, ScorecardBullets, TrialProgress } from "@/components/lab-charts";
 import { CoverageAudit } from "@/components/lab-coverage";
+import { ShadowCompare } from "@/components/lab-shadow";
 import { LabProfile } from "@/components/lab-profile";
 import { LabExperiments } from "@/components/lab-experiments";
 import { BehaviorImpactPanel, StressPanel } from "@/components/stress-panel";
@@ -66,6 +67,7 @@ export default function LabPage() {
               </Block>
               <Block id="forecast" explain={<ForecastExplain />} n="02" kicker="Forecast desk" title="Can the team predict you?">
                 <ForecastDesk />
+                <ShadowCompare />
               </Block>
               <Block id="beliefs" explain={<BeliefsExplain />} n="03" kicker="Belief ledger" title="What the team believes about you">
                 <BeliefLenses />

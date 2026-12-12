@@ -78,6 +78,17 @@ async def _score_experiments() -> None:
     log.info("nightly experiment rescore: %s", ", ".join(verdicts) or "no active studies")
 
 
+async def _run_shadow() -> None:
+    """04:00 Pacific: freeze today's Shadow Coach forecasts, then attach recent outcomes."""
+    from shc import shadow
+    from shc.db.schema import write_ctx
+
+    async with write_ctx() as conn:
+        issued = shadow.issue(conn)
+        appended = shadow.reconcile(conn)
+    log.info("shadow coach: issued=%s outcomes_appended=%d", issued, appended)
+
+
 async def _run_research() -> None:
     """Nightly job: re-run every hypothesis, log the morning forecast, re-score the lab."""
     from shc import research, rob_model
@@ -413,6 +424,19 @@ def get_scheduler() -> AsyncIOScheduler:
 
 
 def register_jobs(scheduler: AsyncIOScheduler) -> None:
+    from shc.config import settings
+
+    if settings.shadow_coach_enabled:
+        scheduler.add_job(
+            _run_shadow,
+            "cron",
+            hour=4,
+            minute=0,
+            timezone="America/Los_Angeles",
+            id="shadow_coach",
+            replace_existing=True,
+            misfire_grace_time=3600,
+        )
     scheduler.add_job(
         whoop.sync_all,
         "interval",
