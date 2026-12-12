@@ -140,6 +140,76 @@ def _source(
     }
 
 
+DICTIONARY_VERSION = 1
+# Frozen meanings for new analyses. None of these is a direct muscle-size measurement.
+DICTIONARY = {
+    "session_quality": "plan completion, capped at 100; legacy, unverified link",
+    "completion_verified_pct": "plan completion on sessions passing every audit rule",
+    "sleep_hours": "main sleep time in bed",
+    "recovery_score": "WHOOP recovery score",
+    "lnhrv_dev_pct": "log-HRV deviation from the personal baseline, percent",
+    "strength_emphasis_pct14": "emphasis-muscle e1RM, 14 days vs the prior 14 days",
+    "court_minutes": "recorded pickleball minutes; no entry is 'none recorded', not rest",
+}
+
+
+def sleep_night_semantics(conn: duckdb.DuckDBPyConnection) -> dict[str, Any]:
+    """How often sleep.night_date differs from the local wake date (ts_out)."""
+    row = conn.execute(
+        f"SELECT count(*), count(*) FILTER "
+        f"(WHERE night_date != (ts_out AT TIME ZONE '{LOCAL_TZ}')::DATE) "
+        "FROM sleep WHERE ts_out IS NOT NULL"
+    ).fetchone()
+    n, off = row if row else (0, 0)
+    return {
+        "rows_with_wake_time": n,
+        "night_date_differs_from_wake_date": off,
+        "basis": "night_date is set from the sleep start (ts_in), not the wake time",
+    }
+
+
+def court_coverage(conn: duckdb.DuckDBPyConnection) -> dict[str, Any]:
+    """Recorded pickleball days. No feed-coverage table exists, so absence is not rest."""
+    row = conn.execute(
+        "SELECT count(DISTINCT date), min(date), max(date) FROM cardio_sessions "
+        "WHERE lower(modality) LIKE '%pickle%'"
+    ).fetchone()
+    n, first, last = row if row else (0, None, None)
+    return {
+        "recorded_dates": n,
+        "first_date": str(first) if first else None,
+        "last_date": str(last) if last else None,
+        "feed_coverage": "unknown",
+        "model": "recorded court activity vs none recorded; never 'rest'",
+    }
+
+
+def e1rm_freshness(conn: duckdb.DuckDBPyConnection) -> dict[str, Any]:
+    """Newest weekly e1RM rollup week against the newest eligible Hevy lift."""
+    through, computed = conn.execute(
+        "SELECT max(week_start), max(computed_at) FROM exercise_weekly_e1rm"
+    ).fetchone() or (None, None)
+    lift = conn.execute(
+        f"SELECT max((started_at AT TIME ZONE '{LOCAL_TZ}')::DATE) FROM workout_sets_dedup "
+        "WHERE weight_kg > 0 AND reps > 0 AND source = 'hevy' AND NOT is_warmup"
+    ).fetchone()
+    latest = lift[0] if lift else None
+    behind = 0
+    if through and latest:
+        behind = max(0, (latest - latest.weekday() * timedelta(days=1) - through).days // 7)
+    return {
+        "rollup_through_week": str(through) if through else None,
+        "rollup_computed_at": computed.isoformat() if computed else None,
+        "latest_lift_date": str(latest) if latest else None,
+        "weeks_behind": behind,
+        "stale": behind > 0 or (latest is not None and through is None),
+        "first_excluded_week": (
+            str(through + timedelta(days=7)) if through and behind > 0 else None
+        ),
+        "writer": "training.mesocycle.compute_all_scores (scheduler job, /training route)",
+    }
+
+
 def coverage(conn: duckdb.DuckDBPyConnection, days: int, today: date | None = None) -> dict:
     """Coverage envelope for the last `days` complete local dates ending today."""
     today = today or datetime.now().astimezone().date()
@@ -153,7 +223,13 @@ def coverage(conn: duckdb.DuckDBPyConnection, days: int, today: date | None = No
         _source(conn, "cardio_sessions", "date", "cardio_sessions", "dates", lo, today),
     ]
     eligible = len(audit["eligible"])
+    fresh = e1rm_freshness(conn)
     reasons = [] if eligible else ["no eligible sessions: completion_verified_pct unavailable"]
+    if fresh["stale"]:
+        reasons.append(
+            f"weekly e1RM rollup is {fresh['weeks_behind']} week(s) behind; "
+            f"windows from {fresh['first_excluded_week']} are excluded"
+        )
     return {
         "as_of": str(today),
         "generated_at": datetime.now().astimezone().isoformat(),
@@ -176,5 +252,9 @@ def coverage(conn: duckdb.DuckDBPyConnection, days: int, today: date | None = No
                 "excluded": audit["raw"] - eligible,
             },
             "completion_verified_in_window": len(in_window),
+            "dictionary": {"version": DICTIONARY_VERSION, "terms": DICTIONARY},
+            "sleep_night_date": sleep_night_semantics(conn),
+            "court": court_coverage(conn),
+            "weekly_e1rm": fresh,
         },
     }

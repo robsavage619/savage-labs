@@ -134,3 +134,38 @@ def test_coverage_envelope_counts_90_of_90_and_ignores_tomorrow(conn) -> None:
     assert rec["valid_dates"] == 90 and c["counts"]["missing"]["recovery"] == 0
     assert rec["last_date"] == str(D)
     assert c["status"] == "insufficient" and c["counts"]["raw"] == 0
+
+
+def test_night_date_court_and_dictionary_in_coverage(conn) -> None:
+    # Slept 23:00 PT on D-1, woke 06:00 PT on D; night_date stored as the start date.
+    conn.execute(
+        "INSERT INTO sleep (id, source, night_date, ts_in, ts_out, content_hash) "
+        "VALUES ('s1','whoop',?,?,?,'s1')",
+        [
+            D - timedelta(days=1),
+            datetime(2026, 6, 10, 6, tzinfo=UTC),
+            datetime(2026, 6, 10, 13, tzinfo=UTC),
+        ],
+    )
+    conn.execute(
+        "INSERT INTO cardio_sessions (id, date, modality, content_hash) "
+        "VALUES ('c1',?, 'Pickleball','c1')",
+        [D],
+    )
+    d = research_coverage.coverage(conn, 30, today=D)["data"]
+    assert d["sleep_night_date"]["night_date_differs_from_wake_date"] == 1
+    assert d["court"]["recorded_dates"] == 1 and d["court"]["feed_coverage"] == "unknown"
+    assert d["dictionary"]["terms"]["session_quality"].startswith("plan completion")
+
+
+def test_e1rm_rollup_staleness_is_reported_with_first_excluded_week(conn) -> None:
+    _workout(conn, "wf", date(2026, 6, 9), "curl")  # Tuesday of week 2026-06-08
+    conn.execute(
+        "INSERT INTO exercise_weekly_e1rm (exercise, week_start, e1rm_kg) VALUES ('curl', ?, 30)",
+        [date(2026, 5, 25)],
+    )
+    f = research_coverage.e1rm_freshness(conn)
+    assert f["stale"] and f["weeks_behind"] == 2
+    assert f["first_excluded_week"] == "2026-06-01"
+    conn.execute("UPDATE exercise_weekly_e1rm SET week_start = ?", [date(2026, 6, 8)])
+    assert not research_coverage.e1rm_freshness(conn)["stale"]

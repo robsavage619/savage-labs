@@ -1119,6 +1119,48 @@ export interface ForecastMisses {
   worst_mornings?: ({ date: string; residual: number } & Record<string, number | string | null>)[];
 }
 
+export interface CoverageSource {
+  key: string;
+  first_date: string | null;
+  last_date: string | null;
+  valid_dates: number;
+  unit: string;
+  definition_version: number;
+}
+
+export interface CoverageReport {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: CoverageSource[];
+  counts: {
+    raw: number;
+    eligible: number;
+    excluded_by_reason: Record<string, number>;
+    missing: Record<string, number>;
+    independent_units: number;
+  };
+  data: {
+    window_days: number;
+    window_start: string;
+    reconciliation: { adherence_rows: number; eligible: number; excluded: number };
+    completion_verified_in_window: number;
+    dictionary: { version: number; terms: Record<string, string> };
+    sleep_night_date: { rows_with_wake_time: number; night_date_differs_from_wake_date: number; basis: string };
+    court: { recorded_dates: number; first_date: string | null; last_date: string | null; feed_coverage: string; model: string };
+    weekly_e1rm: {
+      rollup_through_week: string | null;
+      rollup_computed_at: string | null;
+      latest_lift_date: string | null;
+      weeks_behind: number;
+      stale: boolean;
+      first_excluded_week: string | null;
+      writer: string;
+    };
+  };
+}
+
 export interface FeatureInfo {
   name: string;
   label: string;
@@ -1559,6 +1601,7 @@ export const api = {
     get<ForecastPreview>(`/api/research/forecast/preview${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchMisses: (metric?: string) => get<ForecastMisses>(`/api/research/misses${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchFeatures: () => get<FeatureInfo[]>("/api/research/features"),
+  researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),
   researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */
   experimentPriors: () =>

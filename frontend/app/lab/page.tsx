@@ -8,6 +8,7 @@ import { ScreenViews } from "@/components/insight-cards";
 import { GuideProvider, Panel, Section } from "@/components/kit";
 import { BeliefLenses, Coverage, LaneBoard, ForecastDesk, Masthead, Misses, Pipeline, Threads } from "@/components/lab-floor";
 import { EffectForest, HrvDrivers, PriorsShelf, ScorecardBullets, TrialProgress } from "@/components/lab-charts";
+import { CoverageAudit } from "@/components/lab-coverage";
 import { LabProfile } from "@/components/lab-profile";
 import { LabExperiments } from "@/components/lab-experiments";
 import { BehaviorImpactPanel, StressPanel } from "@/components/stress-panel";
@@ -18,7 +19,7 @@ import { BeliefsExplain, CoverageExplain, ExplainButton, ForecastExplain, Misses
 
 // Sections that live on the Trials & instruments tab: a deep link to any of
 // them (from the command palette) opens that tab.
-const INSTRUMENT_IDS = new Set(["instruments", "trial-progress", "effects", "priors", "engine-bullets", "hrv-drivers", "trials", "signals", "autonomic", "engine", "subject"]);
+const INSTRUMENT_IDS = new Set(["instruments", "trial-progress", "effects", "priors", "engine-bullets", "hrv-drivers", "trials", "signals", "autonomic", "engine", "subject", "coverage-audit"]);
 
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -187,6 +188,12 @@ export default function LabPage() {
               </Panel>
               <Panel id="subject" span={4} title="Subject dossier" question="How long the system has watched and how much is tuned to you." bare>
                 <SubjectDossier />
+              </Panel>
+            </Section>
+
+            <Section n="06" title="Data audit">
+              <Panel id="coverage-audit" span={4} title="What the data can support" question="Which logged sessions count, which don't, and why." bare>
+                <CoverageAudit />
               </Panel>
             </Section>
             </div>
