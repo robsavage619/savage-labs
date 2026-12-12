@@ -205,3 +205,10 @@
 .stride-root .st-promise-title { white-space: pre-line; }
 .stride-root .st-select { width: auto; min-width: 150px; }
 .stride-root .st-problem { padding: 8px 0; }
+
+.stride-root .st-banners { width: 94%; max-width: 1440px; margin-inline: auto; }
+.stride-root .st-banner { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; padding: 6px 0; }
+.stride-root .st-banner p { margin: 0; flex: 1 1 260px; }
+.stride-root .st-banner-list { list-style: none; margin: 0; padding: 0; }
+.stride-root .st-ai { padding: 4px 0; }
+.stride-root .st-ai summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

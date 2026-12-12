@@ -29,10 +29,12 @@ from .models import (
     ReviewCheckpoint,
     TodayState,
 )
+from .recovery import recovery_block
+from .scenarios import SCENARIOS, apply_scenario
 from .since import acknowledge, initial_checkpoints
 
 ACTION, PROMISE, CAPTURE, DRAFT, VIEW = "action", "promise", "capture", "draft", "view"
-CHECK, ACKED, DISMISSAL = "checkpoints", "acked", "dismissal"
+CHECK, ACKED, DISMISSAL, SCENARIO = "checkpoints", "acked", "dismissal", "scenario"
 MAX_CAPTURE, MAX_DRAFT, MAX_NOTE = 2000, 4000, 200
 KEY_RE = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 REASONS = {"wrong_owner", "already_handled", "duplicate", "incorrect_deadline"}
@@ -101,8 +103,9 @@ class LocalService:
 
     def _world(self, t: Txn) -> tuple[Records, LocalOverrides, datetime, dict[str, Any] | None]:
         undo = t.meta_get("undo")
-        records = self._records(t)
-        return records, self._overrides(t, undo["label"] if undo else None), self.now_fn(), undo
+        name = (t.get(SCENARIO, "demo").body or {}).get("name")
+        records, now = apply_scenario(name, self._records(t), self.now_fn())
+        return records, self._overrides(t, undo["label"] if undo else None), now, undo
 
     def view_of(self, t: Txn) -> tuple[Records, LocalOverrides, TodayState, dict[str, Any]]:
         """Derive the page and the client-side local snapshot inside ``t``."""
@@ -126,6 +129,7 @@ class LocalService:
                 "open_draft_for": local.view.open_draft_for,
             },
             "undo": {"id": undo["id"], "label": undo["label"]} if undo else None,
+            "scenario": (t.get(SCENARIO, "demo").body or {}).get("name"),
             "dismissals": {i: d.body for i, d in t.all(DISMISSAL).items() if d.body},
             "captures": [
                 {"id": i, "text": (d.body or {})["text"], "revision": d.rev}
@@ -138,7 +142,11 @@ class LocalService:
         """Current page state plus the local snapshot (revisions the client must echo back)."""
         with self.store.read() as t:
             _, _, state, snap = self.view_of(t)
-        return {"state": _dump(state), "local": snap}
+        return {
+            "state": _dump(state),
+            "local": snap,
+            "recovery": recovery_block(state, snap["scenario"]),
+        }
 
     def delivery_inputs(self) -> tuple[Records, TodayState]:
         with self.store.read() as t:
@@ -331,6 +339,15 @@ class LocalService:
                 t.put(VIEW, "view", {**(cur.body or {}), **patch}, expected)
             except Conflict as exc:
                 raise conflict_error(exc, patch) from exc
+            t.bump()
+        return self._done()
+
+    def put_scenario(self, name: str | None) -> dict[str, Any]:
+        """Pick a synthetic failure for the sample (or none). Not undoable, never live."""
+        if name is not None and name not in SCENARIOS:
+            raise LocalError(422, "bad_scenario", "Unknown sample condition.")
+        with self.store.txn() as t:
+            t.put(SCENARIO, "demo", {"name": name} if name else None)
             t.bump()
         return self._done()
 

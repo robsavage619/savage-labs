@@ -20,10 +20,14 @@ export interface UiState {
   notice: string | null;
   problem: Problem | null;
   pending: boolean;
+  /** Set when the page shows a saved copy because the local service did not answer. */
+  offline: { since: string | null; reason: string } | null;
+  loadReason: string | null;
 }
 
 const TEXT_KEY = "stride-capture-text-v1";
-const DEFAULT: UiState = { server: null, loadError: false, captureOpen: false, captureText: "", notice: null, problem: null, pending: false };
+const CACHE_KEY = "stride-last-state-v1";
+const DEFAULT: UiState = { server: null, loadError: false, captureOpen: false, captureText: "", notice: null, problem: null, pending: false, offline: null, loadReason: null };
 
 let state: UiState = DEFAULT;
 let started = false;
@@ -68,13 +72,40 @@ export function useStrideLocal(): UiState {
   );
 }
 
-/** Fetch the stored page state once; safe to call from every component. */
+/** The last page the service gave us, kept so a dead service shows something honest. Sample data only. */
+function readCache(): { at: string; server: StateResponse } | null {
+  try {
+    const raw = window.localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as { at: string; server: StateResponse }) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(server: StateResponse): void {
+  try {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify({ at: new Date().toISOString(), server }));
+  } catch {
+    // Storage may be full or blocked; the live page is unaffected.
+  }
+}
+
+/** Fetch the stored page state; safe to call from every component. Reconciles on resume and every minute. */
 export function loadStride(force = false): Promise<void> {
   if (loading) return loading;
-  if (state.server && !force) return Promise.resolve();
+  if (state.server && !force && !state.offline) return Promise.resolve();
   loading = getState()
-    .then((server) => set({ server, loadError: false }))
-    .catch(() => set({ loadError: true }))
+    .then((server) => {
+      writeCache(server);
+      set({ server, loadError: false, offline: null, loadReason: null });
+    })
+    .catch((e: unknown) => {
+      const reason = e instanceof Error ? e.message : "The local service did not answer.";
+      const cached = state.server ? null : readCache();
+      if (cached) set({ server: cached.server, loadError: false, offline: { since: cached.at, reason }, loadReason: reason });
+      else if (state.server) set({ offline: { since: state.offline?.since ?? new Date().toISOString(), reason }, loadReason: reason });
+      else set({ loadError: true, loadReason: reason });
+    })
     .finally(() => { loading = null; });
   return loading;
 }
@@ -95,7 +126,8 @@ async function write(scope: Scope, method: "POST" | "PATCH" | "PUT", path: strin
   set({ pending: true });
   try {
     const res = await strideWrite(method, path, body);
-    set({ server: res, loadError: false, pending: false, problem: null, notice: res.notice ?? state.notice });
+    writeCache(res);
+    set({ server: res, loadError: false, offline: null, pending: false, problem: null, notice: res.notice ?? state.notice });
     keepFocus();
     return res;
   } catch (e) {
@@ -139,6 +171,7 @@ export const strideActions = {
   confirmPromise: (id: string) => write("action", "PATCH", `promises/${id}`, { expected_revision: rev("promises", id), op: "confirm" }),
   dismissPromise: (id: string, reason: string | null) =>
     write("action", "PATCH", `promises/${id}`, { expected_revision: rev("promises", id), op: "dismiss", reason }),
+  setScenario: (name: string | null) => write("action", "PUT", "scenario", { name }),
   select: (id: string | null) => write("action", "PUT", "view", { selected_id: id }),
   setFocus: (on: boolean) => write("action", "PUT", "view", { focus: on }),
   setResume: (text: string) => write("action", "PUT", "view", { resume_note: text }),

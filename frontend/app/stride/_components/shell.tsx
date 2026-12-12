@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { strideActions, useStrideLocal } from "./store";
 import { useToday } from "./use-today";
 import { stamp } from "./format";
+import { StateBanners } from "./state-banners";
+import { loadStride } from "./store";
 
 const NAV = [
   { href: "/stride/today", label: "Today" },
@@ -115,6 +117,18 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") void loadStride(true); };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    const tick = window.setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
+      window.clearInterval(tick);
+    };
+  }, []);
+
   return (
     <div className={`stride-root${focus ? " st-focus" : ""}`}>
       <a className="st-skip" href="#st-main">Skip to content</a>
@@ -162,6 +176,7 @@ export function StrideShell({ children }: { children: React.ReactNode }) {
           <button type="button" className="st-link-btn" onClick={() => strideActions.dismissNotice()}>Dismiss</button>
         </div>
       )}
+      <StateBanners />
       <main id="st-main" className="st-page" tabIndex={-1}>
         {children}
         {state && (

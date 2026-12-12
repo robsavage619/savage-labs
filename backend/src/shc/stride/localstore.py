@@ -124,9 +124,17 @@ class LocalStore:
         """``fault`` is a test seam called just before commit; raising there rolls the write back."""
         self.path = Path(path)
         self.fault = fault
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as conn:
-            conn.executescript(_SCHEMA)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            conn = self._connect()
+            try:
+                conn.executescript(_SCHEMA)
+            finally:
+                conn.close()
+        except (sqlite3.Error, OSError) as exc:
+            raise StoreError(
+                "local storage could not be opened; the file was left untouched"
+            ) from exc
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, isolation_level=None, timeout=5.0)

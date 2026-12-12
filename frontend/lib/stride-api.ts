@@ -189,12 +189,36 @@ export interface LocalSnapshot {
   drafts: Record<string, string>;
   view: { selected_id: string | null; focus: boolean; resume_note: string | null; open_draft_for: string | null };
   undo: { id: string; label: string } | null;
+  scenario: string | null;
   dismissals: Record<string, { reason: string | null }>;
   captures: { id: string; text: string; revision: number }[];
 }
+export interface Banner {
+  kind: "source" | "calendar" | "review";
+  source?: string;
+  status?: string;
+  text: string;
+  action?: { label: string; enabled: boolean; why: string };
+}
+export interface Recovery {
+  scenario: string | null;
+  scenario_label: string | null;
+  ai: { available: boolean; label: string };
+  banners: Banner[];
+  clear_claim_allowed: boolean;
+  free_time_claim_allowed: boolean;
+}
+export const SCENARIOS: Record<string, string> = {
+  stale_calendar: "Calendar last read at 8:00 AM",
+  slack_revoked: "Slack access revoked",
+  jira_partial: "Jira read was partial",
+  all_failed: "Every source failed to refresh",
+  resume_1002: "Laptop woke at 10:02 AM",
+};
 export interface StateResponse extends SampleMeta {
   state: TodayState;
   local: LocalSnapshot;
+  recovery: Recovery;
 }
 export interface WriteResponse extends StateResponse {
   replayed: boolean;
@@ -227,9 +251,18 @@ async function sessionToken(fresh: boolean): Promise<string> {
   return token;
 }
 
+/** Load the stored page state. A 503 carries a plain-words reason (for example unreadable storage). */
 export async function getState(): Promise<StateResponse> {
-  const res = await fetch(`${BASE}/api/stride/state`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`STRIDE sample request failed (${res.status})`);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/stride/state`, { cache: "no-store" });
+  } catch {
+    throw new StrideWriteError("Could not reach the local service.", "unreachable", 0, null);
+  }
+  if (!res.ok) {
+    const d = ((await res.json().catch(() => ({}))) as { detail?: { message?: string; code?: string } }).detail;
+    throw new StrideWriteError(d?.message ?? `The local service answered ${res.status}.`, d?.code ?? "failed", res.status, null);
+  }
   return (await res.json()) as StateResponse;
 }
 

@@ -28,18 +28,12 @@ function TodayBody() {
   const { state, q, local } = useToday();
   if (q.isError) return <p className="st-err" role="alert">Could not load the sample data. Is the API running?</p>;
   if (!state || !local) return <p className="st-sub" role="status">Loading sample data…</p>;
-  const warn = !state.sources.all_current;
   return (
     <>
       <div className="st-titlerow">
         <h1 className="st-h1">Today</h1>
         <p className="st-stamp">{stamp(state)}</p>
       </div>
-      {warn && (
-        <p className="st-warn" role="status">
-          {state.sources.line}. {state.sources.rows.filter((r) => r.warning).map((r) => r.warning).join(" · ")}
-        </p>
-      )}
       {state.woken.length > 0 && (
         <div className="st-warn" role="status">
           {state.woken.map((id) => (

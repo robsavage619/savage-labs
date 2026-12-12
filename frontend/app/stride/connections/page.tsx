@@ -1,12 +1,14 @@
 "use client";
 
 import { clock } from "../_components/format";
+import { SCENARIOS } from "@/lib/stride-api";
+import { strideActions } from "../_components/store";
 import { useToday } from "../_components/use-today";
 
 const NAMES: Record<string, string> = { jira: "Jira", github: "GitHub", slack: "Slack", "outlook-mail": "Outlook mail", "outlook-calendar": "Outlook calendar" };
 
 export default function ConnectionsPage() {
-  const { state, meta, q } = useToday();
+  const { state, meta, q, local } = useToday();
   if (q.isError) return <p className="st-err" role="alert">Could not load the sample data.</p>;
   if (!state) return <p className="st-sub" role="status">Loading sample data…</p>;
   return (
@@ -14,6 +16,18 @@ export default function ConnectionsPage() {
       <div className="st-titlerow"><h1 className="st-h1">Connections</h1></div>
       <p className="st-sub">{meta?.label}. No provider is connected; every row below is part of the sample.</p>
       <p className="st-meta">A green status describes this sample only. It never means all company data is included.</p>
+      <div className="st-block">
+        <label htmlFor="st-scenario" className="st-meta">Simulate a failure (sample only)</label>{" "}
+        <select
+          id="st-scenario"
+          className="st-input st-select"
+          value={local?.scenario ?? ""}
+          onChange={(e) => void strideActions.setScenario(e.target.value || null)}
+        >
+          <option value="">None · normal sample</option>
+          {Object.entries(SCENARIOS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </div>
       <ul className="st-list st-block">
         {state.sources.rows.map((r) => (
           <li key={`${r.source}:${r.account}`}>

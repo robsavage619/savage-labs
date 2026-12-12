@@ -37,7 +37,11 @@ def _default_service() -> LocalService:
 
 def get_service() -> LocalService:
     """The shared service; tests replace it through ``dependency_overrides``."""
-    return _default_service()
+    try:
+        return _default_service()
+    except StoreError as exc:
+        detail = {"code": "storage_unavailable", "message": str(exc)}
+        raise HTTPException(status_code=503, detail=detail) from exc
 
 
 def _allowed_hosts() -> set[str]:
@@ -104,6 +108,10 @@ class ViewIn(_In):
 
 class ReviewIn(_In):
     displayed_revisions: dict[str, str] = Field(max_length=20)
+
+
+class ScenarioIn(_In):
+    name: str | None = Field(None, max_length=40)
 
 
 class UndoIn(_In):
@@ -185,6 +193,12 @@ def stride_put_view(body: ViewIn, svc: Svc) -> dict[str, Any]:
 def stride_review(body: ReviewIn, svc: Svc) -> dict[str, Any]:
     """Mark reviewed: advance the checkpoint for the displayed revisions only."""
     return _run(lambda: svc.review(body.displayed_revisions), {})
+
+
+@router.put("/scenario", dependencies=[Write])
+def stride_scenario(body: ScenarioIn, svc: Svc) -> dict[str, Any]:
+    """Pick a synthetic failure to exercise degraded states (sample data only)."""
+    return _run(lambda: svc.put_scenario(body.name), {"name": body.name})
 
 
 @router.post("/undo", dependencies=[Write])
