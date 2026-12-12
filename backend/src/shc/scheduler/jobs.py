@@ -99,6 +99,16 @@ async def _run_conference() -> None:
     log.info("research conference: %s", out)
 
 
+async def _run_journal() -> None:
+    """08:00 Pacific on the first day after a quarter: store the quarter's journal edition."""
+    from shc import research_journal
+    from shc.db.schema import write_ctx
+
+    async with write_ctx() as conn:
+        out = research_journal.generate_previous_quarter(conn)
+    log.info("research journal: %s", out)
+
+
 async def _run_research() -> None:
     """Nightly job: re-run every hypothesis, log the morning forecast, re-score the lab."""
     from shc import research, rob_model
@@ -455,6 +465,18 @@ def register_jobs(scheduler: AsyncIOScheduler) -> None:
         minute=0,
         timezone="America/Los_Angeles",
         id="research_conference",
+        replace_existing=True,
+        misfire_grace_time=6 * 3600,
+    )
+    scheduler.add_job(
+        _run_journal,
+        "cron",
+        month="1,4,7,10",
+        day=1,
+        hour=8,
+        minute=0,
+        timezone="America/Los_Angeles",
+        id="research_journal",
         replace_existing=True,
         misfire_grace_time=6 * 3600,
     )

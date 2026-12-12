@@ -22,6 +22,7 @@ from shc import (
     research_conference,
     research_coverage,
     research_director,
+    research_journal,
     schedules,
     shadow,
 )
@@ -501,5 +502,35 @@ def conference(week: date | None = Query(None)) -> dict:
     """Monday-start Pacific week: recorded work only. Stored edition if any, else a labeled preview."""
     try:
         return _read(research_conference.build, week)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class JournalRebuildIn(BaseModel):
+    year: int
+    quarter: int
+
+
+@router.get("/research/journal")
+def journal(
+    year: int = Query(...),
+    quarter: int = Query(..., ge=1, le=4),
+    revision: int | None = Query(None, ge=1),
+) -> dict:
+    """A quarter's stored edition (default latest revision), or a labeled preview while open."""
+    try:
+        return _read(research_journal.build, year, quarter, revision)
+    except ValueError as exc:
+        raise HTTPException(404 if "revision" in str(exc) else 422, str(exc)) from exc
+
+
+@router.post("/research/journal/rebuild", dependencies=[Depends(require_admin_key)])
+async def journal_rebuild(body: JournalRebuildIn) -> dict:
+    """Store or revise a closed quarter's edition. An open quarter is refused. Publishes nothing."""
+    try:
+        async with write_ctx() as conn:
+            return research_journal.generate(
+                conn, body.year, body.quarter, datetime.now(research_journal.PT).date()
+            )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
