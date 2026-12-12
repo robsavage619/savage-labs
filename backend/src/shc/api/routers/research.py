@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from shc import (
     periods,
+    pickleball_lab,
     research,
     research_challenges,
     research_coverage,
@@ -392,3 +393,8 @@ async def record_challenges(slug: str) -> dict:
             return research_challenges.record(conn, slug)
     except research.SpecError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/research/court")
+def court_lab(days: int = Query(365, ge=7, le=1825)) -> dict:
+    return _read(lambda conn: pickleball_lab.build(conn, days=days))

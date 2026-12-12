@@ -1292,6 +1292,69 @@ export interface HealthspanReview {
   };
 }
 
+interface PbOutcome { n: number; median: number | null; missing: number; missing_rate: number | null }
+interface PbGroup {
+  days: number;
+  weekday_mix: Record<string, number>;
+  prior_day_lifted: number;
+  hrv_ms: PbOutcome;
+  rhr_bpm: PbOutcome;
+}
+export interface PickleballLab {
+  as_of: string;
+  generated_at: string;
+  status: "ready" | "descriptive" | "insufficient" | "stale" | "blocked";
+  reasons: string[];
+  sources: { key: string; first_date: string | null; last_date: string | null; valid_dates: number; unit: string; definition_version: string }[];
+  counts: Record<string, unknown>;
+  data: {
+    window_days: number;
+    window_start: string;
+    workload: {
+      court_days: number;
+      sessions: number;
+      total_minutes: number;
+      court_days_group: PbGroup;
+      no_recorded_group: PbGroup;
+      no_recorded_split: { other_cardio_recorded: number; no_feed_record_unknown: number };
+      dose_curve: {
+        status: "suppressed" | "descriptive";
+        reason?: string;
+        unmet: Record<string, { have: { days: number; weeks: number } }>;
+        curve?: Record<string, Record<string, number | null>>;
+      };
+      forecast_comparison: {
+        status: string;
+        reason?: string;
+        window?: number;
+        verdict?: string;
+        note?: string;
+        court_vs_compact?: { paired_dates: number };
+      };
+    };
+    competition: {
+      status: string;
+      reason?: string;
+      unique_matches: number;
+      independent_event_dates: number;
+      unit_note: string;
+      rating_note: string;
+      events?: {
+        event_date: string; matches: number; wins: number; losses: number; result_unknown: number;
+        with_game1: number; game2_missing: number; game3_missing: number; next_day_hrv_ms: number | null;
+      }[];
+      matchup_model: {
+        status: string;
+        need: { event_dates: number; complete_context: number };
+        have: { event_dates: number; complete_context: number };
+        reason: string | null;
+      };
+      fatigue: { status: string; reason: string };
+    };
+    video: { status: string; reason: string };
+  };
+}
+
 export interface CoverageReport {
   as_of: string;
   generated_at: string;
@@ -1863,6 +1926,7 @@ export const api = {
     return get<PeriodsReport>(`/api/research/periods?${q}`);
   },
   researchDirector: () => get<DirectorReport>("/api/research/director"),
+  pickleballLab: (days = 365) => get<PickleballLab>(`/api/research/court?days=${days}`),
   researchCoverage: (days = 90) => get<CoverageReport>(`/api/research/coverage?days=${days}`),
   researchNotebook: (limit = 40) => get<NotebookEntry[]>(`/api/research/notebook?limit=${limit}&exclude=job-runner`),
   /** Confirmed personal priors the engine may act on; empty until a study confirms. */
