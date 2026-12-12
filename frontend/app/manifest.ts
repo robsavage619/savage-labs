@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "A sports-science lab with a sample size of one.",
     start_url: "/",
     display: "standalone",
-    background_color: "#05070a",
-    theme_color: "#05070a",
+    background_color: "#090b17",
+    theme_color: "#090b17",
     shortcuts: [
       { name: "Training", url: "/training" },
       { name: "Recovery", url: "/recovery" },

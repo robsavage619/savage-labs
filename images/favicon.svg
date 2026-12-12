@@ -1,17 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="256" height="256" role="img" aria-label="Savage Labs">
-  <defs>
-    <linearGradient id="silver" x2="0" y2="1">
-      <stop stop-color="#fff"/>
-      <stop offset=".49" stop-color="#d4e1ea"/>
-      <stop offset=".51" stop-color="#acbfce"/>
-      <stop offset="1" stop-color="#f4f7fa"/>
-    </linearGradient>
-    <linearGradient id="cyan" x2="0" y2="1">
-      <stop stop-color="#94efff"/>
-      <stop offset="1" stop-color="#50bddb"/>
-    </linearGradient>
-  </defs>
-  <rect width="16" height="16" rx="3.5" fill="#080b10"/>
-  <path fill="url(#silver)" d="M2 3h6v2H3v2h4v1h1v4H7v1H1v-2h5V9H2V8H1V4h1Z"/>
-  <path fill="url(#cyan)" d="M10 3h2v8h3v2H9V4h1Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512" role="img" aria-label="Savage Labs">
+<defs>
+  <linearGradient id="alloy" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".07" stop-color="#6073bd"/><stop offset=".34" stop-color="#a3e5ff"/><stop offset=".49" stop-color="#fff"/><stop offset=".51" stop-color="#271656"/><stop offset=".6" stop-color="#6457ad"/><stop offset=".89" stop-color="#fdfaff"/><stop offset="1" stop-color="#85caff"/></linearGradient>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffb057"/><stop offset=".6" stop-color="#ff268d"/><stop offset="1" stop-color="#8d34ed"/></linearGradient>
+</defs>
+<rect width="200" height="200" fill="#100c29"/>
+<circle cx="100" cy="100" r="75" fill="url(#sun)"/>
+<path stroke="#100c29" stroke-width="5" d="M25 115H175 M25 130H175 M25 145H175 M25 160H175"/>
+<g stroke="#100c29" stroke-width="8" transform="translate(84 54) scale(.92) skewX(-16)" stroke-linejoin="round">
+  <path id="s" d="M-25 100L-10 78H62L69 71V62H14L0 48V20L20 0H107L92 22H33L26 29V38H81L95 52V79L74 100ZM-38 38H-8V48H-46ZM-24 20H-8V30H-32ZM-52 56H-2L5 65H-59Z"/>
+  <use href="#s" fill="url(#alloy)" stroke-width="1.6" stroke="#fff"/>
+</g>
 </svg>

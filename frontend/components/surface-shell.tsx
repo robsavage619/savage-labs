@@ -42,14 +42,14 @@ export function SurfaceShell({ children }: { children: ReactNode }) {
     api.recordView(path);
   }, [path]);
 
+  const brand = <h1 className="sl-wordmark"><span className="sr-only">Savage Labs</span></h1>;
+
   return (
-    <main className="sl-shell min-h-screen max-w-[1680px] mx-auto">
+    <main className={`sl-shell min-h-screen max-w-[1680px] mx-auto ${path === "/lab" ? "sl-lab" : ""}`}>
+      {path === "/" && <div className="sl-launch">{brand}</div>}
       <header className="flex items-center justify-between flex-wrap gap-x-6 gap-y-3 pb-4 mb-5 border-b border-[var(--hairline)]">
-        <div className="flex items-baseline flex-wrap gap-x-3 gap-y-2 min-w-0">
-          <h1 className="flex items-baseline gap-[0.4em]">
-            <span className="sl-wordmark-savage">Savage</span>
-            <span className="sl-wordmark-labs">Labs</span>
-          </h1>
+        <div className="flex items-center flex-wrap gap-x-3 gap-y-2 min-w-0">
+          {path !== "/" && brand}
           <LiveBadge />
           <SyncStatus />
           <Freshness />
@@ -72,7 +72,7 @@ export function SurfaceShell({ children }: { children: ReactNode }) {
                   fontSize: "var(--fs-label)",
                   letterSpacing: "0.1em",
                   textTransform: "uppercase",
-                  color: active ? "var(--text-primary)" : "var(--text-faint)",
+                  color: active ? "var(--sl-accent)" : "var(--text-muted)",
                   background: active ? "var(--card-hover)" : "transparent",
                 }}
               >

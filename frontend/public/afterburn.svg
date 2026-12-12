@@ -1,0 +1,24 @@
+<svg id="launch" xmlns="http://www.w3.org/2000/svg" viewBox="-12 0 762 200" role="img" aria-label="Savage Labs">
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    :target > use { animation: burn .65s ease-out backwards; }
+    :target > g path { stroke-dasharray: 900; animation: sign 1.2s .18s ease-out backwards; }
+    :target > path { animation: flash .6s .32s ease-out backwards; transform-origin: 215px 16px; }
+  }
+  @keyframes burn {
+    from { translate: -85px 0; opacity: 0; }
+    60% { filter: brightness(1.6); }
+  }
+  @keyframes sign { from { stroke-dashoffset: 900; } }
+  @keyframes flash { from { scale: 0; } 50% { scale: 1.6; } }
+</style>
+<defs><linearGradient id="alloy" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".07" stop-color="#6073bd"/><stop offset=".34" stop-color="#a3e5ff"/><stop offset=".49" stop-color="#fff"/><stop offset=".51" stop-color="#271656"/><stop offset=".6" stop-color="#6457ad"/><stop offset=".89" stop-color="#fdfaff"/><stop offset="1" stop-color="#85caff"/></linearGradient><g id="letters" stroke-linejoin="round" transform="translate(70 16) skewX(-16)">
+  <path fill-rule="evenodd" transform="translate(0)" d="M-25 100L-10 78H62L69 71V62H14L0 48V20L20 0H107L92 22H33L26 29V38H81L95 52V79L74 100ZM-38 38H-8V48H-46ZM-24 20H-8V30H-32ZM-52 56H-2L5 65H-59Z"/>
+  <path fill-rule="evenodd" transform="translate(94)" d="M0 100L45 0H78L115 100H85L79 83H40L52 62H72L60 27L27 100Z"/>
+  <path fill-rule="evenodd" transform="translate(182)" d="M0 0H30L55 71L86 0H114L69 100H38Z"/>
+  <path fill-rule="evenodd" transform="translate(270)" d="M0 100L45 0H78L115 100H85L79 83H40L52 62H72L60 27L27 100Z"/>
+  <path fill-rule="evenodd" transform="translate(389)" d="M108 0L94 22H39L26 35V68L36 78H76V61H45L57 41H101V100H19L0 81V25L25 0Z"/>
+  <path fill-rule="evenodd" transform="translate(498)" d="M0 0H108L92 22H26V39H89L74 60H26V78H82L68 100H0Z"/></g></defs>
+<use href="#letters" stroke="#0b0920" stroke-width="10" transform="translate(0 4)"/><use href="#letters" stroke="#7970fc" stroke-width="3" transform="translate(0 4)"/><use href="#letters" fill="url(#alloy)" stroke="#e6faff" stroke-width="1.4"/>
+<g stroke="#140929" stroke-width="16"><g transform="translate(533 79) rotate(-10) scale(1.27)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 53 C23 41 59 -11 43 -9 C29 -9 8 47 2 66 Q14 55 41 63 M68 38 C64 23 39 53 45 59 Q49 64 69 36 L60 57 Q62 63 78 48 M76 58 C84 38 107 -6 102 12 Q99 23 83 43 C115 15 101 60 81 58 Q79 51 101 48 L126 31 C118 34 128 60 111 59 Q101 59 116 52 L143 42 M-1 82 Q59 69 148 73"/></g></g><g stroke="#ff268d" stroke-width="9"><g transform="translate(533 79) rotate(-10) scale(1.27)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 53 C23 41 59 -11 43 -9 C29 -9 8 47 2 66 Q14 55 41 63 M68 38 C64 23 39 53 45 59 Q49 64 69 36 L60 57 Q62 63 78 48 M76 58 C84 38 107 -6 102 12 Q99 23 83 43 C115 15 101 60 81 58 Q79 51 101 48 L126 31 C118 34 128 60 111 59 Q101 59 116 52 L143 42 M-1 82 Q59 69 148 73"/></g></g><g stroke="#ff93d3" stroke-width="2" transform="translate(-2 -2)"><g transform="translate(533 79) rotate(-10) scale(1.27)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 53 C23 41 59 -11 43 -9 C29 -9 8 47 2 66 Q14 55 41 63 M68 38 C64 23 39 53 45 59 Q49 64 69 36 L60 57 Q62 63 78 48 M76 58 C84 38 107 -6 102 12 Q99 23 83 43 C115 15 101 60 81 58 Q79 51 101 48 L126 31 C118 34 128 60 111 59 Q101 59 116 52 L143 42 M-1 82 Q59 69 148 73"/></g></g>
+<path fill="white" d="M212 14l3-14 2 14 15 2-15 2-2 15-3-15-14-2z"/></svg>

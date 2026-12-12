@@ -30,12 +30,12 @@
   --fs-hero:  44px;
 
   /* ── Surface — four steps, depth from luminosity not borders ───────────── */
-  --bg:              oklch(0.145 0.008 250);
-  --bg-elevated:     oklch(0.185 0.009 250);
-  --card:            oklch(0.185 0.009 250);
-  --card-hover:      oklch(0.215 0.010 250);
-  --hairline:        oklch(0.235 0.010 250);
-  --hairline-strong: oklch(0.285 0.012 250);
+  --bg:              #090b17;
+  --bg-elevated:     #101326;
+  --card:            #101326;
+  --card-hover:      #191d34;
+  --hairline:        #282b43;
+  --hairline-strong: #373b59;
   --background: var(--bg);
 
   /* ── Text — four tints, actually distinguishable ───────────────────────── */
@@ -47,9 +47,7 @@
   --muted:            oklch(0.215 0.010 250);
   --muted-foreground: var(--text-muted);
 
-  /* ── Accent — one, desaturated. The glow token is now flat: nothing in a
-       calm instrument should bloom. ───────────────────────────────────────── */
-  --sl-accent:      oklch(0.760 0.115 215);
+  --sl-accent:      #5feaff;
   --sl-accent-dim:  oklch(0.560 0.080 215);
   --sl-accent-soft: oklch(0.760 0.115 215 / 0.12);
   --sl-accent-glow: none;
@@ -61,7 +59,7 @@
   --ambient-chroma: 0;
   --ambient-strength: 0;
 
-  /* ── Semantic — the only saturated colour in the system ────────────────── */
+  /* ── Semantic — health status ────────────────── */
   --positive: oklch(0.760 0.130 155);
   --neutral:  oklch(0.800 0.135 78);
   --negative: oklch(0.680 0.170 25);
@@ -85,8 +83,8 @@
   /* ── Chart ─────────────────────────────────────────────────────────────── */
   --chart-baseline: oklch(0.480 0.012 250);
   --chart-grid:     oklch(0.235 0.010 250);
-  --chart-line:     oklch(0.760 0.115 215);
-  --chart-line-2:   oklch(0.720 0.080 265);
+  --chart-line:     var(--series-1);
+  --chart-line-2:   var(--series-2);
   /* Two-series pair, validated with the dataviz palette checker on the card
      surface (lightness band, CVD and normal-vision separation all pass). The
      old cyan/violet pair failed normal-vision separation (dE 14.3 < 15). */
@@ -524,47 +522,78 @@ body::before {
    Savage Labs — Wordmark
    ══════════════════════════════════════════ */
 
-/* SAVAGE — metallic shimmer sweep */
-@keyframes sl-savage-shimmer {
-  0%   { background-position: 150% center; }
-  100% { background-position: -50% center; }
+.sl-wordmark {
+  width: 190px;
+  aspect-ratio: 762 / 200;
+  background: url("/afterburn.svg") center / contain no-repeat;
+  transform: rotate(-4deg);
 }
 
-.sl-wordmark-savage {
-  font-family: "Sixtyfour", var(--font-orbitron);
-  font-size: clamp(15px, 3.6vw, 23px);
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1;
-  background: linear-gradient(
-    105deg,
-    oklch(0.70 0 0)   0%,
-    oklch(0.96 0 0)   30%,
-    oklch(0.82 0.04 220) 45%,
-    oklch(0.96 0 0)   55%,
-    oklch(0.72 0 0)   75%,
-    oklch(0.88 0 0)   100%
-  );
-  background-size: 250% auto;
-  -webkit-background-clip: text;
-          background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: sl-savage-shimmer 5s linear infinite;
+.sl-launch {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  height: clamp(126px, 16vw, 236px);
+  margin: 0 -32px 10px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 67%, #fa4192, #772377 21%, #28164c 45%, transparent 75%),
+              linear-gradient(#080b22, #241345 69%, #141038 70%, var(--bg));
+  mask-image: linear-gradient(black 78%, transparent);
+}
+.sl-launch::before, .sl-launch::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.sl-launch::before {
+  height: 126%;
+  aspect-ratio: 1;
+  top: 7%;
+  border-radius: 50%;
+  background: linear-gradient(#ffcb63, #ff4b6c 31%, #ef008a 62%);
+  mask-image: linear-gradient(black 19%, transparent 19%), repeating-linear-gradient(black 0 3%, transparent 3% 4.4%);
+}
+.sl-launch::after {
+  inset: 0;
+  background: url("/afterburn-horizon.svg") center / 100% 100%;
+}
+.sl-launch .sl-wordmark {
+  width: min(87%, clamp(340px, 45vw, 660px));
+  filter: drop-shadow(0 4px 8px #130523);
 }
 
-/* LABS — neon pulse */
+@media (prefers-reduced-motion: no-preference) {
+  .sl-launch .sl-wordmark { background-image: url("/afterburn.svg#launch"); }
+}
 
+.sl-shell-nav a[aria-current="page"] {
+  box-shadow: inset 0 -2px var(--sl-accent);
+}
+.sl-shell .sbs-a { background: var(--chart-line); }
+.sl-shell .sbs-b { background: var(--chart-line-2); }
+.sl-shell :is(.sbs-bar-a, .sbs-rpe-a) { fill: var(--chart-line); }
+.sl-shell :is(.sbs-bar-b, .sbs-rpe-b) { fill: var(--chart-line-2); }
+.sl-shell :is(.sbs-bar-a, .sbs-bar-b) {
+  mask-image: repeating-linear-gradient(to top, black 0 8px, transparent 8px 10px);
+  mask-origin: fill-box;
+  mask-clip: fill-box;
+}
+.sl-lab {
+  --sl-accent: #b9a4ff;
+  --card: #101025;
+  --hairline: #2a2643;
+}
+.sl-lab .lf-mast {
+  background-image: linear-gradient(#9475ff0d 1px, transparent 1px),
+                    linear-gradient(90deg, #9475ff0d 1px, transparent 1px);
+  background-size: 24px 24px;
+}
 
-.sl-wordmark-labs {
-  font-family: "Sixtyfour", var(--font-orbitron);
-  font-size: clamp(15px, 3.6vw, 23px);
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1;
-  color: var(--sl-accent);
-  
+@media (max-width: 640px) {
+  .sl-launch { margin-inline: -16px; height: max(125px, 34vw); }
+  .sl-launch .sl-wordmark { width: 87%; }
+  .sl-wordmark { width: 160px; }
 }
 
 /* β superscript */
