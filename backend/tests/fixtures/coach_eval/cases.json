@@ -18,6 +18,93 @@
    "forbid_muscles": []
   },
   "id": "plateau-weight-down",
+  "inputs": {
+   "lift": {
+    "name": "Hack Squat (Machine)",
+    "rows": [
+     [
+      "opener",
+      "2026-08-17",
+      100
+     ],
+     [
+      "opener",
+      "2026-08-24",
+      101.2
+     ],
+     [
+      "opener",
+      "2026-08-31",
+      99.2
+     ],
+     [
+      "opener",
+      "2026-09-07",
+      100.6
+     ],
+     [
+      "opener",
+      "2026-09-14",
+      98.9
+     ],
+     [
+      "opener",
+      "2026-09-21",
+      100.9
+     ],
+     [
+      "opener",
+      "2026-09-28",
+      99.6
+     ],
+     [
+      "opener",
+      "2026-10-05",
+      101.0
+     ],
+     [
+      "opener",
+      "2026-10-12",
+      99.3
+     ],
+     [
+      "opener",
+      "2026-10-19",
+      100.3
+     ],
+     [
+      "opener",
+      "2026-10-26",
+      99.0
+     ],
+     [
+      "opener",
+      "2026-11-02",
+      100.8
+     ],
+     [
+      "opener",
+      "2026-11-09",
+      100.2
+     ],
+     [
+      "opener",
+      "2026-11-16",
+      99.5
+     ],
+     [
+      "opener",
+      "2026-11-23",
+      100.7
+     ],
+     [
+      "opener",
+      "2026-11-30",
+      99.7
+     ]
+    ]
+   }
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",
@@ -156,6 +243,12 @@
    "forbid_muscles": []
   },
   "id": "priority-match-tomorrow",
+  "inputs": {
+   "next_day": {
+    "court_minutes": 120,
+    "court_priority": "fixed"
+   }
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",
@@ -199,6 +292,19 @@
    "forbid_muscles": []
   },
   "id": "leg-day-paired-curls",
+  "inputs": {
+   "vector": {
+    "biceps": {
+     "primary_credit": 4.0
+    },
+    "hamstrings": {
+     "primary_credit": 3.0
+    },
+    "quads": {
+     "primary_credit": 6.0
+    }
+   }
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",
@@ -243,6 +349,45 @@
    "forbid_muscles": []
   },
   "id": "two-days-one-cancelled",
+  "inputs": {
+   "schedule": {
+    "days": [
+     {
+      "court_minutes": null,
+      "court_priority": null,
+      "date": "2026-12-15",
+      "gym_minutes": 75,
+      "locked_events": [],
+      "status": "confirmed",
+      "week_starts": false,
+      "weekday": "Tue"
+     },
+     {
+      "court_minutes": null,
+      "court_priority": null,
+      "date": "2026-12-16",
+      "gym_minutes": 0,
+      "locked_events": [],
+      "status": "unavailable",
+      "week_starts": false,
+      "weekday": "Wed"
+     }
+    ],
+    "owed": {
+     "2026-12-14": {
+      "lower": {
+       "other": 0,
+       "priority": 9
+      },
+      "upper": {
+       "other": 0,
+       "priority": 9
+      }
+     }
+    },
+    "today": "2026-12-12"
+   }
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",
@@ -425,6 +570,11 @@
    "forbid_muscles": []
   },
   "id": "active-left-right-trial",
+  "inputs": {
+   "trials": [
+    "biceps-volume-left-vs-right-2026-11"
+   ]
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",

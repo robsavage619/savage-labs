@@ -1,8 +1,11 @@
 """Offline coach evaluation: fixtures in, normalized decision out, exact critical facts checked.
 
 The harness never calls a model or a service. A *producer* is any callable that turns a
-fixture into the normalized decision shape below (the template planner, or a recorded
-model response), so the same cases run against both. Prose is never string-matched:
+fixture into the normalized decision shape below. ``shc.coach_producer.produce`` is live
+code: it runs the deterministic engine and decision functions on a case's ``inputs``. The
+recorded answers in ``tests/fixtures/coach_eval`` (template and model) are canned
+decisions checked against the same expectations; they test the harness, not the engine.
+Neither judges the AI planner's real output. Prose is never string-matched:
 only facts, plan legality, reason codes, the primary omission, allowed uncertainty and
 the "must never occur" rules are asserted.
 
