@@ -16,6 +16,7 @@ from shc.api.routers import (
     block_experiments,
     coach_questions,
     dashboard,
+    decisions,
     events,
     experiments,
     freshness,
@@ -32,6 +33,7 @@ from shc.api.routers import (
     training,
     vault,
     views,
+    weekly_review,
 )
 from shc.config import settings
 from shc.db.schema import init_db
@@ -94,8 +96,10 @@ app.include_router(subject.router, prefix="/api")
 app.include_router(research.router, prefix="/api")
 app.include_router(research_team.router, prefix="/api")
 app.include_router(set_compare.router, prefix="/api")
+app.include_router(decisions.router, prefix="/api")
 app.include_router(availability.router, prefix="/api")
 app.include_router(coach_questions.router, prefix="/api")
+app.include_router(weekly_review.router, prefix="/api")
 
 
 @app.get("/healthz")
