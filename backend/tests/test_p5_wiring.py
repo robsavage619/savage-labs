@@ -74,3 +74,73 @@ def test_hevy_hook_never_breaks_the_sync_and_surfaces_failure(conn, monkeypatch)
         "SELECT last_error FROM oauth_state WHERE source = 'execution_features'"
     ).fetchone()
     assert err and "synthetic failure" in err[0]
+
+
+def test_preference_needed_answer_logs_one_ask(conn) -> None:
+    q, _ = cq.create(
+        conn,
+        decision_key="d",
+        subject_key="p4:test-move",
+        owner="hypertrophy",
+        question="Which do you prefer?",
+        phase="execution",
+        movement="test-move",
+        outcome="prescription_fit",
+        comparator="delivered_vs_executed",
+        horizon="next_session",
+        candidate_actions=[{"key": "a", "label": "A"}, {"key": "b", "label": "B"}],
+    )
+    q = cq.claim(conn, q["id"], "hypertrophy", q["version"])
+    reply = {
+        "question_id": q["id"],
+        "version": q["version"],
+        "kind": "preference_needed",
+        "summary": "needs Rob's preference",
+        "missing_fields": ["preference"],
+        "sources": [],
+    }
+    out = cq.answer(conn, q["id"], reply, "hypertrophy")
+    assert out["ok"], out
+    assert conn.execute("SELECT kind, subject_key FROM ask_log").fetchall() == [
+        ("coach_question", "p4:test-move")
+    ]
+
+
+def test_ask_tables_exist_after_migrations(conn) -> None:
+    have = {
+        r[0] for r in conn.execute("SELECT table_name FROM information_schema.tables").fetchall()
+    }
+    assert {"ask_log", "ask_optout", "collection_pilots", "execution_features"} <= have
+
+
+def test_p4_job_is_registered_and_never_raises(conn, monkeypatch) -> None:
+    from contextlib import asynccontextmanager
+
+    from shc.scheduler import jobs
+
+    class Rec:
+        def __init__(self) -> None:
+            self.ids: list[str] = []
+
+        def add_job(self, *_a, **kw) -> None:
+            self.ids.append(kw.get("id", ""))
+
+    rec = Rec()
+    jobs.register_jobs(rec)  # type: ignore[arg-type]
+    assert "p4_questions" in rec.ids
+
+    @asynccontextmanager
+    async def ctx():
+        yield conn
+
+    monkeypatch.setattr("shc.db.schema.write_ctx", ctx)
+
+    def boom(*_a: object) -> dict[str, int]:
+        raise RuntimeError("synthetic p4 failure")
+
+    monkeypatch.setattr(cq, "queue_p4_questions", boom)
+    asyncio.run(jobs._queue_p4_questions())
+    err = conn.execute(
+        "SELECT last_error FROM oauth_state WHERE source = 'p4_questions'"
+    ).fetchone()
+    assert err and "synthetic p4 failure" in err[0]

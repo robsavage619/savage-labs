@@ -18,7 +18,7 @@ Highest migration before this was 0139. Recheck before merging; the engine chat 
 
 - **Router** registered in `api/main.py`.
 - **After-action import.** `ingest/hevy._process_execution_features()` runs at the end of `_sync_workouts` for the last 14 days. A failure is logged and written to `oauth_state.last_error` under source `execution_features`; the sync still succeeds.
-- **P4 trigger.** `coach_questions.queue_p4_questions(conn, today)` queues one `hypertrophy` question per candidate movement (idempotent by fingerprint; skips `ask_optout`). **No scheduler job added**; add one when wanted.
+- **P4 trigger.** `coach_questions.queue_p4_questions(conn, today)` queues one `hypertrophy` question per candidate movement (idempotent by fingerprint; skips `ask_optout`). Scheduled daily 05:30 Pacific as job `p4_questions` (`scheduler/jobs.py`); a failure is logged and written to `oauth_state.last_error` (source `p4_questions`). No admin-off switch: the existing jobs have none except `shadow_coach_enabled`.
 - **Ask budget.** `measurements.todays_prompt` is gated by read-only `ask_budget.visible()` (hidden once another optional ask is logged today). `measurements.respond` logs the ask and closes it `answered`/`skipped` (best effort, never raises). `coach_questions.answer` logs a `preference_needed` reply as an ask.
 
 ## Remaining
@@ -29,7 +29,6 @@ Highest migration before this was 0139. Recheck before merging; the engine chat 
 4. **`mark_skipped`** has no UI.
 5. **Mount** `<WeeklyReview />` in Training when the frontend hold lifts; add a `sections.ts` row (`weekly-review`) and move the type and fetch into `lib/api.ts`.
 6. **`plan_decision_log` / `plan_decision_outcomes` writer** at plan acceptance: engine chat (`dashboard.py`, `execution.py`).
-7. **Scheduler:** a job for `queue_p4_questions` (not added).
 
 ## Rules the tests enforce
 

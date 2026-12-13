@@ -109,6 +109,30 @@ async def _run_journal() -> None:
     log.info("research journal: %s", out)
 
 
+async def _queue_p4_questions() -> None:
+    """Daily: queue coach questions for movements Rob keeps changing. Never raises.
+
+    A failure is logged and written to ``oauth_state.last_error`` (source
+    ``p4_questions``) so it stays visible.
+    """
+    from shc import coach_questions
+    from shc.db.schema import write_ctx
+
+    try:
+        async with write_ctx() as conn:
+            out = coach_questions.queue_p4_questions(conn)
+        log.info("p4 questions: %s", out)
+    except Exception as exc:  # noqa: BLE001 - a scheduled job must not take the loop down
+        log.exception("p4 question queueing failed")
+        async with write_ctx() as conn:
+            conn.execute(
+                "INSERT INTO oauth_state (source, last_error, last_error_at) "
+                "VALUES ('p4_questions', $e, now()) ON CONFLICT (source) DO UPDATE SET "
+                "last_error = EXCLUDED.last_error, last_error_at = EXCLUDED.last_error_at",
+                {"e": f"{type(exc).__name__}: {exc}"[:500]},
+            )
+
+
 async def _run_research() -> None:
     """Nightly job: re-run every hypothesis, log the morning forecast, re-score the lab."""
     from shc import research, rob_model
@@ -465,6 +489,18 @@ def register_jobs(scheduler: AsyncIOScheduler) -> None:
         minute=0,
         timezone="America/Los_Angeles",
         id="research_conference",
+        replace_existing=True,
+        misfire_grace_time=6 * 3600,
+    )
+    # Hevy syncs hourly and processes execution features after each run, so 05:30
+    # sees yesterday's session.
+    scheduler.add_job(
+        _queue_p4_questions,
+        "cron",
+        hour=5,
+        minute=30,
+        timezone="America/Los_Angeles",
+        id="p4_questions",
         replace_existing=True,
         misfire_grace_time=6 * 3600,
     )
