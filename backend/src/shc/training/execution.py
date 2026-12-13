@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -211,15 +212,125 @@ MATCH_STATUSES = (
 
 
 def match_fields(conn: Any, plan_date: date) -> dict[str, Any]:
-    """The additive ``plan.execution`` match fields; ``unknown`` when the link fails."""
+    """The additive ``plan.execution`` match fields; ``unknown`` when the link fails.
+
+    ``sets_by_exercise`` is present only for a ``matched`` session: plan exercise name
+    (as written in the plan) to working sets logged so far, warm-ups excluded and
+    ``reps > 0`` like the link itself. Each logged row counts once, so a ``(Left)`` and
+    a ``(Right)`` set are two, the way the session cap counts a one-arm set. A planned
+    movement not yet touched reads 0.
+    """
     try:
         m = match_plan(conn, plan_date)
+        sets = _sets_by_exercise(conn, m) if m.status == "matched" else None
     except (duckdb.Error, ValueError, KeyError, TypeError) as exc:
         log.warning("match_plan failed for %s: %s", plan_date, exc)
         return {"match_status": "unknown", "match_reason": f"link failed: {type(exc).__name__}",
                 "match_opener_status": "unknown"}  # fmt: skip
-    return {"match_status": m.status, "match_reason": m.reason,
-            "match_opener_status": m.opener_status}  # fmt: skip
+    out: dict[str, Any] = {"match_status": m.status, "match_reason": m.reason,
+                           "match_opener_status": m.opener_status}  # fmt: skip
+    if sets is not None:
+        out["sets_by_exercise"] = sets
+    return out
+
+
+def _sets_by_exercise(conn: Any, m: ExecutionMatch) -> dict[str, int]:
+    alias = _aliases(conn)
+    counts: dict[str, int] = defaultdict(int)
+    for (name,) in conn.execute(
+        "SELECT exercise FROM workout_sets "
+        "WHERE workout_id = ? AND NOT COALESCE(is_warmup, FALSE) AND reps > 0",
+        [m.workout_id],
+    ).fetchall():
+        counts[movement_key(str(name), alias)] += 1
+    names = [str(e["name"]) for e in plan_exercises(m.plan or {}) if e.get("name")]
+    return {n: counts.get(movement_key(n, alias), 0) for n in names}
+
+
+_TAG_RE = re.compile(r"\s*\(([^)]*)\)\s*$")
+
+
+def _base_and_tag(name: str) -> tuple[str, str | None]:
+    """Hevy title split into ``(base movement, equipment tag)``; side tags are dropped."""
+    n = _SIDE_SUFFIX_RE.sub("", str(name).strip()).strip()
+    hit = _TAG_RE.search(n)
+    if not hit:
+        return n.lower(), None
+    return n[: hit.start()].strip().lower(), hit.group(1).strip().lower()
+
+
+def context_fields(conn: Any, plan_date: date, plan: dict) -> dict[str, Any]:
+    """``context_by_exercise``: per plan exercise, only the flags the stored data supports.
+
+    Compared with the last earlier Hevy session (within 90 days) that did the movement:
+      * ``machine_changed``: same base title, but the equipment tag in parentheses
+        differs from every tag logged that session. Absent when either side has no tag.
+        There is no equipment column anywhere (the template cache holds muscle and
+        category only), so a change within one title is not detectable and never guessed.
+      * ``moved_earlier``: the movement's 1-based position among that session's
+        movements is later than its position in this plan's order. Absent unless that
+        session's ``exercise_index`` order is complete and untied.
+    An exercise with no derivable flag is left out; an unreadable lookup returns ``{}``.
+    """
+    names = [str(e["name"]) for e in plan_exercises(plan) if e.get("name")]
+    if not names:
+        return {}
+    try:
+        alias = _aliases(conn)
+        rows = conn.execute(
+            f"""
+            SELECT w.id, (w.started_at AT TIME ZONE '{LOCAL_TZ}')::DATE AS d, ws.exercise,
+                   ws.exercise_index
+            FROM workout_sets ws JOIN workouts w ON w.id = ws.workout_id
+            WHERE w.source = 'hevy' AND NOT COALESCE(ws.is_warmup, FALSE) AND ws.reps > 0
+              AND (w.started_at AT TIME ZONE '{LOCAL_TZ}')::DATE < ?
+              AND (w.started_at AT TIME ZONE '{LOCAL_TZ}')::DATE >= ?
+            """,
+            [plan_date, plan_date - timedelta(days=90)],
+        ).fetchall()
+    except (duckdb.Error, ValueError, TypeError) as exc:
+        log.warning("context lookup failed for %s: %s", plan_date, exc)
+        return {}
+    sessions: dict[str, dict[str, Any]] = {}
+    for wid, d, ex, idx in rows:
+        s = sessions.setdefault(wid, {"d": d, "names": set(), "idx": {}})
+        s["names"].add(str(ex))
+        key = movement_key(str(ex), alias)
+        s["idx"].setdefault(key, set()).add(idx)
+    newest = sorted(sessions.values(), key=lambda s: s["d"], reverse=True)
+    plan_pos = {movement_key(n, alias): i + 1 for i, n in enumerate(names)}
+    out: dict[str, dict[str, bool]] = {}
+    for name in names:
+        flags: dict[str, bool] = {}
+        base, tag = _base_and_tag(name)
+        prior = next(
+            (s for s in newest if any(_base_and_tag(x)[0] == base for x in s["names"])), None
+        )
+        if prior and tag:
+            tags = {
+                t
+                for x in prior["names"]
+                if _base_and_tag(x)[0] == base
+                for t in [_base_and_tag(x)[1]]
+            }
+            if None not in tags:
+                flags["machine_changed"] = tag not in tags
+        key = movement_key(name, alias)
+        prior_m = next((s for s in newest if key in s["idx"]), None)
+        if prior_m:
+            firsts: dict[str, int] = {}
+            ok = True
+            for k, idxs in prior_m["idx"].items():
+                if None in idxs:
+                    ok = False
+                    break
+                firsts[k] = min(idxs)
+            if ok and len(set(firsts.values())) == len(firsts):
+                pos = sorted(firsts, key=firsts.__getitem__).index(key) + 1
+                flags["moved_earlier"] = plan_pos[key] < pos
+        if flags:
+            out[name] = flags
+    return out
 
 
 @dataclass

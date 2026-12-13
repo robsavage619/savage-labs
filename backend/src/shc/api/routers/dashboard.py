@@ -4463,13 +4463,22 @@ def _with_execution(plan: dict, plan_date: str) -> dict:
     day's action, and its loads — set before the session — read as a deload
     against the heavier weights the session actually logged.
     """
-    from shc.training.execution import latest_delivery, match_fields, plan_status
+    from shc.training.execution import (
+        context_fields,
+        latest_delivery,
+        match_fields,
+        plan_status,
+    )
 
     status = plan_execution(plan_date)
     conn = get_read_conn()
     try:
         if status:
-            status.update(match_fields(conn, date.fromisoformat(plan_date)))
+            when = date.fromisoformat(plan_date)
+            status.update(match_fields(conn, when))
+            ctx = context_fields(conn, when, plan)
+            if ctx:
+                status["context_by_exercise"] = ctx
             plan["execution"] = status
         delivery = latest_delivery(conn, plan_date)
     finally:
