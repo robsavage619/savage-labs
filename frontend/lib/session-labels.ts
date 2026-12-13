@@ -49,3 +49,9 @@ export function currentLift(lifts: GymLift[], done: Record<string, number> = {})
 }
 
 export const restHint = (s?: number) => (s ? (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}s`) : "rest as needed");
+
+/** Server context flags (`machine_changed`, `moved_earlier`) as the label helpers' `Context`; absent stays absent. */
+export function contextFromServer(c: { machine_changed?: boolean; moved_earlier?: boolean } | undefined): Context | undefined {
+  if (!c) return undefined;
+  return { differentMachine: c.machine_changed === true, movedEarlier: c.moved_earlier === true };
+}

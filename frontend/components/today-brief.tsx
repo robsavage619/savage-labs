@@ -13,6 +13,7 @@ import { ProgressionDrawer } from "@/components/progression-drawer";
 import { Markdown } from "@/components/ui/markdown";
 import { ObsidianSourceTag } from "@/components/obsidian-badge";
 import { GymView, ExerciseLabels } from "@/components/gym-view";
+import { contextFromServer } from "@/lib/session-labels";
 import { AfterTraining } from "@/components/after-training";
 import { GenerationNotice, planDate, planHeading, RestNotice, SessionDecision, useDecision, sendState, statusLabel, useHevyRecord, type ServedPlan } from "@/components/session-decision";
 
@@ -506,15 +507,22 @@ const restLbl = (s?: number) => (s ? (s >= 60 ? `${Math.floor(s / 60)}:${String(
 
 function RowLabels({ p, name }: { p: ServedPlan; name: string }) {
   const d = useDecision(planDate(p), p.revision).data?.decision;
-  return <ExerciseLabels name={name} decision={d} />;
+  return <ExerciseLabels name={name} decision={d} ctx={contextFromServer(p.execution?.context_by_exercise?.[name])} />;
 }
 
 function GymMode({ p, exs }: { p: ServedPlan; exs: WorkoutExercise[] }) {
   const d = useDecision(planDate(p), p.revision).data?.decision;
+  const done = p.execution?.sets_by_exercise;
+  const context = Object.fromEntries(
+    Object.entries(p.execution?.context_by_exercise ?? {}).flatMap(([k, v]) => {
+      const c = contextFromServer(v);
+      return c ? [[k, c]] : [];
+    }),
+  );
   return (
     <>
-      <GymView lifts={exs} decision={d} minutes={p.recommendation.estimated_duration_min} done={{}} />
-      <p className="sd-dim">Set progress is not available per lift yet, so this view always starts at set 1 of the first lift.</p>
+      <GymView lifts={exs} decision={d} minutes={p.recommendation.estimated_duration_min} done={done ?? {}} context={context} />
+      {!done && <p className="sd-dim">Set progress shows once the session is logged and matched to this plan. Until then this view starts at set 1 of the first lift.</p>}
     </>
   );
 }

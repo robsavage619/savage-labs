@@ -755,6 +755,10 @@ export interface PlanExecution {
   completion_pct: number | null;
   avg_rpe: number | null;
   exercises: string[];
+  /** Present only when the stored plan matched a logged session; a planned movement not yet logged reads 0. */
+  sets_by_exercise?: Record<string, number>;
+  /** A key is omitted when nothing is verifiable. */
+  context_by_exercise?: Record<string, { machine_changed?: boolean; moved_earlier?: boolean }>;
 }
 
 export interface WorkoutPlan {
