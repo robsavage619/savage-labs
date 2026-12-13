@@ -19,6 +19,7 @@ from shc.api.routers import (
     dashboard,
     decisions,
     events,
+    execution_history,
     experiments,
     freshness,
     healthspan,
@@ -104,6 +105,7 @@ app.include_router(coach_questions.router, prefix="/api")
 app.include_router(weekly_review.router, prefix="/api")
 app.include_router(training_feedback.router, prefix="/api")
 app.include_router(asks.router, prefix="/api")
+app.include_router(execution_history.router, prefix="/api")
 
 
 @app.get("/healthz")
