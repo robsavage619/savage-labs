@@ -11,13 +11,13 @@ fused every morning into one decision: train or not, how hard, and on what.
 
 <br />
 
-[![Python](https://img.shields.io/badge/Python-3.12-0f1720?style=flat-square&logo=python&logoColor=5cc8e6&labelColor=0f1720&color=5cc8e6)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0f1720?style=flat-square&logo=fastapi&logoColor=4fd0bd&labelColor=0f1720&color=4fd0bd)](https://fastapi.tiangolo.com/)
-[![DuckDB](https://img.shields.io/badge/DuckDB-0f1720?style=flat-square&logo=duckdb&logoColor=e7be57&labelColor=0f1720&color=e7be57)](https://duckdb.org/)
-[![Next.js](https://img.shields.io/badge/Next.js_16-0f1720?style=flat-square&logo=next.js&logoColor=e9eff5&labelColor=0f1720&color=e9eff5)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React_19-0f1720?style=flat-square&logo=react&logoColor=5cc8e6&labelColor=0f1720&color=5cc8e6)](https://react.dev/)
-[![Tests](https://img.shields.io/badge/tests-1%2C264-0f1720?style=flat-square&labelColor=0f1720&color=5fd39a)](backend/tests)
-[![License](https://img.shields.io/badge/License-MIT-0f1720?style=flat-square&labelColor=0f1720&color=a3b3c3)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12-090b17?style=flat-square&logo=python&logoColor=5feaff&labelColor=090b17&color=5feaff)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-090b17?style=flat-square&logo=fastapi&logoColor=a991ff&labelColor=090b17&color=a991ff)](https://fastapi.tiangolo.com/)
+[![DuckDB](https://img.shields.io/badge/DuckDB-090b17?style=flat-square&logo=duckdb&logoColor=e7be57&labelColor=090b17&color=e7be57)](https://duckdb.org/)
+[![Next.js](https://img.shields.io/badge/Next.js_16-090b17?style=flat-square&logo=next.js&logoColor=eef0fb&labelColor=090b17&color=eef0fb)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React_19-090b17?style=flat-square&logo=react&logoColor=5feaff&labelColor=090b17&color=5feaff)](https://react.dev/)
+[![Tests](https://img.shields.io/badge/tests-1%2C950-090b17?style=flat-square&labelColor=090b17&color=5fd39a)](backend/tests)
+[![License](https://img.shields.io/badge/License-MIT-090b17?style=flat-square&labelColor=090b17&color=abb3d1)](LICENSE)
 
 **[Methods](#methods)** &nbsp;·&nbsp; **[Architecture](#architecture)** &nbsp;·&nbsp; **[Field notes](#field-notes)** &nbsp;·&nbsp; **[Evaluation](#how-it-is-verified)** &nbsp;·&nbsp; **[Limitations](#what-it-cannot-do-yet)** &nbsp;·&nbsp; **[Docs](#documentation)**
 
