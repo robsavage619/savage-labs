@@ -1,0 +1,168 @@
+"""P3: decision record, coach contract, trial blocking in the schedule, endpoints."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, timedelta
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from shc.api.routers import decisions as router
+from shc.training import decision as dc
+from shc.training.session_order import Movement
+from shc.training_schedule import decide
+from tests.test_training_schedule import MON, _inputs
+
+D = date(2026, 12, 14)
+
+
+class _Keep:
+    """Wraps the shared test connection so the endpoint's close() leaves it open."""
+
+    def __init__(self, conn) -> None:
+        self._c = conn
+
+    def __getattr__(self, name):
+        return getattr(self._c, name)
+
+    def close(self) -> None:
+        return None
+
+
+@pytest.fixture
+def client(conn, monkeypatch) -> TestClient:
+    monkeypatch.setattr(router, "get_read_conn", lambda: _Keep(conn))
+    app = FastAPI()
+    app.include_router(router.router, prefix="/api")
+    return TestClient(app)
+
+
+CHEST = frozenset({"chest", "triceps"})
+
+
+def _moves() -> list[Movement]:
+    return [
+        Movement("Incline Press", "chest", "benchmark", 4, CHEST, protected=True),
+        Movement("Row", "lats", "compound", 4, frozenset({"lats", "biceps"})),
+        Movement("Lateral Raise", "side_delts", "isolation", 3, frozenset({"side_delts"})),
+        Movement("Plank", "abs", "core", 2, frozenset({"abs"})),
+    ]
+
+
+def _rec(**kw) -> dict:
+    base: dict[str, Any] = dict(
+        plan_date=D,
+        phase="cut",
+        session_day="Upper-A",
+        minutes=75,
+        minutes_source="confirmed_availability",
+        gates={"max_intensity": "moderate"},
+        as_of=str(D),
+        next_day={"court_minutes": 120, "court_priority": "fixed"},
+        movements=_moves(),
+        benchmark="Incline Press",
+    )
+    return dc.build_record(**(base | kw))
+
+
+def test_record_facts_have_ids_sources_and_every_reason_cites_real_facts() -> None:
+    r = _rec()
+    ids = {f["id"] for f in r["facts"]}
+    assert all({"id", "kind", "key", "value", "source", "as_of"} <= f.keys() for f in r["facts"])
+    assert r["reasons"] and all(set(x["fact_ids"]) <= ids for x in r["reasons"])
+    codes = {x["code"] for x in r["reasons"]}
+    assert {"protect_court_slot", "hold_benchmark", "gate_limit", "cut_priority_retention"} <= codes
+    assert r["protected"][0] == "Incline Press" and "Plank" in r["optional"]
+
+
+def test_short_variant_is_validated_and_never_just_the_tail() -> None:
+    sv = _rec()["short_variant"]
+    assert sv and sv["keeps"][0] == "Incline Press" and "Plank" in sv["dropped"]
+
+
+def test_first_screen_is_at_most_ninety_words_and_rendered_from_the_record() -> None:
+    out = dc.render(_rec())
+    assert out["source"] == "template" and len(out["text"].split()) <= dc.FIRST_SCREEN_MAX_WORDS
+    assert "Upper-A" in out["text"] and "75" in out["text"]
+
+
+def test_a_valid_draft_adds_connective_copy_and_the_record_is_unchanged() -> None:
+    r = _rec()
+    before = json.dumps(r, sort_keys=True)
+    out = dc.render(
+        r, {"reason_ids": ["hold_benchmark"], "connective": "Keep the first lift crisp."}
+    )
+    assert out["source"] == "model" and out["text"].endswith("Keep the first lift crisp.")
+    assert json.dumps(r, sort_keys=True) == before
+
+
+def test_hallucinated_reason_and_nonexistent_fact_fall_back_to_the_template() -> None:
+    r = _rec()
+    for draft in (
+        {"reason_ids": ["made_up_reason"], "connective": "ok"},
+        {"fact_ids": ["f99"], "connective": "ok"},
+    ):
+        out = dc.render(r, draft)
+        assert out["source"] == "template" and out["rejected"]
+
+
+def test_invented_numbers_certainty_and_future_dates_are_rejected() -> None:
+    r = _rec()
+    for text in (
+        "Add 7 sets of curls.",
+        "This is guaranteed to work.",
+        "Revisit on 2027-01-01.",
+    ):
+        assert dc.validate_draft({"connective": text}, r), text
+    assert dc.validate_draft({"connective": "Keep it smooth."}, r) == []
+
+
+def test_stale_evidence_and_partial_output_are_rejected() -> None:
+    r = _rec()
+    r["facts"][0]["as_of"] = str(D - timedelta(days=60))
+    assert any(
+        "stale" in e for e in dc.validate_draft({"reason_ids": ["cut_priority_retention"]}, r)
+    )
+    assert dc.validate_draft(None, r) == ["no draft"]
+    assert dc.render(r, {})["source"] == "template"
+
+
+def test_rest_and_unavailable_days_never_invent_a_workout() -> None:
+    for status, word in (("rest", "Rest"), ("unavailable", "No valid session")):
+        r = _rec(plan_status=status, session_day=None, movements=None, next_day=None)
+        text = dc.render(r)["text"]
+        assert text.startswith(word) and "Upper" not in text
+
+
+def test_unknown_preference_is_listed_and_fingerprints_are_stable() -> None:
+    r = _rec(unknowns=["gym_time"])
+    assert r["unknowns"] == ["gym_time"] and "unknown: gym_time" in "\n".join(dc.summary_lines(r))
+    assert dc.fingerprint({"a": 1, "b": 2}) == dc.fingerprint({"b": 2, "a": 1})
+    assert dc.summary_lines(None) == []
+
+
+def test_a_trial_that_the_schedule_cannot_serve_raises_a_protocol_alert_not_a_change() -> None:
+    inp = _inputs(MON, {1: {"gym": 60}}, trial_holds=(("bench-study", "Bench Press", "upper"),))
+    out = decide(inp)
+    alerts = out["protocol_alerts"]
+    assert (
+        alerts and alerts[0]["slug"] == "bench-study" and "Protocol alert" in alerts[0]["message"]
+    )
+    assert alerts[0]["needed"] == 2 and alerts[0]["scheduled"] < 2
+
+
+def test_a_trial_the_schedule_can_serve_is_not_flagged() -> None:
+    spec = {i: {"gym": 60} for i in range(7)}
+    inp = _inputs(MON, spec, trial_holds=(("bench-study", "Bench Press", "upper"),))
+    assert decide(inp)["protocol_alerts"] == []
+
+
+def test_decision_endpoints_are_read_only_and_404_without_a_record(client) -> None:
+    assert client.get("/api/training/decisions/2026-12-14").status_code == 404
+    pre = client.get("/api/training/preview")
+    assert pre.status_code == 200
+    body = pre.json()
+    assert body["proposal"] is True and body["read_only"] is True and body["shadow"] is True

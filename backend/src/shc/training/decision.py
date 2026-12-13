@@ -1,0 +1,334 @@
+"""The decision record: facts and reasons built in code before any prose (P3).
+
+The record is the single source for the coach's first screen, the Why-this answers, the report
+and the stored revision. A model may choose among the reason codes the record already contains
+and write short connective copy; every number, load, date and label is rendered from the record.
+A draft that cites a missing fact, introduces a number, claims certainty, or leans on stale
+evidence is rejected and the local template renders the same facts instead. No workout is ever
+invented as a prose fallback: no valid session renders as unavailable or rest.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import date, timedelta
+from typing import Any
+
+from shc.training.session_order import Movement, shorten_session
+
+RECORD_VERSION = 1
+RULE_VERSION = 1
+SHORT_WINDOW_MIN = 30
+STALE_FACT_DAYS = 28
+FIRST_SCREEN_MAX_WORDS = 90
+CONNECTIVE_MAX_WORDS = 25
+BANNED = ("certain", "guarantee", "proven", "personal record", " pr ", "diagnos", "cure", "doctor")
+STATUSES = ("eligible", "rest", "unavailable")
+
+REASON_TEXT = {
+    "protect_court_slot": "You have a fixed court commitment tomorrow, so lower-body work stays away from it.",
+    "hold_benchmark": "{benchmark} stays first so it can be compared with last time.",
+    "gate_limit": "Today's recovery gate caps the session at {gate}.",
+    "time_window": "You have {minutes} minutes, so the session is sized to fit.",
+    "trial_protocol": "An active study ({trial}) needs its lift kept in place.",
+    "cut_priority_retention": "In a Performance Cut the aim is holding strength and conditioning.",
+    "weekly_volume_owed": "This week still owes work to {regions}.",
+}
+
+
+def _fid(n: int) -> str:
+    return f"f{n}"
+
+
+def fingerprint(obj: Any) -> str:
+    """Short stable hash of any JSON-able input, for state and schedule fingerprints."""
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def _facts(
+    *,
+    phase: str,
+    minutes: int,
+    minutes_source: str,
+    gates: dict[str, Any],
+    next_day: dict[str, Any] | None,
+    benchmark: str | None,
+    opener: str | None,
+    trials: list[str],
+    owed_regions: list[str],
+    as_of: str,
+) -> list[dict[str, Any]]:
+    facts: list[dict[str, Any]] = []
+
+    def add(kind: str, key: str, value: Any, source: str, unit: str | None = None) -> None:
+        f = {"id": _fid(len(facts) + 1), "kind": kind, "key": key, "value": value}
+        f |= {"source": source, "as_of": as_of} | ({"unit": unit} if unit else {})
+        facts.append(f)
+
+    add("phase", "phase", phase, "athlete_profile")
+    add("schedule", "minutes_available", minutes, minutes_source, "min")
+    if next_day and next_day.get("court_minutes") and next_day.get("court_priority") == "fixed":
+        add("schedule", "priority_court_tomorrow", True, "confirmed_availability")
+    intensity = gates.get("max_intensity")
+    if intensity and intensity != "high":
+        add("gate", "max_intensity", intensity, "daily_state_gates")
+    if benchmark and opener and benchmark == opener:
+        add("benchmark", "benchmark_first", benchmark, "weekly_prescription")
+    for slug in trials:
+        add("trial", "active_trial", slug, "experiments")
+    if owed_regions:
+        add("volume", "owed_regions", owed_regions, "weekly_prescription")
+    return facts
+
+
+def _reasons(facts: list[dict[str, Any]], minutes: int) -> list[dict[str, Any]]:
+    by_key: dict[str, list[dict[str, Any]]] = {}
+    for f in facts:
+        by_key.setdefault(f["key"], []).append(f)
+
+    def ids(key: str) -> list[str]:
+        return [f["id"] for f in by_key.get(key, [])]
+
+    out: list[dict[str, Any]] = []
+    rules = (
+        ("trial_protocol", "active_trial"),
+        ("protect_court_slot", "priority_court_tomorrow"),
+        ("hold_benchmark", "benchmark_first"),
+        ("gate_limit", "max_intensity"),
+        ("weekly_volume_owed", "owed_regions"),
+    )
+    for code, key in rules:
+        if ids(key):
+            out.append({"code": code, "fact_ids": ids(key)})
+    if minutes < 45:
+        out.append({"code": "time_window", "fact_ids": ids("minutes_available")})
+    if by_key.get("phase", [{}])[0].get("value") == "cut":
+        out.append({"code": "cut_priority_retention", "fact_ids": ids("phase")})
+    return out
+
+
+def movements_from_plan(conn: Any, plan: dict[str, Any]) -> list[Movement]:
+    """Plan exercises as :class:`Movement` rows; roles come from how many muscles each credits."""
+    out: list[Movement] = []
+    for i, ex in enumerate(e for b in plan.get("blocks") or [] for e in b.get("exercises") or []):
+        name = str(ex.get("name") or "")
+        if not name:
+            continue
+        rows = conn.execute(
+            "SELECT muscle, role FROM exercise_muscle WHERE lower(exercise_name) = lower(?)", [name]
+        ).fetchall()
+        credits = frozenset(r[0] for r in rows)
+        prim = next((r[0] for r in rows if r[1] == "primary"), "")
+        role = "benchmark" if i == 0 else "compound" if len(credits) > 1 else "isolation"
+        out.append(Movement(name, prim, role, int(ex.get("sets") or 0), credits, protected=i == 0))
+    return out
+
+
+def build_record(
+    *,
+    plan_date: date,
+    phase: str,
+    session_day: str | None,
+    minutes: int,
+    minutes_source: str,
+    gates: dict[str, Any],
+    as_of: str,
+    next_day: dict[str, Any] | None = None,
+    movements: list[Movement] | None = None,
+    benchmark: str | None = None,
+    trials: list[str] | None = None,
+    owed_regions: list[str] | None = None,
+    alternative: dict[str, Any] | None = None,
+    unknowns: list[str] | None = None,
+    plan_status: str = "eligible",
+    state_fp: str = "",
+    schedule_fp: str = "",
+    revision: int | None = None,
+    question_id: str | None = None,
+) -> dict[str, Any]:
+    """Compose the compact decision object; everything in it is data, never model output."""
+    if plan_status not in STATUSES:
+        raise ValueError(f"unknown status {plan_status!r}")
+    opener = movements[0].name if movements else None
+    facts = _facts(
+        phase=phase,
+        minutes=minutes,
+        minutes_source=minutes_source,
+        gates=gates,
+        next_day=next_day,
+        benchmark=benchmark,
+        opener=opener,
+        trials=trials or [],
+        owed_regions=owed_regions or [],
+        as_of=as_of,
+    )
+    reasons = _reasons(facts, minutes)
+    short = None
+    protected: list[str] = []
+    optional: list[str] = []
+    if movements:
+        protected = [
+            m.name for m in movements if m.protected or m.role in ("benchmark", "compound")
+        ]
+        optional = [m.name for m in movements if m.role in ("isolation", "core", "optional")]
+        trial_lifts = frozenset(f["value"] for f in facts if f["key"] == "active_trial")
+        cand = shorten_session(
+            movements, SHORT_WINDOW_MIN, benchmark=benchmark, assigned=trial_lifts
+        )
+        if cand["status"] == "feasible" and cand["validated"] and minutes > SHORT_WINDOW_MIN:
+            short = {
+                "minutes": SHORT_WINDOW_MIN,
+                "keeps": cand["items"],
+                "dropped": [d["name"] for d in cand["dropped"]],
+                "trimmed": cand["trimmed"],
+            }
+    record = {
+        "version": RECORD_VERSION,
+        "rule_version": RULE_VERSION,
+        "as_of": as_of,
+        "plan_date": plan_date.isoformat(),
+        "phase": phase,
+        "session_day": session_day,
+        "minutes_available": minutes,
+        "status": plan_status,
+        "facts": facts,
+        "reasons": reasons,
+        "protected": protected,
+        "optional": optional,
+        "short_variant": short,
+        "alternative": alternative,
+        "unknowns": unknowns or [],
+        "lab_refs": [],
+        "question_id": question_id,
+        "revision": revision,
+        "state_fingerprint": state_fp,
+        "schedule_fingerprint": schedule_fp,
+    }
+    record["answers"] = answers(record)
+    return record
+
+
+def answers(record: dict[str, Any]) -> dict[str, Any]:
+    """Why this / why not the other / what changed / what would change, from the record only."""
+    codes = [r["code"] for r in record["reasons"]]
+    alt = record.get("alternative")
+    would = ["gym time or the court calendar changes"]
+    if "gate_limit" in codes:
+        would.append("the morning recovery check clears the gate")
+    if "protect_court_slot" in codes:
+        would.append("the court commitment is moved or canceled")
+    return {
+        "why_this": codes,
+        "why_not_other": None
+        if not alt
+        else {"session_day": alt.get("session_day"), "reason_code": alt.get("reason_code")},
+        "what_changed": record.get("changes", []),
+        "what_would_change": would,
+    }
+
+
+def _stale(fact: dict[str, Any], as_of: str) -> bool:
+    try:
+        return (
+            date.fromisoformat(as_of) - date.fromisoformat(fact["as_of"])
+        ).days > STALE_FACT_DAYS
+    except (KeyError, ValueError):
+        return True
+
+
+def _template_text(record: dict[str, Any]) -> str:
+    if record["status"] != "eligible" or not record.get("session_day"):
+        word = "Rest" if record["status"] == "rest" else "No valid session"
+        return f"{word} today. No workout is generated for a day without a legal session."
+    facts = {f["key"]: f["value"] for f in record["facts"]}
+    ctx = {
+        "benchmark": facts.get("benchmark_first", ""),
+        "gate": facts.get("max_intensity", ""),
+        "minutes": record["minutes_available"],
+        "trial": facts.get("active_trial", ""),
+        "regions": " and ".join(facts.get("owed_regions", [])),
+    }
+    parts = [f"{record['session_day']} · {record['minutes_available']} minutes."]
+    for r in record["reasons"][:2]:
+        parts.append(REASON_TEXT[r["code"]].format(**ctx))
+    sv = record.get("short_variant")
+    if sv:
+        drop = ", ".join(sv["dropped"]) or "the last accessories"
+        parts.append(
+            f"If you're down to {sv['minutes']} minutes, use the shorter plan and leave out {drop}."
+        )
+    return " ".join(parts)
+
+
+def validate_draft(draft: dict[str, Any] | None, record: dict[str, Any]) -> list[str]:
+    """Reasons a model draft is rejected; an empty list means its connective copy may be shown."""
+    if not isinstance(draft, dict):
+        return ["no draft"]
+    errors: list[str] = []
+    known = {r["code"]: r for r in record["reasons"]}
+    fact_ids = {f["id"]: f for f in record["facts"]}
+    for rid in draft.get("reason_ids") or []:
+        if rid not in known:
+            errors.append(f"reason {rid!r} is not in the record")
+            continue
+        for fid in known[rid]["fact_ids"]:
+            if fid not in fact_ids:
+                errors.append(f"fact {fid!r} does not exist")
+            elif _stale(fact_ids[fid], record["as_of"]):
+                errors.append(f"fact {fid!r} is stale")
+    for fid in draft.get("fact_ids") or []:
+        if fid not in fact_ids:
+            errors.append(f"fact {fid!r} does not exist")
+    text = str(draft.get("connective") or "")
+    if len(text.split()) > CONNECTIVE_MAX_WORDS:
+        errors.append("connective copy is too long")
+    allowed = set(re.findall(r"\d+", _template_text(record)))
+    if set(re.findall(r"\d+", text)) - allowed:
+        errors.append("connective copy introduces a number the record does not hold")
+    low = f" {text.lower()} "
+    errors += [f"banned claim {w.strip()!r}" for w in BANNED if w in low]
+    for iso in re.findall(r"\d{4}-\d{2}-\d{2}", text):
+        if iso > record["as_of"]:
+            errors.append("copy refers to a date after the record's as-of date")
+    return errors
+
+
+def render(record: dict[str, Any], draft: dict[str, Any] | None = None) -> dict[str, Any]:
+    """First-screen copy: the template over the record, plus validated connective text if any."""
+    base = _template_text(record)
+    errors = validate_draft(draft, record) if draft is not None else []
+    use = draft is not None and not errors and bool(draft.get("connective"))
+    text = f"{base} {draft['connective'].strip()}" if use and draft else base
+    words = text.split()
+    if len(words) > FIRST_SCREEN_MAX_WORDS:
+        text = " ".join(words[:FIRST_SCREEN_MAX_WORDS])
+        errors.append("first screen was cut to the word limit")
+    return {
+        "text": text,
+        "source": "model" if use else "template",
+        "rejected": errors if draft is not None else [],
+    }
+
+
+def summary_lines(record: dict[str, Any] | None) -> list[str]:
+    """Short, non-sensitive lines for the planner context and the briefing."""
+    if not record:
+        return []
+    lines = [
+        f"DECISION ({record['plan_date']}): {record.get('session_day') or 'none'}, "
+        f"{record['minutes_available']} min, status {record['status']}."
+    ]
+    lines += [f"- reason: {r['code']}" for r in record["reasons"][:3]]
+    if record.get("unknowns"):
+        lines.append(f"- unknown: {', '.join(record['unknowns'])}")
+    return lines
+
+
+def next_day_row(week: dict[str, Any] | None, plan_date: date) -> dict[str, Any] | None:
+    """The availability row for the day after ``plan_date``, if the window holds it."""
+    if not week:
+        return None
+    want = (plan_date + timedelta(days=1)).isoformat()
+    return next((d for d in week["days"] if d["date"] == want), None)

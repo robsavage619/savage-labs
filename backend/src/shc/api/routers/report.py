@@ -278,14 +278,21 @@ def render_prompt(objective: dict) -> str:
 @router.get("/daily/report/prompt")
 async def daily_report_prompt() -> dict:
     """Return the single prompt that generates the whole daily report."""
+    from shc.periods import pacific_today
     from shc.training.autoregulation import current_objective
+    from shc.training.decision_build import stored
 
     conn = get_read_conn()
     try:
         objective = current_objective(conn)
+        found = stored(conn, pacific_today())
     finally:
         conn.close()
-    return {"prompt": render_prompt(objective), "objective": objective}
+    return {
+        "prompt": render_prompt(objective),
+        "objective": objective,
+        "decision": found[1] if found else None,
+    }
 
 
 class SectionIn(BaseModel):

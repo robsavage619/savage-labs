@@ -528,6 +528,13 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         lines.append("\n" + session_context_block(conn, gates, today))
     except Exception as _e:  # noqa: BLE001 — the validator still enforces it
         log.warning("session design context unavailable: %s", _e)
+    try:
+        from shc.training.decision import summary_lines
+        from shc.training.decision_build import preplan
+
+        lines.extend(["", *summary_lines(preplan(conn, today, state))])
+    except Exception as _e:  # noqa: BLE001 — the summary is additive context only
+        log.warning("decision summary unavailable: %s", _e)
 
     lines.append("\n## ⚠ LOAD PRESCRIPTION RULE (HARD CONSTRAINT)")
     lines.append(
@@ -2938,7 +2945,10 @@ def _floor_loggable_rpe(plan: dict[str, Any]) -> None:
 
 
 async def save_plan(
-    plan: dict[str, Any], source: str = "claude", target_date: date | None = None
+    plan: dict[str, Any],
+    source: str = "claude",
+    target_date: date | None = None,
+    decision: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Persist a validated plan for the target date (defaults to today).
 
@@ -2967,6 +2977,7 @@ async def save_plan(
             plan,
             source=source,
             objective_version=OBJECTIVE_VERSION,
+            decision=decision,
         )
     log.info("Saved workout plan for %s (source=%s)", today, source)
     return rev

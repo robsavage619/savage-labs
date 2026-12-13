@@ -35,13 +35,11 @@ from typing import Any
 import duckdb
 
 from shc.periods import monday_of, pacific_today
-from shc.training.mesocycle import SESSION_SET_TARGET
+from shc.training.session_order import DEFAULT_SESSION_MIN, session_sets
 
 log = logging.getLogger(__name__)
 
 SCHEDULE_VERSION = 1
-DEFAULT_SESSION_MIN = 75
-"""The existing session-time budget (``workout_planner.MAX_SESSION_MIN``)."""
 MIN_USEFUL_MIN = 20
 """Below this a gym window holds no validated session; the day is reported, not filled."""
 SHORT_SESSION_MIN = 45
@@ -50,12 +48,6 @@ FOUNDATIONAL = 3
 REGIONS = ("upper", "lower")
 _TOUCHES = {"upper": {"upper"}, "lower": {"lower"}, "full": {"upper", "lower"}}
 _ROTATION = ("Upper-A", "Lower-A", "Full Body")
-
-
-def session_sets(minutes: int | None) -> int:
-    """Set capacity of a window: the existing set target scaled by the existing time budget."""
-    mins = DEFAULT_SESSION_MIN if minutes is None else min(minutes, DEFAULT_SESSION_MIN)
-    return min(SESSION_SET_TARGET, mins * SESSION_SET_TARGET // DEFAULT_SESSION_MIN)
 
 
 @dataclass(frozen=True)
@@ -71,6 +63,7 @@ class Inputs:
     last_trained: tuple[date, frozenset[str]] | None = None
     existing_plans: dict[date, str] = field(default_factory=dict)
     held_anchor_days: frozenset[str] = frozenset()
+    trial_holds: tuple[tuple[str, str, str], ...] = ()
 
 
 def _region_gated(region: str, gates: dict[str, Any]) -> bool:
@@ -179,6 +172,46 @@ def _adjacency(sessions: list[dict[str, Any]], days: dict[date, dict[str, Any]])
     return n
 
 
+TRIAL_HOLD_PER_WEEK = 2
+"""An active per-session study keeps its outcome lift in place twice a week (selflab)."""
+
+
+def _covered(sessions: list[dict[str, Any]], region: str) -> int:
+    return sum(1 for s in sessions if region in _TOUCHES[s["region"]])
+
+
+def _protocol_misses(sessions: list[dict[str, Any]], inp: Inputs) -> int:
+    """Occurrences an active trial still needs that this side's sessions cannot supply."""
+    return sum(
+        max(0, min(TRIAL_HOLD_PER_WEEK, len(sessions)) - _covered(sessions, region))
+        for _, _, region in inp.trial_holds
+    )
+
+
+def _protocol_alerts(
+    sessions: list[dict[str, Any]], usable: int, inp: Inputs, wk: date
+) -> list[dict[str, Any]]:
+    """Protocol alerts for a trial the schedule cannot serve; the trial is never modified."""
+    out = []
+    for slug, exercise, region in inp.trial_holds:
+        need = TRIAL_HOLD_PER_WEEK
+        got = _covered(sessions, region)
+        if got < need:
+            out.append(
+                {
+                    "week_start": str(wk),
+                    "slug": slug,
+                    "exercise": exercise,
+                    "needed": need,
+                    "scheduled": got,
+                    "usable_slots": usable,
+                    "message": f"Protocol alert: {slug} needs {exercise} {need}x this week "
+                    f"and the schedule has {got}. The trial is unchanged; add a slot or end the study.",
+                }
+            )
+    return out
+
+
 def _rank(
     sessions: list[dict[str, Any]],
     owed: dict[str, dict[str, int]],
@@ -191,6 +224,7 @@ def _rank(
     order = [s["key"] for s in sorted(sessions, key=lambda s: s["date"]) if s["key"] in _ROTATION]
     pos = [_ROTATION.index(k) for k in order]
     return (
+        _protocol_misses(sessions, inp),
         len(inp.held_anchor_days - keys) if len(sessions) >= len(inp.held_anchor_days) else 0,
         short["priority"],
         short["other"],
@@ -286,11 +320,15 @@ def decide(inp: Inputs) -> dict[str, Any]:
     picked: dict[date, dict[str, Any]] = {}
     alternatives: list[dict[str, Any]] = []
     constraints: list[str] = []
+    protocol_alerts: list[dict[str, Any]] = []
     for wk, wslots in sorted(sides.items()):
         owed = inp.owed.get(wk, {})
         full = _side(wslots, owed, inp, days, confirmed_only=False)
         conf = _side(wslots, owed, inp, days, confirmed_only=True)
         picked[wk] = full
+        protocol_alerts += _protocol_alerts(
+            full["sessions"], sum(1 for s in wslots if s["usable"]), inp, wk
+        )
         sig = lambda r: [(str(s["date"]), s["key"], s["focus"]) for s in r["sessions"]]  # noqa: E731
         if sig(full) != sig(conf):
             alternatives.append(
@@ -374,9 +412,34 @@ def decide(inp: Inputs) -> dict[str, Any]:
         "alternatives": alternatives,
         "unplaceable": unplaceable,
         "constraints": constraints,
+        "protocol_alerts": protocol_alerts,
         "recovery_option": "rest or Active Recovery; no workout is fabricated for a day with no legal slot",
         "targets_provisional_after": str(monday_of(inp.today) + timedelta(days=7)),
     }
+
+
+def _trial_lifts(conn: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
+    """(slug, outcome lift) of active per-session studies, whose lift must stay in place."""
+    from shc.selflab import _outcome_exercise
+
+    out = []
+    for slug, metric in conn.execute(
+        "SELECT slug, outcome_metric FROM experiments "
+        "WHERE status = 'active' AND design = 'randomized_per_session'"
+    ).fetchall():
+        ex = _outcome_exercise(metric)
+        if ex:
+            out.append((str(slug), ex))
+    return out
+
+
+def _region_of(muscles: set[str]) -> str | None:
+    from shc.metrics import MUSCLE_TO_GROUP
+
+    groups = {MUSCLE_TO_GROUP.get(m) for m in muscles}
+    if "legs" in groups:
+        return "lower"
+    return "upper" if groups & {"push", "pull"} else None
 
 
 def _owed(rx: Any) -> dict[str, dict[str, int]]:
@@ -427,6 +490,18 @@ def build(
             [today, dates[-1]],
         ).fetchall()
     }
+    holds = []
+    try:
+        for slug, exercise in _trial_lifts(conn):
+            prim = conn.execute(
+                "SELECT muscle FROM exercise_muscle WHERE exercise_name = ? AND role = 'primary'",
+                [exercise],
+            ).fetchall()
+            region = _region_of({r[0] for r in prim})
+            if region:
+                holds.append((slug, exercise, region))
+    except duckdb.Error as exc:
+        log.debug("trial holds unavailable: %s", exc)
     return decide(
         Inputs(
             today=today,
@@ -438,6 +513,7 @@ def build(
             last_trained=_last_logged(conn, today),
             existing_plans={d: k for d, k in plans.items() if k},
             held_anchor_days=held,
+            trial_holds=tuple(sorted(holds)),
         )
     )
 

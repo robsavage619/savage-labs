@@ -404,6 +404,16 @@ def build_daily_context(conn) -> str:
     from shc.training.objective import objective_lines
 
     lines.append("\n" + "\n".join(objective_lines(current_objective(conn))))
+    try:
+        from shc.periods import pacific_today
+        from shc.training.decision import summary_lines
+        from shc.training.decision_build import stored
+
+        found = stored(conn, pacific_today())
+        if found:
+            lines.append("\n" + "\n".join(summary_lines(found[1])))
+    except Exception as exc:  # noqa: BLE001 — the decision summary is additive context
+        log.debug("decision summary unavailable for briefing: %s", exc)
 
     clinical = build_clinical_context(conn)
     if clinical:

@@ -4005,6 +4005,17 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
             except (GateViolation, ValueError) as again:
                 raise _final_plan_refusal(again, snapped) from again
             snapped = [s for s in snapped if s.exercise not in retried]
+        # Decision record for the plan as it will be stored: built from the final plan,
+        # never from model prose. A failure is reported, not hidden, and does not block.
+        decision: dict | None = None
+        decision_error: str | None = None
+        try:
+            from shc.training.decision_build import for_plan
+
+            decision = for_plan(conn, plan_date, body.plan, state)
+        except Exception as exc:  # noqa: BLE001 - the plan is valid without its record
+            log.exception("decision record failed for %s", plan_date)
+            decision_error = f"{type(exc).__name__}: {exc}"
     except GateViolation as exc:
         raise HTTPException(status_code=409, detail=f"Auto-regulation gate: {exc}") from exc
     except ValueError as exc:
@@ -4067,7 +4078,9 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
             ),
         )
 
-    revision = await save_plan(plan_with_meta, source=body.source, target_date=plan_date)
+    revision = await save_plan(
+        plan_with_meta, source=body.source, target_date=plan_date, decision=decision
+    )
     _WORKOUT_CACHE[plan_date_iso] = plan_with_meta
 
     from shc.training.execution import latest_delivery, set_delivery
@@ -4108,6 +4121,8 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
         "revision": revision["revision"],
         "delivery": delivery,
         "delivery_error": delivery_error,
+        "decision": decision,
+        "decision_error": decision_error,
         "plan_status": plan_status(
             plan_date,
             pacific_today(),
