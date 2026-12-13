@@ -25,6 +25,7 @@ from shc import (
     research_journal,
     schedules,
     shadow,
+    walking_views,
 )
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, write_ctx
@@ -534,3 +535,18 @@ async def journal_rebuild(body: JournalRebuildIn) -> dict:
             )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/walking/gait-after-court")
+def walking_gait_after_court(weeks: int = Query(52, ge=4, le=260)) -> dict:
+    return _read(lambda conn: walking_views.gait_after_court(conn, weeks=weeks))
+
+
+@router.get("/walking/hr-weekly")
+def walking_hr_weekly(weeks: int = Query(104, ge=4, le=520)) -> dict:
+    return _read(lambda conn: walking_views.walking_hr_weekly(conn, weeks=weeks))
+
+
+@router.get("/walking/movement-daily")
+def walking_movement_daily(weeks: int = Query(8, ge=2, le=52)) -> dict:
+    return _read(lambda conn: walking_views.movement_daily(conn, weeks=weeks))
