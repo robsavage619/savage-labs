@@ -54,7 +54,7 @@ fused every morning into one decision: train or not, how hard, and on what.
 </tr>
 </table>
 
-<img src="images/diagrams/numbers.svg" width="100%" alt="1,264 tests, 25 engine invariants, 121 migrations, 174 endpoints, 40k lines of backend" />
+<img src="images/diagrams/numbers.svg" width="100%" alt="1,950 tests, 27 engine invariants, 140 migrations, 225 endpoints, 55k lines of backend" />
 
 ---
 
@@ -91,6 +91,10 @@ The Lab is a handful of roles with separate jobs, and the separation carries the
 In its first real cycle, run by the single analyst the specialists later replaced, the lab proposed three studies and the methodologist rejected all three: a circular exposure, an outcome measured in the same recording as its cause, and an unadjusted confounder. Each rejection came with a design it would approve. The same cycle found two bugs in the feature store.
 
 A devil's advocate role exists to challenge a decisive result before it is believed, with its objections committed to the notebook before it sees the result. It is defined but has not yet been exercised on a real result.
+
+### The plan remembers what changed and why
+
+Each posted plan is stored as a revision with the reason it differs from the last one. Training availability is a record of its own: a weekday the subject usually trains is marked tentative until a gym time is known. The coach asks a question only when the answer would change the plan, under a weekly budget so it cannot nag. After a session, the Hevy log is matched to the plan and each lift is classed as done, partly done, swapped or skipped, with set counts per lift and a note only where stored data can verify it, such as a machine change. A cut review ranks lifts by whether strength held while weight fell, and says "unknown" when there is no basis to say. Walking speed and heart rate after court days feed the recovery and body views.
 
 ### Experiments that cannot move the engine by accident
 
@@ -201,11 +205,12 @@ Exercise selection ranked and rotated correctly, then emitted a name the logging
 
 | Layer | What it covers |
 |---|---|
-| [`ENGINE_INVARIANTS.md`](ENGINE_INVARIANTS.md) | The athlete-protection contract: 25 invariants, each traced to a real defect and enforced by an executable test |
+| [`ENGINE_INVARIANTS.md`](ENGINE_INVARIANTS.md) | The athlete-protection contract: 27 invariants, each traced to a real defect and enforced by an executable test |
 | `validate_plan()` | Schema plus deterministic gates. Rejects; never adjusts |
 | Reconciliation | Recomputes from raw rows instead of re-running the code it audits |
-| Migrations | 121, with view and data-integrity tests on the ones that change semantics |
-| Suite | 1,264 tests, 17.6k test lines against 39.6k lines of backend source |
+| Migrations | 140, with view and data-integrity tests on the ones that change semantics |
+| Suite | 1,950 tests, 27.6k test lines against 55k lines of backend source |
+| Coach evaluation | Twelve recorded cases run through the live engine code. All twelve still fail against it, each a strict expected failure that names what is missing, so a fix shows up as a flip, not silence |
 | Self-evaluation | Calibration and predictive validity, measured and published |
 | Research machinery | Planted-effect tests: the spec runner must recover a synthetic effect inside its interval, noise must never read as supported, and no estimate may see data after its own date |
 
@@ -218,6 +223,8 @@ The honest state of the system. Full list in [evaluation.md](docs/evaluation.md)
 - **ACWR is a monitoring frame, not an injury model.** Acute and chronic windows are uncoupled, but the evidence for ACWR thresholds predicting injury is contested ([Zouhal et al. 2021](https://doi.org/10.3389/fphys.2021.669687)), and the gates are only as good as that evidence.
 - **HRV is confounded** by personal factors and still carries 0.40 of the readiness composite.
 - **Two e1RM sources disagree** for the same lift, cause not yet understood.
+- **The newest layers have almost no live data.** Plan revisions, availability, coach questions and execution classes only started recording this month, so their output is untested on real weeks. Their tests use synthetic cases.
+- **The coach evaluation fails against the real engine.** All twelve cases disagree with it: some expect outputs the engine never produces, and some need database inputs a pure check cannot compute. The harness also cannot judge what the model-written plan says.
 - **The deload trigger is not personalized** and can return population defaults that look like fitted values.
 
 ---
@@ -253,4 +260,4 @@ Migrations apply on API start. The backend makes no model calls, so every metric
 
 <br />
 
-<div align="center"><sub>Built by Rob Savage · 607 commits since April 2026</sub></div>
+<div align="center"><sub>Built by Rob Savage · 778 commits since April 2026</sub></div>
