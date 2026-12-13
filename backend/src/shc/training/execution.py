@@ -200,6 +200,28 @@ def latest_delivery(conn: Any, plan_date: date | str) -> dict[str, Any] | None:
 # ── Plan to workout link ─────────────────────────────────────────────────────
 
 
+# ExecutionMatch.status vocabulary, served as plan.execution.match_status. A real link is
+# "matched" (read opener_status for matched / performed_later / substituted / skipped).
+# "no_session", "non_hevy", "no_plan" mean no link exists; "unknown" is served only when
+# the link could not be computed (never a guess).
+MATCH_STATUSES = (
+    "matched", "plan_after_start", "mismatch", "ambiguous", "empty_session",
+    "unreadable_plan", "no_plan", "no_session", "non_hevy", "unknown",
+)  # fmt: skip
+
+
+def match_fields(conn: Any, plan_date: date) -> dict[str, Any]:
+    """The additive ``plan.execution`` match fields; ``unknown`` when the link fails."""
+    try:
+        m = match_plan(conn, plan_date)
+    except (duckdb.Error, ValueError, KeyError, TypeError) as exc:
+        log.warning("match_plan failed for %s: %s", plan_date, exc)
+        return {"match_status": "unknown", "match_reason": f"link failed: {type(exc).__name__}",
+                "match_opener_status": "unknown"}  # fmt: skip
+    return {"match_status": m.status, "match_reason": m.reason,
+            "match_opener_status": m.opener_status}  # fmt: skip
+
+
 @dataclass
 class ExecutionMatch:
     """One plan date's link to one Hevy workout, or the reason there is none."""

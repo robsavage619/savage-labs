@@ -23,6 +23,16 @@ COOLDOWN_DAYS = 7
 PILOT_DEFAULT_DAYS = 14
 OUTCOMES = ("answered", "skipped", "dismissed")
 
+# subject_key vocabulary. The key names WHAT is asked, never when, so "do not ask
+# again" on it survives reloads and applies on every later day. Free-form movement
+# keys are lower-case and carry no clinical value; the UI must treat a key as opaque.
+#   rpe_missing            logged sets carry no RPE (habit question)
+#   measurement:<metric>   an adaptive measurement request, e.g. measurement:waist
+#   waist-tape             the weekly-review waist question
+#   <coach question key>   coach_questions.subject_key, e.g. "hack squat"
+SUBJECT_KEYS = ("rpe_missing", "waist-tape")
+SUBJECT_PREFIXES = ("measurement:",)
+
 
 class Refused(Exception):
     """A rule blocked the action; ``args[0]`` is the visible reason."""
@@ -135,6 +145,26 @@ def visible(conn: duckdb.DuckDBPyConnection, now: datetime, kind: str, subject_k
     ).fetchone():
         return True
     return bool(can_ask(conn, now, kind, subject_key)["allowed"])
+
+
+def current_ask(conn: duckdb.DuckDBPyConnection, now: datetime) -> dict[str, Any] | None:
+    """Today's open optional ask (shown, no outcome yet), or None. Read-only.
+
+    ``ask_id`` is the ``ask_log`` id and is stable until an outcome is recorded.
+    """
+    row = conn.execute(
+        "SELECT id, kind, subject_key, asked_at FROM ask_log "
+        "WHERE asked_on = ? AND NOT mandatory AND outcome IS NULL ORDER BY asked_at DESC LIMIT 1",
+        [local_date(now)],
+    ).fetchone()
+    if row is None:
+        return None
+    return {"ask_id": row[0], "kind": row[1], "subject_key": row[2], "asked_at": row[3].isoformat()}
+
+
+def opted_out(conn: duckdb.DuckDBPyConnection) -> list[str]:
+    """Subject keys Rob asked never to be asked again, sorted. Read-only."""
+    return [r[0] for r in conn.execute("SELECT subject_key FROM ask_optout ORDER BY 1").fetchall()]
 
 
 def log_shown(

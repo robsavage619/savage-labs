@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from shc.api.middleware import HostOriginMiddleware
 from shc.api.routers import (
     apple,
+    asks,
     auth,
     availability,
     block_experiments,
@@ -102,6 +103,7 @@ app.include_router(availability.router, prefix="/api")
 app.include_router(coach_questions.router, prefix="/api")
 app.include_router(weekly_review.router, prefix="/api")
 app.include_router(training_feedback.router, prefix="/api")
+app.include_router(asks.router, prefix="/api")
 
 
 @app.get("/healthz")
