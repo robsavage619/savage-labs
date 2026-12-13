@@ -1,0 +1,26 @@
+/* Coach questions timeline: scoped to .cq-*, Lab tokens only. No percent, no agent dialogue. */
+.cq { display: grid; gap: 14px; scroll-margin-top: 96px; min-width: 0; }
+.cq-lede { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-dim); max-width: 90ch; }
+.cq-group { display: grid; gap: 8px; min-width: 0; }
+.cq-gh { display: flex; gap: 10px; align-items: baseline; font: 600 10.5px var(--font-data); letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
+.cq-gh b { font: 600 15px var(--font-data); color: var(--text-primary); }
+.cq-list { display: grid; gap: 8px; margin: 0; padding: 0 0 0 14px; list-style: none; border-left: 1px solid var(--hairline-strong); }
+.cq-item { padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 6px; display: grid; gap: 6px; min-width: 0; position: relative; }
+.cq-item::before { content: ""; position: absolute; left: -19px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); }
+.cq-g-investigating .cq-item::before { background: var(--series-1); }
+.cq-g-input .cq-item::before { background: var(--neutral); }
+.cq-q { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-primary); overflow-wrap: anywhere; }
+.cq-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 11px var(--font-data); color: var(--text-dim); }
+.cq-tag { font: 600 10px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--series-3); }
+.cq-ans { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-dim); overflow-wrap: anywhere; }
+.cq-cmp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cq-cmp > div { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 4px; font-size: 13px; background: var(--bg); min-width: 0; overflow-wrap: anywhere; }
+.cq-cmp b { display: block; font: 600 10px var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 4px; }
+.cq-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.cq-act button { min-height: 44px; padding: 0 16px; }
+.cq-warn { margin: 0; font-size: 13px; color: var(--neutral); }
+.cq-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 600 11px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.cq-ans button:focus-visible, .cq-more summary:focus-visible, .cq a:focus-visible { outline: 2px solid var(--series-3); outline-offset: 2px; }
+.cq-more ol { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-dim); }
+@media (max-width: 520px) { .cq-cmp { grid-template-columns: minmax(0, 1fr); } .cq-list { padding-left: 10px; } .cq-item::before { left: -15px; } }
+@media (prefers-reduced-motion: reduce) { .cq * { transition: none !important; animation: none !important; } }

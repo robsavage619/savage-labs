@@ -26,11 +26,18 @@ const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Mat
 const kcal = (v: number) => Math.round(v).toLocaleString();
 
 const Skel = ({ h }: { h: number }) => <div className="ts-skeleton td-skel" style={{ height: h }} />;
-const Err = ({ what, e }: { what: string; e: unknown }) => (
-  <p className="td-err">
-    Couldn&apos;t load {what}: {String(e)}
-  </p>
-);
+/** A failed read, with one retry that re-asks every query currently in error. */
+function Err({ what, e }: { what: string; e: unknown }) {
+  const qc = useQueryClient();
+  return (
+    <p className="td-err" role="alert">
+      Couldn&apos;t load {what}: {String(e)}{" "}
+      <button type="button" className="btn btn-ghost" style={{ minHeight: 44 }} onClick={() => qc.refetchQueries({ predicate: (q) => q.state.status === "error" })}>
+        Retry
+      </button>
+    </p>
+  );
+}
 
 const useWeight = () => useQuery({ queryKey: ["body-trend"], queryFn: api.bodyTrend, staleTime: STALE });
 const useTape = () => useQuery({ queryKey: ["body-tape"], queryFn: api.tape, staleTime: STALE });
@@ -135,7 +142,7 @@ export function TheRead() {
   const burn = useBurn();
   const ph = usePhase();
   const { rows, today, error } = useReadings();
-  if (error || ph.isError) return <Err what="the body readings" e={error ?? ph.error} />;
+  if (error || ph.isError || burn.isError) return <Err what="the body readings" e={error ?? ph.error ?? burn.error} />;
   if (!rows || !today || !st.data || !burn.data || !ph.data) return <Skel h={520} />;
   const cut = ph.data.phase === "cut";
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
@@ -367,10 +374,11 @@ export function WeightRecord() {
   const q = useWeight();
   const st = useDailyState();
   const [ref, W] = useWidth(800);
-  if (q.isError || !q.data || !st.data)
+  const bad = [q, st].find((x) => x.isError);
+  if (bad || !q.data || !st.data)
     return (
       <div className="bo-chart" ref={ref}>
-        {q.isError ? <Err what="the weight record" e={q.error} /> : <Skel h={320} />}
+        {bad ? <Err what="the weight record" e={bad.error} /> : <Skel h={320} />}
       </div>
     );
   const today = st.data.as_of;
@@ -557,10 +565,11 @@ export function TapeProgress() {
   const q = useQuery({ queryKey: ["body-tape-history"], queryFn: api.tapeHistory, staleTime: STALE });
   const st = useDailyState();
   const [ref, W] = useWidth(1200);
-  if (q.isError || !q.data || !st.data)
+  const bad = [q, st].find((x) => x.isError);
+  if (bad || !q.data || !st.data)
     return (
       <div className="bo-chart" ref={ref}>
-        {q.isError ? <Err what="the tape history" e={q.error} /> : <Skel h={220} />}
+        {bad ? <Err what="the tape history" e={bad.error} /> : <Skel h={220} />}
       </div>
     );
   const today = st.data.as_of;

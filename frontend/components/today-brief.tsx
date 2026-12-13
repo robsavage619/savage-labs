@@ -12,8 +12,9 @@ import { useExplorer, type MetricKey } from "@/components/metric-explorer";
 import { ProgressionDrawer } from "@/components/progression-drawer";
 import { Markdown } from "@/components/ui/markdown";
 import { ObsidianSourceTag } from "@/components/obsidian-badge";
+import { GymView, ExerciseLabels } from "@/components/gym-view";
 import { AfterTraining } from "@/components/after-training";
-import { planDate, planHeading, SessionDecision, sendState, statusLabel, useHevyRecord, type ServedPlan } from "@/components/session-decision";
+import { GenerationNotice, planDate, planHeading, RestNotice, SessionDecision, useDecision, sendState, statusLabel, useHevyRecord, type ServedPlan } from "@/components/session-decision";
 
 /**
  * Today as a morning brief: the call and why, the overnight evidence against
@@ -503,7 +504,22 @@ function LiftSpark({ name, target }: { name: string; target?: number }) {
 
 const restLbl = (s?: number) => (s ? (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}s`) : "–");
 
-function ExRow({ ex, i, onPick }: { ex: WorkoutExercise; i: number; onPick: (n: string) => void }) {
+function RowLabels({ p, name }: { p: ServedPlan; name: string }) {
+  const d = useDecision(planDate(p), p.revision).data?.decision;
+  return <ExerciseLabels name={name} decision={d} />;
+}
+
+function GymMode({ p, exs }: { p: ServedPlan; exs: WorkoutExercise[] }) {
+  const d = useDecision(planDate(p), p.revision).data?.decision;
+  return (
+    <>
+      <GymView lifts={exs} decision={d} minutes={p.recommendation.estimated_duration_min} done={{}} />
+      <p className="sd-dim">Set progress is not available per lift yet, so this view always starts at set 1 of the first lift.</p>
+    </>
+  );
+}
+
+function ExRow({ ex, i, p, onPick }: { ex: WorkoutExercise; i: number; p: ServedPlan; onPick: (n: string) => void }) {
   const [cues, setCues] = useState(false);
   const timed = String(ex.reps).includes("min");
   const perHand = /dumbbell/i.test(ex.name);
@@ -512,6 +528,7 @@ function ExRow({ ex, i, onPick }: { ex: WorkoutExercise; i: number; onPick: (n: 
       <button className="td-ex-name no-tactile" onClick={() => onPick(ex.name)} title="Open this lift's progression">
         <span className="td-ex-i">{String(i + 1).padStart(2, "0")}</span>
         <b>{ex.name}</b>
+        <RowLabels p={p} name={ex.name} />
       </button>
       {timed ? <div className="td-spark"><span className="td-spark-note">conditioning, by effort</span></div> : <LiftSpark name={ex.name} target={ex.weight_lbs ?? undefined} />}
       <span className="td-ex-dose">
@@ -566,7 +583,8 @@ function SendControl({ p }: { p: ServedPlan }) {
   const qc = useQueryClient();
   const [push, setPush] = useState<Push>({ kind: "idle" });
   const { routine } = useHevyRecord(planDate(p));
-  const st = sendState(p, routine, push.kind === "err" ? "idle" : push.kind);
+  const dec = useDecision(planDate(p), p.revision);
+  const st = sendState(p, routine, push.kind === "err" ? "idle" : push.kind, dec.data?.decision.status);
   const reread = () => Promise.all([qc.refetchQueries({ queryKey: ["hevy-status"] }), qc.refetchQueries({ queryKey: ["workout-next"] })]);
 
   async function send() {
@@ -618,6 +636,8 @@ export function SessionSheet() {
   const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cycle, setCycle] = useState(0);
+  const [gym, setGym] = useState(false);
+  const [genErr, setGenErr] = useState<string | null>(null);
   if (q.isError) return <Err what="today's session" e={q.error} />;
   const p = q.data as ServedPlan | undefined;
   if (!p) return <Skel h={640} />;
@@ -627,20 +647,28 @@ export function SessionSheet() {
   const status = statusLabel(p);
   const exs = p.blocks.flatMap((b) => b.exercises);
 
-  async function discard() {
-    if (!confirm("Discard today's plan and regenerate from current readiness?")) return;
+  async function regenerate(deleteFirst: boolean) {
     setBusy(true);
+    setGenErr(null);
     try {
-      await api.workoutDelete();
-    } catch {
-      /* a 404 still means there is nothing to keep: regenerate */
-    }
-    try {
-      await qc.fetchQuery({ queryKey: ["workout-next"], queryFn: () => api.workoutNext(true) });
+      if (deleteFirst) {
+        try {
+          await api.workoutDelete();
+        } catch {
+          /* a 404 still means there is nothing to keep: regenerate */
+        }
+      }
+      await qc.fetchQuery({ queryKey: ["workout-next"], queryFn: () => api.workoutNext(true), staleTime: 0 });
+    } catch (e) {
+      setGenErr(e instanceof Error ? e.message : "generation failed");
+      void qc.refetchQueries({ queryKey: ["workout-next"] }).catch(() => undefined);
     } finally {
       setBusy(false);
       setCycle((c) => c + 1);
     }
+  }
+  function discard() {
+    if (confirm("Discard today's plan and regenerate from current readiness?")) void regenerate(true);
   }
 
   let n = 0;
@@ -655,13 +683,20 @@ export function SessionSheet() {
         </div>
         <div className="td-sheet-act">
           <SendControl key={cycle} p={p} />
+          <button className="btn btn-ghost" aria-pressed={gym} onClick={() => setGym((g) => !g)}>{gym ? "Full sheet" : "Gym view"}</button>
           <button className="btn btn-ghost" onClick={discard} disabled={busy || q.isFetching} title="Delete today's plan and regenerate">
             {busy ? "Rebuilding…" : "Discard"}
           </button>
         </div>
       </div>
+      <GenerationNotice p={p} localError={genErr} busy={busy} onRetry={() => void regenerate(false)} />
+      <RestNotice p={p} />
       <SessionDecision p={p} />
       {executed && <AfterTraining p={p} />}
+      {gym ? (
+        <GymMode p={p} exs={exs} />
+      ) : (
+        <>
       <div className="td-sheet-stats">
         <div>
           <b>{exs.length}</b>
@@ -698,11 +733,13 @@ export function SessionSheet() {
           <div key={b.label} className="td-ex-block">
             <span className="td-ex-blabel">{b.label.replace(/ - /g, " · ")}</span>
             {b.exercises.map((e) => (
-              <ExRow key={e.name} ex={e} i={n++} onPick={setPicked} />
+              <ExRow key={e.name} ex={e} i={n++} p={p} onPick={setPicked} />
             ))}
           </div>
         ))}
       </div>
+        </>
+      )}
       <div className="td-sheet-foot">
         <p>
           <span className="td-label">Cool-down</span> {p.cooldown || "None written"}

@@ -504,7 +504,8 @@ export function Lines({
   };
   const first = series[0];
   const firstIdx = first.y.findIndex((v) => v != null);
-  const area = series.length === 1 && !band ? `${path(first.y)}L${x(n - 1).toFixed(1)},${y(lo)}L${x(firstIdx).toFixed(1)},${y(lo)}Z` : null;
+  // A filled area would bridge missing points, so a series with gaps draws its line only.
+  const area = series.length === 1 && !band && !first.y.slice(firstIdx).includes(null) ? `${path(first.y)}L${x(n - 1).toFixed(1)},${y(lo)}L${x(firstIdx).toFixed(1)},${y(lo)}Z` : null;
   const bandPath = band
     ? band.map((b, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(b[1]).toFixed(1)}`).join("") +
       band.map((_, j) => band.length - 1 - j).map((i) => `L${x(i).toFixed(1)},${y(band[i][0]).toFixed(1)}`).join("") +

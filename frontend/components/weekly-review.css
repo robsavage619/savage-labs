@@ -23,3 +23,6 @@
 @media (max-width: 860px) { .wr-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 @media (max-width: 520px) { .wr { padding: 16px; } }
 @media (prefers-reduced-motion: reduce) { .wr * { transition: none !important; animation: none !important; } }
+.wr-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--hairline-strong); border-radius: 6px; font: 600 12px var(--font-data); letter-spacing: .06em; color: var(--series-3); text-decoration: none; }
+.wr-link:hover { background: var(--card-hover); }
+.wr-link:focus-visible { outline: 2px solid var(--series-3); outline-offset: 2px; }

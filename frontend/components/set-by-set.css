@@ -1,0 +1,46 @@
+/* Set by set: scoped to .sbs-*. Afterburn: cyan = session A, pink = session B, 6px panel corners. */
+.sbs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 22px; margin-top: 16px; }
+.sbs-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.sbs-head h3 { margin: 4px 0 0; font: 700 19px/1.2 var(--font-display); letter-spacing: -.025em; }
+.sbs-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sbs-pick label { display: grid; gap: 6px; min-width: 0; }
+.sbs-pick select { min-height: 44px; width: 100%; min-width: 0; padding: 0 12px; border-radius: 4px; border: 1px solid var(--hairline-strong); background: var(--bg); color: var(--text-primary); font: 500 13px var(--font-body); }
+.sbs-pick select:focus-visible, .sbs-run button:focus-visible { outline: 2px solid var(--series-3); outline-offset: 2px; }
+.sbs-key { display: flex; gap: 18px; flex-wrap: wrap; font: 600 11px var(--font-data); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.sbs-key i { display: inline-block; width: 10px; height: 8px; margin-right: 8px; vertical-align: 0; transform: skew(-16deg); }
+.sbs-a { background: var(--series-1); }
+.sbs-b { background: var(--series-2); }
+.sbs-sentence { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-primary); max-width: 90ch; }
+.sbs-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sbs-stat { border: 1px solid var(--hairline); border-radius: 6px; padding: 12px 14px; display: grid; gap: 4px; min-width: 0; background: var(--bg); }
+.sbs-stat:nth-child(1) { border-left: 3px solid var(--series-1); }
+.sbs-stat:nth-child(2) { border-left: 3px solid var(--series-2); }
+.sbs-stat b { font: 600 22px var(--font-data); font-variant-numeric: tabular-nums; }
+.sbs-stat span { font-size: 12px; color: var(--text-dim); }
+.sbs-chart { min-width: 0; max-width: 960px; }
+.sbs-chart svg { display: block; overflow: visible; }
+.sbs-bar-a { fill: var(--series-1); }
+.sbs-bar-b { fill: var(--series-2); }
+.sbs-val { font: 600 11px var(--font-data); fill: var(--text-primary); font-variant-numeric: tabular-nums; }
+.sbs-gap { font: 500 10px var(--font-data); fill: var(--text-dim); }
+.sbs-cap { margin: 0; font: 500 11px/1.5 var(--font-data); color: var(--text-dim); max-width: 100ch; }
+.sbs-rpe-a { font: 600 11px var(--font-data); fill: var(--series-1); font-variant-numeric: tabular-nums; }
+.sbs-rpe-b { font: 600 11px var(--font-data); fill: var(--series-2); font-variant-numeric: tabular-nums; }
+.sbs-table { width: 100%; border-collapse: collapse; font: 500 13px var(--font-data); font-variant-numeric: tabular-nums; }
+.sbs-table th, .sbs-table td { text-align: right; padding: 8px 10px; border-top: 1px solid var(--hairline); }
+.sbs-table th:first-child, .sbs-table td:first-child { text-align: left; }
+.sbs-table th { font: 600 10.5px var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); border-top: 0; }
+.sbs-scroll { overflow-x: auto; }
+.sbs-warn { margin: 0; padding: 12px 14px; border-radius: 6px; font-size: 13px; line-height: 1.5; color: var(--neutral); background: var(--neutral-soft); border: 1px solid color-mix(in oklch, var(--neutral) 35%, transparent); }
+.sbs-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.sbs details { border-top: 1px solid var(--hairline); padding-top: 12px; }
+.sbs summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 600 11px var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.sbs summary:focus-visible { outline: 2px solid var(--series-3); outline-offset: 2px; }
+.sbs details p { margin: 6px 0; font-size: 12px; line-height: 1.55; color: var(--text-dim); max-width: 100ch; }
+.sbs-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sbs-hist li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--hairline); border-radius: 6px; padding: 10px 14px; font: 500 13px var(--font-data); }
+.sbs-run button { min-height: 44px; }
+@media (max-width: 1000px) { .sbs-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .sbs { padding: 16px; } .sbs-pick { grid-template-columns: minmax(0, 1fr); } .sbs-head h3 { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .sbs * { transition: none !important; animation: none !important; } }
+.sbs .tr-err button { min-height: 44px; }

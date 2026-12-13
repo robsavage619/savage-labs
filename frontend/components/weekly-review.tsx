@@ -1,6 +1,7 @@
 "use client";
 
 import "./weekly-review.css";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
 // Types and fetch live here until wiring moves them into lib/api.ts (docs/audits/pc-p5-wiring.md).
@@ -61,6 +62,7 @@ export function WeeklyReview() {
       <div className={`wr-adjust wr-${d.adjustment.kind}`} role="note">
         <b>{d.adjustment.kind === "continue" ? "Proposed adjustment" : d.adjustment.kind === "review" ? "Review before changing anything" : "Worth a coach question"}</b>
         <p>{d.adjustment.text}</p>
+        {d.adjustment.kind === "ask_coach" && <Link className="wr-link" href="/lab#coach-questions">Open coach questions in the Lab</Link>}
         {d.adjustment.evidence.length > 0 && <ul>{d.adjustment.evidence.map((e) => <li key={e}>{e}</li>)}</ul>}
       </div>
       {d.data_gaps.length > 0 && (

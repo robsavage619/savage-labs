@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { api, type LabLane, type FeatureInfo, type NotebookEntry, type ResearchBelief, type ResearchHypothesis } from "@/lib/api";
 import { Fill, useWidth } from "@/components/kit";
 import { LabChallenges } from "@/components/lab-challenges";
+import { toImperial } from "@/lib/imperial";
 
 /**
  * The research floor: the Lab redrawn as a team at work. Forecast desk first
@@ -27,6 +28,19 @@ const useHyps = () => useQuery({ queryKey: ["research-hypotheses"], queryFn: api
 const useNotes = () => useQuery({ queryKey: ["research-notebook", 120], queryFn: () => api.researchNotebook(120), staleTime: STALE });
 
 const Skel = ({ h }: { h: number }) => <div className="ts-skeleton" style={{ height: h }} />;
+
+type Failable = { isError: boolean; error: unknown; refetch: () => unknown };
+/** The first failed query as a visible, retryable message; null when none failed. A failed read must never sit as a shimmer. */
+function failure(what: string, ...qs: Failable[]) {
+  const bad = qs.find((q) => q.isError);
+  if (!bad) return null;
+  return (
+    <p className="lf-quiet-outcomes" role="alert">
+      <b>{what} failed to load:</b> {String(bad.error)}{" "}
+      <button type="button" className="btn btn-ghost" style={{ minHeight: 44 }} onClick={() => void bad.refetch()}>Retry</button>
+    </p>
+  );
+}
 
 // ── Masthead and roster ─────────────────────────────────────────────────────
 
@@ -231,6 +245,8 @@ export function ForecastDesk() {
         ))}
       </div>
     ) : null;
+  const fail = failure("The forecast", f, p);
+  if (fail) return fail;
   if (!f.data || !p.data) return <Skel h={420} />;
   const bt = f.data.backtest;
   if (!bt || bt.skill == null) {
@@ -416,10 +432,12 @@ function Lens({ b, ext }: { b: ResearchBelief; ext: number }) {
 
 export function BeliefLenses() {
   const q = useBeliefs();
+  const fail = failure("The belief lenses", q);
+  if (fail) return fail;
   if (!q.data) return <Skel h={260} />;
   // Most evidence first, then the clearest belief (posterior mean furthest from zero in SDs).
   const clarity = (b: { post_mean: number; post_sd: number }) => (b.post_sd ? Math.abs(b.post_mean) / b.post_sd : 0);
-  const rows = [...q.data].sort((a, b) => b.n_results - a.n_results || clarity(b) - clarity(a));
+  const rows = q.data.map(toImperial).sort((a, b) => b.n_results - a.n_results || clarity(b) - clarity(a));
   // Beliefs in the same unit share the widest of their scales, so their curves compare at a glance.
   const ext = new Map<string, number>();
   for (const b of rows) ext.set(b.unit ?? "", Math.max(ext.get(b.unit ?? "") ?? 0, b.scale));
@@ -492,6 +510,8 @@ function QuestionCard({ h }: { h: ResearchHypothesis }) {
 export function Pipeline() {
   const q = useHyps();
   const [stage, setStage] = useState<Stage | "all">("all");
+  const fail = failure("The question pipeline", q);
+  if (fail) return fail;
   if (!q.data) return <Skel h={300} />;
   const counts = Object.fromEntries(STAGES.map((s) => [s.key, q.data.filter((h) => stageOf(h) === s.key).length])) as Record<Stage, number>;
   const shown = q.data.filter((h) => (stage === "all" ? stageOf(h) !== "rejected" : stageOf(h) === stage)).sort((a, b) => STAGES.findIndex((s) => s.key === stageOf(a)) - STAGES.findIndex((s) => s.key === stageOf(b)));
@@ -557,6 +577,8 @@ export function Threads() {
       .sort((a, b) => lastSaid(b.entries).localeCompare(lastSaid(a.entries)))
       .slice(0, 4);
   }, [notes.data, hyps.data]);
+  const fail = failure("The threads", notes, hyps);
+  if (fail) return fail;
   if (!notes.data || !hyps.data) return <Skel h={320} />;
   return (
     <div className="lf-threads">
@@ -598,6 +620,8 @@ export function Threads() {
 
 export function Misses() {
   const q = useQuery({ queryKey: ["research-misses", HRV], queryFn: () => api.researchMisses(), staleTime: STALE });
+  const fail = failure("The misses", q);
+  if (fail) return fail;
   if (!q.data) return <Skel h={300} />;
   const wd = q.data.by_weekday ?? [];
   const worst = (q.data.worst_mornings ?? []).slice(0, 6);
@@ -671,6 +695,8 @@ export function Misses() {
 export function Coverage() {
   const q = useQuery({ queryKey: ["research-features"], queryFn: api.researchFeatures, staleTime: STALE });
   const [ref, W] = useWidth(900);
+  const fail = failure("The data coverage", q);
+  if (fail) return fail;
   if (!q.data) return <Skel h={300} />;
   const rows = q.data.filter((f) => f.first && !f.name.startsWith("journal:") && f.name !== "weekend").sort((a, b) => a.first!.localeCompare(b.first!));
   const t0 = new Date("2014-01-01").getTime();
@@ -796,7 +822,8 @@ function LaneBody({ lane }: { lane: LabLane }) {
 /** The three cadences, each with its one running study and the approved queue. */
 export function LaneBoard() {
   const q = useQuery({ queryKey: ["lab-lanes"], queryFn: api.labLanes, staleTime: STALE });
-  if (q.isError) return <p className="lf-quiet-outcomes" role="alert"><b>Lane view failed to load:</b> {String(q.error)}</p>;
+  const fail = failure("The lane view", q);
+  if (fail) return fail;
   if (!q.data) return <Skel h={220} />;
   return (
     <>

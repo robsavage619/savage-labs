@@ -1,0 +1,27 @@
+/* Where the plan changes (planned vs performed by position): scoped to .xh-*, Afterburn tokens only. */
+.xh { display: grid; gap: 14px; min-width: 0; scroll-margin-top: 96px; }
+.xh-sentence { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-primary); max-width: 80ch; }
+.xh-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font: 500 11px var(--font-data); color: var(--text-dim); }
+.xh-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.xh-key { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.xh-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.xh-row { padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 6px; display: grid; gap: 8px; min-width: 0; }
+.xh-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.xh-pos { font: 600 11px var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); }
+.xh-name { margin: 0; font: 600 17px var(--font-display); color: var(--text-primary); overflow-wrap: anywhere; }
+.xh-bar { display: flex; height: 12px; gap: 2px; }
+.xh-seg { height: 100%; border-radius: 2px; min-width: 0; }
+.xh-seg.performed { background: var(--series-1); }
+.xh-seg.substituted { background: var(--series-3); }
+.xh-seg.omitted { background: var(--series-2); }
+.xh-seg.unknown { background: transparent; border: 1px dashed var(--text-muted); }
+.xh-counts { margin: 0; font: 500 12px/1.5 var(--font-data); color: var(--text-dim); overflow-wrap: anywhere; }
+.xh-flag { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.xh-flag a { color: var(--series-1); }
+.xh details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 600 11px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.xh details summary:focus-visible, .xh a:focus-visible { outline: 2px solid var(--series-3); outline-offset: 2px; }
+.xh-dates { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font: 500 12px var(--font-data); color: var(--text-dim); }
+.xh-dates li { display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 28px; align-items: center; overflow-wrap: anywhere; }
+.xh-method p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--text-dim); max-width: 90ch; }
+.xh button { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .xh * { transition: none !important; animation: none !important; } }

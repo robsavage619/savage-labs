@@ -6,6 +6,7 @@ import { EngineReportCard } from "@/components/engine-report-card";
 import { EngineStatusPanel } from "@/components/engine-status-panel";
 import { ScreenViews } from "@/components/insight-cards";
 import { GuideProvider, Panel, Section } from "@/components/kit";
+import { CoachQuestions } from "@/components/coach-questions";
 import { BeliefLenses, Coverage, LaneBoard, ForecastDesk, Masthead, Misses, Pipeline, Threads } from "@/components/lab-floor";
 import { EffectForest, HrvDrivers, PriorsShelf, ScorecardBullets, TrialProgress } from "@/components/lab-charts";
 import { CoverageAudit } from "@/components/lab-coverage";
@@ -87,6 +88,7 @@ export default function LabPage() {
               </Block>
               <Block id="questions" explain={<PipelineExplain />} n="04" kicker="Pipeline" title="Questions in flight">
                 <Pipeline />
+                <CoachQuestions />
               </Block>
               <Block id="notebook" explain={<NotebookExplain />} n="05" kicker="Notebook" title="The team's conversation" lede="Proposals, blind reviews, explorations and results, as the agents wrote them.">
                 <Threads />

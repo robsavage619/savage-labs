@@ -29,6 +29,8 @@ export interface PlanMeta {
   session_day?: string | null;
   revision?: number | null;
   delivery_status?: string | null;
+  /** Set by the server when the last generation attempt failed; the plan above is then the retained prior revision. */
+  generation?: { status: "ok" | "failed"; error?: string | null; failed_at?: string | null } | null;
 }
 export type ServedPlan = WorkoutPlan & PlanMeta;
 
@@ -91,7 +93,9 @@ export interface SendState {
 }
 
 /** Whether the Send action is allowed, from server fields only. */
-export function sendState(p: ServedPlan, record: { pushed_at: string } | null, local: "idle" | "pushing" | "uncertain" | "rechecked" | "ok"): SendState {
+export function sendState(p: ServedPlan, record: { pushed_at: string } | null, local: "idle" | "pushing" | "uncertain" | "rechecked" | "ok", decisionStatus?: string): SendState {
+  if (p.recommendation.intensity === "rest" || decisionStatus === "rest" || decisionStatus === "unavailable")
+    return { kind: "blocked", button: decisionStatus === "unavailable" ? "Unavailable" : "Rest day", note: "No lift is sent on a rest or blocked day, and nothing here overrides that." };
   const delivered = p.delivery_status === "delivered" || record != null || local === "ok";
   if (p.plan_status === "executed") return { kind: "blocked", button: "Trained", note: "Already trained: sending would re-prescribe pre-session loads." };
   if (p.plan_status === "prior_date") return { kind: "blocked", button: "Prior plan", note: "This is a prior day's plan, shown as history. It cannot be sent." };
@@ -131,7 +135,7 @@ interface Preview {
   changed: { date: string; was: string | null; proposed: Decision; provisional: boolean; reasons: string[] }[];
 }
 
-const useDecision = (date: string, revision?: number | null) =>
+export const useDecision = (date: string, revision?: number | null) =>
   useQuery({
     queryKey: ["decision", date, revision ?? "latest"],
     queryFn: () => get<DecisionResp>(`/api/training/decisions/${date}${revision ? `?revision=${revision}` : ""}`),
@@ -270,6 +274,37 @@ export function SessionDecision({ p }: { p: ServedPlan }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Rest or blocked: the reason from the server, and the fact that nothing can be sent. */
+export function RestNotice({ p }: { p: ServedPlan }) {
+  const decisionStatus = useDecision(planDate(p), p.revision).data?.decision.status;
+  if (p.recommendation.intensity !== "rest" && decisionStatus !== "rest" && decisionStatus !== "unavailable") return null;
+  const why = p.recommendation.summary ?? p.readiness_summary ?? "The server marked this day as rest.";
+  return (
+    <div className="sd-notice rest" role="note">
+      <b>{decisionStatus === "unavailable" ? "Blocked · no session" : "Rest day · nothing to send"}</b>
+      <p>{why}</p>
+      {p.cooldown && <p className="sd-dim">Written with the plan: {p.cooldown}</p>}
+    </div>
+  );
+}
+
+/** Generation failed: the plan on screen is the retained prior revision, with its own eligibility. Retry is generation only, never delivery. */
+export function GenerationNotice({ p, localError, busy, onRetry }: { p: ServedPlan; localError: string | null; busy: boolean; onRetry: () => void }) {
+  const failed = p.generation?.status === "failed" || localError != null;
+  if (!failed) return null;
+  const err = localError ?? p.generation?.error ?? null;
+  const send = sendState(p, null, "idle");
+  return (
+    <div className="sd-notice gen" role="alert">
+      <b>Plan generation failed</b>
+      <p>
+        {err ? `${err}. ` : ""}Showing the retained {p.revision ? `revision ${p.revision}` : "prior plan"} for {fmtDay(planDate(p))}, which is {send.kind === "blocked" ? `not sendable (${send.button.toLowerCase()})` : send.kind === "delivered" ? "already in Hevy" : "still the accepted plan"}. Delivery is unaffected.
+      </p>
+      <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={busy}>{busy ? "Retrying…" : "Retry generation"}</button>
     </div>
   );
 }

@@ -24,7 +24,7 @@ export interface Surface {
 
 export const SURFACES: readonly Surface[] = [
   { id: "today", route: "/", label: "Today", purpose: "What to train, and log it" },
-  { id: "training", route: "/training", label: "Training", purpose: "Am I growing, muscle by muscle" },
+  { id: "training", route: "/training", label: "Training", purpose: "Muscle by muscle: sets, lifts, and retention" },
   { id: "recovery", route: "/recovery", label: "Recovery", purpose: "Am I absorbing the work" },
   { id: "body", route: "/body", label: "Body", purpose: "Composition, energy out, slow signals, clinical record" },
   { id: "healthspan", route: "/healthspan", label: "Healthspan", purpose: "Markers, cited targets, next re-test" },
@@ -65,9 +65,14 @@ export const SECTIONS: readonly Section[] = [
   { id: "aerobic-base", label: "Aerobic base", surface: "recovery", keywords: ["zone 2", "z2", "z3", "aerobic", "180"] },
   { id: "plan", label: "The session to do", surface: "training", keywords: ["workout", "plan", "lifts", "today"] },
   { id: "rotation", label: "The rotation", surface: "training", keywords: ["swap", "swapped in", "menu", "held", "plateau", "exercise selection"] },
+  { id: "schedule", label: "Schedule inputs", surface: "training", keywords: ["availability", "gym time", "court commitment", "next seven days", "unavailable", "week plan"] },
+  { id: "proposed-changes", label: "Proposed schedule changes", surface: "training", keywords: ["proposal", "schedule change", "swap", "changed sessions", "not saved", "preview"] },
+  { id: "cut-review", label: "Cut review", surface: "training", keywords: ["performance cut", "retention", "strength held", "weight trend", "waist", "conditioning", "court minutes"] },
   { id: "volume", label: "Sets against target", surface: "training", keywords: ["mev", "mav", "mrv", "sets", "muscle", "landmarks", "volume", "per-muscle", "biceps", "glutes"] },
-  { id: "court", label: "What the court costs", surface: "training", keywords: ["pickleball", "court", "glutes", "leg gate"] },
+  { id: "court", label: "Court time and glute training", surface: "training", keywords: ["pickleball", "court", "glutes", "leg gate"] },
   { id: "lifts", label: "Strength", surface: "training", keywords: ["e1rm", "progressing", "stalled", "sliding", "strength", "working weights"] },
+  { id: "set-by-set", label: "Set by set", surface: "training", keywords: ["sets", "reps", "rpe", "later sets", "compare sessions", "set order", "fatigue"] },
+  { id: "execution-history", label: "Where the plan changes", surface: "training", keywords: ["planned vs performed", "substituted", "omitted", "skipped", "adherence", "position", "swap"] },
   { id: "hrv", label: "HRV vs baseline", surface: "recovery", keywords: ["hrv", "heart rate variability", "band", "nervous system"] },
   { id: "rhr", label: "Resting heart rate", surface: "recovery", keywords: ["rhr", "resting", "heart rate"] },
   { id: "recovery", label: "Recovery score", surface: "recovery", keywords: ["whoop", "green", "red", "score"] },
@@ -77,6 +82,8 @@ export const SECTIONS: readonly Section[] = [
   { id: "spo2", label: "Overnight oxygen", surface: "recovery", keywords: ["spo2", "oxygen", "airway", "vitals"] },
   { id: "patterns", label: "Best and worst days", surface: "recovery", keywords: ["day of week", "weekday", "patterns"] },
   { id: "recovery-trend", label: "Green, yellow, red", surface: "recovery", keywords: ["distribution", "share", "all time"] },
+  { id: "walking-court", label: "Walking after court days", surface: "recovery", keywords: ["gait", "walking speed", "step length", "double support", "asymmetry", "pickleball", "day after"] },
+  { id: "walking-hr", label: "Walking heart rate over time", surface: "recovery", keywords: ["walking heart rate", "walking speed", "six minute walk", "hr recovery"] },
 
   // ── Body ─────────────────────────────────────────────────────────────────
   { id: "ledger", label: "Body readings", surface: "body", keywords: ["stale", "weigh-in", "last reading", "overdue", "food log"] },
@@ -85,6 +92,7 @@ export const SECTIONS: readonly Section[] = [
   { id: "log", label: "Log weight and tape", surface: "body", keywords: ["waist", "tape", "girth", "inches", "weigh in"] },
   { id: "tape", label: "Tape progress", surface: "body", keywords: ["arms", "biceps", "hips", "waist", "thigh", "legs", "chest", "girth", "measurements", "progress"] },
   { id: "slow-signals", label: "Six months of slow signals", surface: "body", keywords: ["vo2", "steps", "rhr", "resting", "spo2", "oxygen", "breathing", "apnea", "neat"] },
+  { id: "movement", label: "Movement outside logged activity", surface: "body", keywords: ["steps", "neat", "everyday movement", "activity minutes", "weekday"] },
   { id: "clinical", label: "Clinical record", surface: "body", keywords: ["labs", "meds", "conditions", "bloodwork", "risk"] },
 
   // ── Healthspan ───────────────────────────────────────────────────────────
@@ -95,6 +103,7 @@ export const SECTIONS: readonly Section[] = [
   { id: "forecast", label: "Forecast desk", surface: "lab", keywords: ["forecast", "predict", "skill", "tomorrow", "bet"] },
   { id: "beliefs", label: "Belief ledger", surface: "lab", keywords: ["beliefs", "prior", "posterior", "what we know", "research team"] },
   { id: "questions", label: "Questions in flight", surface: "lab", keywords: ["hypotheses", "questions", "pipeline", "review"] },
+  { id: "coach-questions", label: "Coach questions", surface: "lab", keywords: ["coach", "question", "specialist", "needs your input", "proposal", "queued", "inconclusive", "ready for review"] },
   { id: "notebook", label: "Team conversation", surface: "lab", keywords: ["notebook", "threads", "agents", "methodologist", "analyst"] },
   { id: "misses", label: "Where the lab is wrong", surface: "lab", keywords: ["misses", "errors", "residuals", "weekday", "sunday"] },
   { id: "coverage", label: "What the team can see", surface: "lab", keywords: ["data", "coverage", "streams", "stale"] },
@@ -105,11 +114,20 @@ export const SECTIONS: readonly Section[] = [
   { id: "engine-bullets", label: "Engine scorecard", surface: "lab", keywords: ["adherence", "load accuracy", "skill"] },
   { id: "priors", label: "Proven priors", surface: "lab", keywords: ["confirmed", "proven", "actuation"] },
   { id: "trials", label: "Trials", surface: "lab", keywords: ["n-of-1", "experiments", "studies", "arms"] },
-  { id: "findings", label: "Findings", surface: "lab", keywords: ["hypotheses", "confirmed", "refuted", "vault"] },
   { id: "engine", label: "Engine self-assessment", surface: "lab", keywords: ["accuracy", "fitted", "landmarks", "deload trigger"] },
   { id: "signals", label: "Clinical research signals", surface: "lab", keywords: ["sri", "allostatic", "lnrmssd"] },
   { id: "autonomic", label: "Autonomic load", surface: "lab", keywords: ["stress", "behavior impact"] },
-  { id: "suggested", label: "Suggested studies", surface: "lab", keywords: ["suggest", "new trial", "shortlist"] },
+  { id: "lanes", label: "Studies running now", surface: "lab", keywords: ["lanes", "cadence", "live study", "approved", "daily", "monthly"] },
+  { id: "views", label: "Which screens you open", surface: "lab", keywords: ["opens", "usage", "unused", "delete", "30 days", "surfaces"] },
+  { id: "coverage-audit", label: "What the data can support", surface: "lab", keywords: ["sessions count", "excluded", "eligible", "data quality", "audit", "why"] },
+  { id: "history", label: "Biological time travel", surface: "lab", keywords: ["compare periods", "time travel", "then and now", "thin data", "history", "period"] },
+  { id: "director", label: "Research Director", surface: "lab", keywords: ["next question", "what to ask", "blocked designs", "parked", "draft request", "suggested"] },
+  { id: "healthspan-review", label: "Healthspan observatory", surface: "lab", keywords: ["markers", "sources", "retest", "due", "labs", "longevity"] },
+  { id: "pickleball-lab", label: "Pickleball lab", surface: "lab", keywords: ["court load", "pickleball", "dupr", "matches", "sessions", "workload"] },
+  { id: "measure", label: "Adaptive measurement", surface: "lab", keywords: ["pre-lift question", "leg tiredness", "feasibility", "prompt", "request", "answers"] },
+  { id: "evidence-graph", label: "Evidence graph", surface: "lab", keywords: ["reviewed findings", "links", "strength", "challenges", "sources", "claims"] },
+  { id: "conference", label: "Weekly conference", surface: "lab", keywords: ["weekly", "what the lab did", "statements", "sources", "monday", "summary"] },
+  { id: "journal", label: "Scientific journal", surface: "lab", keywords: ["quarter", "edition", "print", "write-up", "learned", "report"] },
 ] as const;
 
 export function sectionsFor(surface: SurfaceId): Section[] {

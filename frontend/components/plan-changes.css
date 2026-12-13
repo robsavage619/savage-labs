@@ -1,0 +1,34 @@
+/* Where the plan changes: scoped to .wpc-*, Afterburn tokens only. Cyan = proposal, silver = current. */
+.wpc { display: grid; gap: 14px; min-width: 0; scroll-margin-top: 96px; }
+.wpc-lede { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-dim); max-width: 90ch; }
+.wpc-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1px solid var(--series-1); border-radius: 4px; font: 600 10px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--series-1); }
+.wpc-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wpc-cell { padding: 8px 6px; border: 1px solid var(--hairline); border-radius: 4px; display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.wpc-cell.is-changed { border-color: var(--series-1); }
+.wpc-wd { font: 600 10px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.wpc-dn { font: 600 15px var(--font-data); color: var(--text-primary); }
+.wpc-mark { font: 600 10px var(--font-data); letter-spacing: .08em; color: var(--text-faint); }
+.is-changed .wpc-mark { color: var(--series-1); }
+.wpc-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.wpc-row { padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 6px; display: grid; gap: 10px; min-width: 0; }
+.wpc-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+.wpc-day { margin: 0; font: 600 19px var(--font-display); color: var(--text-primary); }
+.wpc-cmp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wpc-side { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 4px; background: var(--bg); min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--text-primary); }
+.wpc-side.is-proposed { border-color: var(--series-1); }
+.wpc-side b { display: block; margin-bottom: 4px; font: 600 10px var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); }
+.wpc-side.is-proposed b { color: var(--series-1); }
+.wpc-none { color: var(--text-dim); }
+.wpc-win { display: grid; gap: 4px; }
+.wpc-win-t { font: 500 12px var(--font-data); color: var(--text-dim); overflow-wrap: anywhere; }
+.wpc-track { height: 8px; border-radius: 2px; background: var(--hairline); overflow: hidden; }
+.wpc-fill { height: 100%; background: var(--series-1); }
+.wpc-why, .wpc-unc { margin: 0; padding-left: 18px; list-style: disc; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+.wpc-unc { color: var(--text-muted); }
+.wpc-sub { margin: 0; font: 600 10px var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); }
+.wpc-method summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 600 11px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.wpc-method summary:focus-visible, .wpc button:focus-visible { outline: 2px solid var(--series-3); outline-offset: 2px; }
+.wpc-method p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--text-dim); max-width: 90ch; }
+.wpc button { min-height: 44px; }
+@media (max-width: 520px) { .wpc-cmp { grid-template-columns: minmax(0, 1fr); } .wpc-cell { padding: 6px 4px; } }
+@media (prefers-reduced-motion: reduce) { .wpc * { transition: none !important; animation: none !important; } }

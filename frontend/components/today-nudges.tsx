@@ -20,9 +20,15 @@ const TONE = ["", "clear", "soft", "hard"];
 
 const WHERE: Record<string, string> = { scale: "/body#composition", tape: "/body#composition" };
 
+/** On Today the one failure presentation is the data status above; a nudge never vanishes silently. */
+function Unavailable({ what }: { what: string }) {
+  return <p className="td-err">Unavailable: {what}. Details are in the data status above.</p>;
+}
+
 /** What the Feb 1 growth review still needs. Stays up until every item is current. */
 export function MeasurementsDue() {
-  const { data } = useQuery({ queryKey: ["measurements-due"], queryFn: api.measurementsDue });
+  const { data, isError } = useQuery({ queryKey: ["measurements-due"], queryFn: api.measurementsDue });
+  if (isError && !data) return <Unavailable what="the measurements due" />;
   const due = data?.items.filter((i) => i.due) ?? [];
   if (!data || !due.length || data.days_to_review < 0) return null;
   return (
@@ -51,6 +57,7 @@ export function PainTap() {
     mutationFn: (p: Record<string, number>) => api.checkinSubmit({ date: due.data?.date ?? undefined, joint_pain: p }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["pain-due"] }),
   });
+  if (due.isError && !due.data) return <Unavailable what="the joint-pain check" />;
   if (!due.data?.due) return null;
   const tap = (k: string) =>
     setPain((p) => {

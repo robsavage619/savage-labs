@@ -1,0 +1,43 @@
+/* Availability input row: scoped to .av-*, Training tokens only. Status is text, never color alone. */
+.av { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px; scroll-margin-top: 96px; }
+.av-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: end; }
+.av-head h3 { margin: 4px 0 0; font: 600 22px/1.15 var(--font-display); letter-spacing: -0.015em; }
+.av-head p { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--text-dim); max-width: 90ch; }
+.av-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.av-tools button, .av-act button { min-height: 44px; padding: 0 14px; }
+.av-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.av-day { display: grid; gap: 3px; justify-items: start; text-align: left; min-height: 64px; padding: 8px 6px; border-radius: 4px; border: 1px solid var(--hairline); background: var(--bg); color: var(--text-primary); position: relative; min-width: 0; }
+.av-day[aria-pressed="true"] { border-color: var(--series-3); background: var(--chart-band); }
+.av-day.monday { border-left: 3px solid var(--text-muted); }
+.av-day:focus-visible, .av-list-day:focus-visible { outline: 2px solid var(--series-3); outline-offset: 2px; }
+.av-wd { font: 600 10.5px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.av-dn { font: 600 15px var(--font-data); font-variant-numeric: tabular-nums; }
+.av-st { font: 500 10.5px var(--font-data); color: var(--text-dim); overflow-wrap: anywhere; }
+.av-short { display: none; }
+.av-sum { display: none; font: 500 11px var(--font-data); color: var(--text-dim); }
+.av-tag { font: 600 9.5px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--series-3); }
+.av-dirty { font: 600 9.5px var(--font-data); color: var(--text-muted); }
+.av-ed { padding: 14px; border: 1px solid var(--hairline); border-radius: 6px; display: grid; gap: 12px; min-width: 0; }
+.av-ed h4 { margin: 0; font: 600 16px var(--font-display); }
+.av-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.av-f { display: grid; gap: 6px; min-width: 0; }
+.av-f label { font: 600 11px var(--font-data); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.av-f input, .av-f select { min-height: 44px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--hairline-strong); background: var(--bg); color: var(--text-primary); font: 500 16px var(--font-data); min-width: 0; }
+.av-f input:focus-visible, .av-f select:focus-visible { outline: 2px solid var(--series-3); outline-offset: 1px; }
+.av-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.av-quick button { min-height: 44px; padding: 0 12px; font-size: 12px; }
+.av-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-dim); max-width: 100ch; }
+.av-cmp { margin: 0; padding: 10px 12px; border-radius: 4px; font-size: 13px; line-height: 1.5; color: var(--neutral); background: var(--neutral-soft); border: 1px solid color-mix(in oklch, var(--neutral) 35%, transparent); }
+.av-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.av-slot { padding: 12px 14px; border: 1px dashed var(--hairline-strong); border-radius: 6px; }
+.av-slot b { display: block; font: 600 10.5px var(--font-data); letter-spacing: .14em; text-transform: uppercase; color: var(--text-faint); }
+.av-slot p { margin: 4px 0 0; font-size: 13px; color: var(--text-dim); }
+.av-list { display: grid; gap: 10px; }
+.av-list-day { border: 1px solid var(--hairline); border-radius: 6px; padding: 14px; display: grid; gap: 10px; }
+.av-list .av-f input, .av-list .av-f select { font-size: 18px; }
+@media (min-width: 900px) { .av-short { display: none; }
+.av-sum { display: block; } .av-day { padding: 10px; } .av-row { gap: 8px; } }
+@media (max-width: 640px) { .av-long { display: none; } .av-short { display: inline; } }
+@media (max-width: 520px) { .av { padding: 16px; } .av-day { padding: 6px 4px; } .av-st { font-size: 9.5px; } }
+@media (prefers-reduced-motion: reduce) { .av * { transition: none !important; animation: none !important; } }
+.av .tr-err button { min-height: 44px; }

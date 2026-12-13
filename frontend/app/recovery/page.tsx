@@ -22,6 +22,7 @@ import {
 import { PickleballHrCost } from "@/components/insight-cards";
 import { SurfaceShell } from "@/components/surface-shell";
 import { WeekCard } from "@/components/week-card";
+import { GaitAfterCourtView, WalkingHrView } from "@/components/walking-views";
 
 /**
  * RECOVERY: am I absorbing the work?
@@ -275,6 +276,37 @@ export default function RecoveryPage() {
               }}
             >
               <PickleballHrCost />
+            </Panel>
+          </Section>
+
+          <Section n="08" title="Walking">
+            <Panel
+              id="walking-court"
+              span={2}
+              title="Walking after court days"
+              question="Your everyday walking the day before and the days after a court date."
+              guide={{
+                what: "Apple's walking speed, step length, double support and asymmetry, as each day's median, beside the dates WHOOP recorded pickleball.",
+                read: "The cyan line is the weekly median; dashed lines mark weeks with court. In the interval plot each row is a diamond for the median and a violet bar for the middle half of values: cyan is all dates, pink is only dates with no other court within 2 days. The table gives the day before, the day after and two days after, with how many dates each holds.",
+                why: "A change in how you walk after court is easy to miss in a single number.",
+                ctx: "These are dates that overlap, not matched walks. Court days often run back to back and lifting days overlap, so no difference here is caused by court.",
+              }}
+            >
+              <GaitAfterCourtView />
+            </Panel>
+            <Panel
+              id="walking-hr"
+              span={2}
+              title="Walking heart rate over time"
+              question="Apple's walking heart rate by week, with walking speed drawn beside it."
+              guide={{
+                what: "Apple's daily average heart rate while walking, as a weekly median, and walking speed as its own series on the same weeks.",
+                read: "Read the two lines separately: walking heart rate is cyan, walking speed is pink. The table counts the days behind each week and the days that have both.",
+                why: "A slow drift in everyday walking heart rate is one more read on aerobic condition, free of any test.",
+                ctx: "It is not a fixed-workload test and is never divided by speed. The six-minute walk and heart-rate recovery tests are historical and stay out of coaching.",
+              }}
+            >
+              <WalkingHrView />
             </Panel>
           </Section>
         </div>

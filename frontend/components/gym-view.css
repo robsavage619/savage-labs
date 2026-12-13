@@ -1,0 +1,29 @@
+/* Gym view, scoped to .gv*. Afterburn: 6px corners, data font figures, 44px+ targets, no new tokens. */
+.gv { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--hairline); border-top-color: var(--hairline-strong); border-radius: 6px; background: var(--card); min-width: 0; }
+.gv-top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; justify-content: space-between; font: 600 12px/1.3 var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.gv-name { margin: 0; font: 800 italic clamp(28px, 5.2vw, 46px)/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.gv-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.gv-big b { font-weight: 700; font-size: clamp(64px, 14vw, 132px); line-height: .95; color: var(--series-1); }
+.gv-big i { font-style: normal; font-size: clamp(24px, 4vw, 40px); color: var(--text-dim); }
+.gv-big span { font-size: clamp(20px, 3.4vw, 32px); color: var(--text-dim); }
+.gv-big .gv-rpe { color: var(--foreground, #fff); font-weight: 700; }
+.gv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.gv-fact { padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--bg); min-height: 64px; }
+.gv-fact small { display: block; font: 600 11px/1.2 var(--font-data); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.gv-fact b { display: block; margin-top: 4px; font: 700 clamp(24px, 4vw, 34px)/1.1 var(--font-data); font-variant-numeric: tabular-nums; }
+.gv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gv-pips { display: flex; gap: 6px; }
+.gv-pip { width: 28px; height: 10px; border-radius: 2px; background: var(--hairline-strong); }
+.gv-pip.on { background: var(--series-1); }
+.gv-pip.now { background: var(--series-2); }
+.gv-empty { margin: 0; font-size: 18px; color: var(--text-dim); }
+.gv-note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-dim); max-width: 70ch; }
+.gv-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.gv-act .btn { min-height: 48px; min-width: 120px; font-size: 16px; }
+/* labels shared with the session sheet */
+.xl { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 8px; border: 1px solid var(--hairline-strong); border-radius: 3px; font: 600 11px/1.2 var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
+.xl.role-priority { border-color: var(--series-1); color: var(--series-1); }
+.xl.role-study { border-color: var(--series-3); color: var(--series-3); }
+.xl.ctx { border-style: dashed; color: var(--foreground, #fff); }
+@media (max-width: 560px) { .gv { padding: 14px; } .gv-pip { flex: 1; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .gv * { transition: none !important; animation: none !important; } }

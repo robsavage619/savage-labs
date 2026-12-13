@@ -39,7 +39,15 @@ export function EngineStatusPanel() {
     refetchInterval: 10 * 60_000,
   });
 
-  if (status.isLoading || status.isError || !status.data) return null;
+  if (status.isError)
+    return (
+      <div className="rounded-lg border border-[var(--hairline)] p-4 space-y-2" role="alert">
+        <Eyebrow>Engine self-assessment</Eyebrow>
+        <p className="text-[13px] text-[var(--text-muted)]">Couldn&apos;t load the engine self-assessment: {String(status.error)}</p>
+        <button type="button" className="btn btn-ghost" style={{ minHeight: 44 }} onClick={() => void status.refetch()}>Retry</button>
+      </div>
+    );
+  if (status.isLoading || !status.data) return null;
 
   const { prescription_accuracy, accuracy_history, deload_calibration, acwr_bands, volume_landmarks_fitted: personalLandmarks } =
     status.data;

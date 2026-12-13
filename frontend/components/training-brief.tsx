@@ -91,7 +91,7 @@ export function SessionBrief() {
   const st = useDailyState();
   if (plan.isError) return <Err what="today's session" e={plan.error} />;
   const p = plan.data as ServedPlan | undefined;
-  if (!p || !st.data) return <Skel h={620} />;
+  if (!p || (!st.data && !st.isError)) return <Skel h={620} />;
   const rot = rx.data ? rotationIndex(rx.data.exercise_science ?? {}) : new Map<string, Rot & { muscle: string }>();
   const lifts = new Map((brief.data?.lifts ?? []).map((l) => [l.exercise, l]));
   const exs = p.blocks.flatMap((b) => b.exercises);
@@ -100,7 +100,8 @@ export function SessionBrief() {
   const { head, rest } = planHeading(p);
   const status = statusLabel(p);
   const day = new Date(planDate(p) + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  const locks = [...st.data.gates.forbid_muscle_groups, ...st.data.gates.forbid_muscles];
+  const gates = st.data?.gates;
+  const locks = gates ? [...gates.forbid_muscle_groups, ...gates.forbid_muscles] : null;
   let i = 0;
   return (
     <div className="tr-mast">
@@ -135,11 +136,13 @@ export function SessionBrief() {
           <div className="tr-sess-locks">
             <span className="tr-label">Locked now</span>
             <span>
-              {locks.length === 0 ? (
+              {locks == null ? (
+                <i className="tr-chip soft">unavailable: today&apos;s state did not load</i>
+              ) : locks.length === 0 ? (
                 <i className="tr-chip clear">nothing</i>
               ) : (
                 locks.map((l) => (
-                  <i key={l} className="tr-chip soft" title={st.data!.gates.reasons.find((r) => r.startsWith(l))}>
+                  <i key={l} className="tr-chip soft" title={gates?.reasons.find((r) => r.startsWith(l))}>
                     {pretty(l)}
                   </i>
                 ))

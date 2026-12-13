@@ -21,3 +21,9 @@
 .sd-sr .td-note { margin-top: 4px; }
 .td-sheet-act .btn { min-height: 44px; }
 .td-sheet-head > div:first-child > span.sd-state { display: block; }
+.sd-notice { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border: 1px solid var(--hairline-strong); border-left: 3px solid var(--text-muted); border-radius: 6px; background: var(--bg); }
+.sd-notice b { font: 600 10.5px var(--font-data); letter-spacing: .14em; text-transform: uppercase; }
+.sd-notice p { margin: 0; font-size: 13px; line-height: 1.5; max-width: 90ch; }
+.sd-notice.gen { border-left-color: var(--negative); }
+.sd-notice.gen b { color: var(--negative); }
+.sd-notice .btn { min-height: 44px; }

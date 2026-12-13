@@ -6,6 +6,7 @@ import { ClinicalOverview } from "@/components/clinical-overview";
 import { SurfaceShell } from "@/components/surface-shell";
 import { EnergyOut, Fold, LogReading, SlowSignals, TapeProgress, TheRead, WeightRecord } from "@/components/body-brief";
 import { Block } from "@/components/today-brief";
+import { MovementDailyView } from "@/components/walking-views";
 
 /**
  * BODY: is my body changing the way I want, and can I even tell?
@@ -36,7 +37,10 @@ export default function BodyPage() {
         <Block id="slow-signals" n="05" title="Six months of the slow signals" sub="Resting heart rate, everyday movement, aerobic fitness and the airway overnight on one tape. A hatched stretch is a source that stopped reporting. Hover or drag across a day to read it.">
           <SlowSignals />
         </Block>
-        <Block n="06" title="The record" sub="The clinical record behind it all.">
+        <Block id="movement" n="06" title="Movement outside logged activity" sub="Daily steps (cyan) beside the minutes you logged as activity (pink), and like weekdays over complete weeks. Both charts start at zero, and a day with no step total is an open gap, not zero. Exact values are in the table. It is not a calorie count.">
+          <MovementDailyView />
+        </Block>
+        <Block n="07" title="The record" sub="The clinical record behind it all.">
           <Fold id="clinical" label="Clinical record" title="Conditions, labs, and what's overdue for a re-draw" sub="The full record runs long, so it opens on request.">
             <ClinicalOverview />
           </Fold>
