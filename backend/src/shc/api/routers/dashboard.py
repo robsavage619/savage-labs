@@ -4474,6 +4474,8 @@ def _with_execution(plan: dict, plan_date: str) -> dict:
     finally:
         conn.close()
     plan["plan_date"] = plan_date
+    plan["revision"] = delivery["revision"] if delivery else None
+    plan["delivery_status"] = delivery["delivery_status"] if delivery else None
     plan["plan_status"] = plan_status(
         date.fromisoformat(plan_date),
         pacific_today(),

@@ -45,6 +45,7 @@ def for_plan(
     minutes, source = _minutes(row)
     gates = state.get("gates", {})
     movements = movements_from_plan(conn, plan)
+    prior = stored(conn, plan_date)
     meso = active_mesocycle(conn, plan_date)
     sched = scheduled_session(conn, gates, plan_date, meso.started_on if meso else None)
     benchmark = sched.anchor if sched else None
@@ -66,6 +67,8 @@ def for_plan(
         plan_status=status,
         state_fp=fingerprint({k: gates.get(k) for k in sorted(gates) if k != "reasons"}),
         schedule_fp=fingerprint(row),
+        previous=prior[1] if prior else None,
+        revision=prior[0] + 1 if prior else 1,
     )
 
 

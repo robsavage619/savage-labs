@@ -147,8 +147,13 @@ def build_record(
     schedule_fp: str = "",
     revision: int | None = None,
     question_id: str | None = None,
+    previous: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compose the compact decision object; everything in it is data, never model output."""
+    """Compose the compact decision object; everything in it is data, never model output.
+
+    ``previous`` is the decision of the revision this one supersedes; the deltas and the
+    reasons that explain them land in ``changes``.
+    """
     if plan_status not in STATUSES:
         raise ValueError(f"unknown status {plan_status!r}")
     opener = movements[0].name if movements else None
@@ -206,8 +211,115 @@ def build_record(
         "state_fingerprint": state_fp,
         "schedule_fingerprint": schedule_fp,
     }
+    record["changes"] = diff_records(previous, record)
     record["answers"] = answers(record)
     return record
+
+
+_DIFF_FIELDS = ("session_day", "minutes_available", "status", "phase")
+
+
+def diff_records(prev: dict[str, Any] | None, new: dict[str, Any]) -> list[dict[str, Any]]:
+    """Revision-to-revision deltas, each with the reasons the record itself can support.
+
+    A changed field is attributed to ``schedule_changed`` / ``state_changed`` only when the
+    matching fingerprint moved; with neither moved the cause is listed as ``plan_resubmitted``.
+    Reason codes gained or lost are separate entries. Nothing is inferred beyond the records.
+    """
+    if not prev:
+        return []
+    because = []
+    if prev.get("schedule_fingerprint") != new.get("schedule_fingerprint"):
+        because.append("schedule_changed")
+    if prev.get("state_fingerprint") != new.get("state_fingerprint"):
+        because.append("state_changed")
+    out: list[dict[str, Any]] = []
+    for f in _DIFF_FIELDS:
+        if prev.get(f) != new.get(f):
+            out.append(
+                {
+                    "field": f,
+                    "from": prev.get(f),
+                    "to": new.get(f),
+                    "because": because or ["plan_resubmitted"],
+                }
+            )
+    old_codes = {r["code"] for r in prev.get("reasons", [])}
+    new_codes = {r["code"] for r in new.get("reasons", [])}
+    out += [{"field": "reason_added", "to": c} for c in sorted(new_codes - old_codes)]
+    out += [{"field": "reason_removed", "from": c} for c in sorted(old_codes - new_codes)]
+    if prev.get("protected") != new.get("protected"):
+        out.append(
+            {
+                "field": "protected",
+                "from": prev.get("protected"),
+                "to": new.get("protected"),
+                "because": because or ["plan_resubmitted"],
+            }
+        )
+    return out
+
+
+def variant_token(plan_hash: str, variant: dict[str, Any]) -> str:
+    """Binds an acceptance to one revision's exact proposal."""
+    return fingerprint({"plan_hash": plan_hash, "variant": variant})
+
+
+def adopt_variant(record: dict[str, Any], of_revision: int) -> dict[str, Any]:
+    """The decision for the shortened revision: window set to the variant, changes recorded."""
+    sv = record["short_variant"]
+    new = {
+        **record,
+        "minutes_available": sv["minutes"],
+        "minutes_source": "adopted_variant",
+        "short_variant": None,
+        "variant_of": of_revision,
+        "protected": [n for n in record["protected"] if n in sv["keeps"]],
+        "optional": [n for n in record["optional"] if n in sv["keeps"]],
+    }
+    new["reasons"] = [
+        *record["reasons"],
+        {
+            "code": "time_window",
+            "fact_ids": [f["id"] for f in record["facts"] if f["key"] == "minutes_available"],
+        },
+    ]
+    new["changes"] = [
+        *diff_records(record, new),
+        {"field": "variant", "to": f"{sv['minutes']}-minute", "because": ["accepted_by_user"]},
+    ]
+    new["answers"] = answers(new)
+    return new
+
+
+def apply_variant_to_plan(
+    plan: dict[str, Any], variant: dict[str, Any], of_revision: int
+) -> dict[str, Any]:
+    """The plan with dropped exercises removed and trimmed ones cut; raises on unexpected shape.
+
+    Only whole-number ``sets`` are rewritten. A plan whose sets are not integers is refused
+    rather than guessed at, so no workout is ever invented.
+    """
+    import copy
+
+    out = copy.deepcopy(plan)
+    dropped = set(variant["dropped"])
+    trims = {t["name"]: int(t["to_sets"]) for t in variant["trimmed"]}
+    for block in out.get("blocks") or []:
+        kept = []
+        for ex in block.get("exercises") or []:
+            name = str(ex.get("name") or "")
+            if name in dropped:
+                continue
+            if name in trims:
+                if not isinstance(ex.get("sets"), int):
+                    raise ValueError(f"{name}: sets is not a whole number, cannot trim")
+                ex["sets"] = min(ex["sets"], trims[name])
+            kept.append(ex)
+        block["exercises"] = kept
+    out["blocks"] = [b for b in out.get("blocks") or [] if b.get("exercises")]
+    out["variant"] = {"minutes": variant["minutes"], "of_revision": of_revision}
+    return out
 
 
 def answers(record: dict[str, Any]) -> dict[str, Any]:

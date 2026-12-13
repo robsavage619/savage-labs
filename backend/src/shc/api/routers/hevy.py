@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -86,19 +87,61 @@ async def hevy_push_routine(regen: bool = Query(default=False)) -> dict:
     if not plan.get("blocks"):
         raise HTTPException(status_code=422, detail="Generated plan has no blocks")
 
+    from shc.db.schema import write_ctx
+    from shc.training.execution import latest_delivery, set_delivery
+
+    plan_date = plan.get("plan_date")
+    when = date.fromisoformat(plan_date) if plan_date else None
+    conn = get_read_conn()
+    try:
+        bound = latest_delivery(conn, when) if when else None
+    finally:
+        conn.close()
+    # Delivery is bound to the accepted revision. A plan with no revision (the
+    # fallback stub) is still pushed as before, with no delivery record to update.
+    key = f"{plan_date}:{bound['plan_hash'][:16]}" if bound else None
+    if bound and bound["delivery_status"] == "delivered" and bound["delivery_key"] == key:
+        return {
+            "ok": True,
+            "already_delivered": True,
+            "routine_id": None,
+            "revision": bound["revision"],
+            "delivery_status": "delivered",
+            "plan_readiness_tier": plan.get("readiness_tier"),
+            "plan_focus": plan.get("recommendation", {}).get("focus"),
+        }
+    if bound and when:
+        async with write_ctx() as wconn:
+            set_delivery(wconn, when, bound["revision"], "sending", key=key)
     try:
         result = await hevy_ingest.push_routine(plan)
-    except RuntimeError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
+        if bound and when:
+            async with write_ctx() as wconn:
+                set_delivery(
+                    wconn,
+                    when,
+                    bound["revision"],
+                    "delivery_failed",
+                    key=key,
+                    detail=f"{type(e).__name__}: {e}",
+                )
+        if isinstance(e, RuntimeError):
+            raise HTTPException(status_code=400, detail=str(e)) from e
         log.exception("Hevy push-routine failed")
         raise HTTPException(status_code=502, detail=f"Hevy API error: {e}") from e
+    if bound and when:
+        async with write_ctx() as wconn:
+            set_delivery(wconn, when, bound["revision"], "delivered", key=key)
 
     from shc.ingest.hevy import _extract_routine_id
+
     routine_id = _extract_routine_id(result)
     return {
         "ok": True,
         "routine_id": routine_id,
+        "revision": bound["revision"] if bound else None,
+        "delivery_status": "delivered" if bound else None,
         "plan_readiness_tier": plan.get("readiness_tier"),
         "plan_focus": plan.get("recommendation", {}).get("focus"),
     }
