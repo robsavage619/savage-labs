@@ -199,7 +199,7 @@ export function retryReads(qc: QueryClient, scope: "critical" | "optional"): Pro
 
 const box = {
   border: "1px solid var(--hairline-strong)",
-  borderRadius: 12,
+  borderRadius: 6,
   background: "var(--card)",
   padding: "12px 16px",
   marginBottom: 16,
@@ -212,7 +212,7 @@ function Diagnostics({ groups }: { groups: ErrorGroup[] }) {
       <summary style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center", color: "var(--text-dim)", fontSize: 12 }}>
         Diagnostics ({n} failed {n === 1 ? "read" : "reads"})
       </summary>
-      <table style={{ fontSize: 12, borderCollapse: "collapse", color: "var(--text-dim)" }}>
+      <table style={{ fontFamily: "var(--font-data)", fontSize: 12, borderCollapse: "collapse", color: "var(--text-dim)" }}>
         <thead>
           <tr>
             <th scope="col" style={{ textAlign: "left", fontWeight: 500, paddingRight: 16 }}>Endpoint</th>
@@ -264,7 +264,7 @@ export function HealthSummary() {
         {opt.length > 0 && (
           <p style={{ margin: "4px 0", color: "var(--text-dim)", fontSize: 13 }}>
             {crit.length === 0 ? <b style={{ color: "var(--neutral)" }}>Some evidence is unavailable. </b> : null}
-            The workout does not depend on {names.length > 4 ? `${names.length} optional panels` : names.join(", ")}; each is marked unavailable where it appears.
+            The workout does not depend on {names.length > 4 ? `${names.length} optional panels` : names.join(", ")}; {names.length === 1 ? "it is" : "each is"} marked unavailable where it appears.
           </p>
         )}
       </div>

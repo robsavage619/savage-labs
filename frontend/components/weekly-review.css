@@ -1,0 +1,25 @@
+/* Weekly review: scoped to .wr-*. Afterburn: violet marks the proposal, status colors stay off. */
+.wr { border: 1px solid var(--hairline); border-top-color: var(--hairline-strong); border-radius: 6px; background: var(--sl-bezel, var(--bg)); min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 22px; scroll-margin-top: 96px; }
+.wr-head { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+.wr-head h3 { margin: 0; font: 700 19px/1.2 var(--font-display); letter-spacing: -.025em; }
+.wr-head p { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--text-dim); max-width: 90ch; }
+.wr-list { margin: 0; display: grid; }
+.wr-row { display: grid; grid-template-columns: minmax(150px, 0.6fr) minmax(0, 2fr); gap: 20px; padding: 14px 0; border-top: 1px solid var(--hairline); min-width: 0; }
+.wr-row:first-child { border-top: 0; }
+.wr-row > * { min-width: 0; }
+.wr-row dt b { display: block; font: 600 15px/1.2 var(--font-display); }
+.wr-row dt span { display: block; margin-top: 6px; font: 500 11px/1.5 var(--font-data); color: var(--text-dim); letter-spacing: .04em; }
+.wr-row dd { margin: 0; font-size: 14px; line-height: 1.55; max-width: 90ch; }
+.wr-adjust { padding: 14px 16px; border: 1px solid var(--hairline-strong); border-left: 3px solid var(--series-3); border-radius: 6px; background: var(--bg); }
+.wr-adjust b, .wr-gaps b { display: block; font: 600 10.5px var(--font-data); letter-spacing: .14em; text-transform: uppercase; color: var(--series-3); }
+.wr-gaps b { color: var(--text-muted); }
+.wr-adjust p { margin: 6px 0 0; font: 500 16px/1.4 var(--font-body); max-width: 90ch; }
+.wr-adjust ul, .wr-gaps ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.55; color: var(--text-dim); }
+.wr-ask, .wr-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); max-width: 90ch; }
+.wr-skel { height: 160px; border-radius: 6px; background: var(--card-hover); }
+.wr-label { font: 600 10.5px var(--font-data); letter-spacing: .14em; text-transform: uppercase; color: var(--text-faint); }
+.wr-err { margin: 0; padding: 16px; border-radius: 6px; font-size: 13px; color: var(--negative); background: var(--negative-soft); }
+.wr .wr-err button { min-height: 44px; }
+@media (max-width: 860px) { .wr-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+@media (max-width: 520px) { .wr { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .wr * { transition: none !important; animation: none !important; } }

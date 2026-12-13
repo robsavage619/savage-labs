@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { api, type DailyState, type NoiseFloorSignal, type WorkoutExercise, type WorkoutPlan } from "@/lib/api";
+import { api, type DailyState, type NoiseFloorSignal, type WorkoutExercise } from "@/lib/api";
 import { readinessCommand } from "@/components/athlete-os-panel";
 import { GenerateButton } from "@/components/coach-run";
 import { ease, FillLines, useWidth } from "@/components/kit";
@@ -12,6 +12,8 @@ import { useExplorer, type MetricKey } from "@/components/metric-explorer";
 import { ProgressionDrawer } from "@/components/progression-drawer";
 import { Markdown } from "@/components/ui/markdown";
 import { ObsidianSourceTag } from "@/components/obsidian-badge";
+import { AfterTraining } from "@/components/after-training";
+import { planDate, planHeading, SessionDecision, sendState, statusLabel, useHevyRecord, type ServedPlan } from "@/components/session-decision";
 
 /**
  * Today as a morning brief: the call and why, the overnight evidence against
@@ -217,7 +219,7 @@ export function TheCall() {
         {p && (
           <a className={`td-ticket${executed ? " done" : ""}`} href="#session">
             <span className="td-ticket-k">{executed ? "Trained" : "The session"}</span>
-            <b>{p.recommendation.focus.split(/: | — /)[0]}</b>
+            <b>{planHeading(p).head}</b>
             <span className="td-ticket-m">
               <span>
                 <em>{exs.length}</em> lifts
@@ -557,35 +559,74 @@ function ExRow({ ex, i, onPick }: { ex: WorkoutExercise; i: number; onPick: (n: 
   );
 }
 
-type Push = { kind: "idle" } | { kind: "pushing" } | { kind: "ok"; focus: string } | { kind: "err"; msg: string };
+type Push = { kind: "idle" } | { kind: "pushing" } | { kind: "ok"; focus: string } | { kind: "err"; msg: string } | { kind: "uncertain" } | { kind: "rechecked" };
 
-export function SessionSheet() {
+/** Send to Hevy. Permission comes from the server's plan status and delivery record; a local click never decides it. */
+function SendControl({ p }: { p: ServedPlan }) {
   const qc = useQueryClient();
-  const q = usePlan();
   const [push, setPush] = useState<Push>({ kind: "idle" });
-  const [picked, setPicked] = useState<string | null>(null);
-  const [why, setWhy] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (q.isError) return <Err what="today's session" e={q.error} />;
-  const p: WorkoutPlan | undefined = q.data;
-  if (!p) return <Skel h={640} />;
-  const ex = p.execution;
-  const executed = ex?.executed === true;
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const carried = (ex?.plan_date ?? p.generated_at) < today;
-  const [head, ...rest] = p.recommendation.focus.split(/: | — /);
-  const exs = p.blocks.flatMap((b) => b.exercises);
+  const { routine } = useHevyRecord(planDate(p));
+  const st = sendState(p, routine, push.kind === "err" ? "idle" : push.kind);
+  const reread = () => Promise.all([qc.refetchQueries({ queryKey: ["hevy-status"] }), qc.refetchQueries({ queryKey: ["workout-next"] })]);
 
-  async function pushHevy() {
+  async function send() {
     setPush({ kind: "pushing" });
     try {
       const r = await api.hevyPushRoutine(false);
       setPush({ kind: "ok", focus: r.plan_focus });
+      void reread();
     } catch (e) {
-      setPush({ kind: "err", msg: e instanceof Error ? e.message : "push failed" });
+      const msg = e instanceof Error ? e.message : "push failed";
+      const definite = /^hevyPushRoutine (?!504)\d{3}$/.test(msg);
+      setPush(definite ? { kind: "err", msg } : { kind: "uncertain" });
     }
   }
+  async function recheck() {
+    try {
+      await reread();
+      setPush({ kind: "rechecked" });
+    } catch {
+      setPush({ kind: "uncertain" });
+    }
+  }
+  const action = st.kind === "uncertain" || st.kind === "checking" ? recheck : send;
+  const live = st.kind === "ready" || st.kind === "failed" || st.kind === "uncertain" || (st.kind === "checking" && push.kind !== "pushing");
+
+  return (
+    <>
+      <button
+        className={st.kind === "delivered" ? "btn btn-primary" : "btn btn-secondary"}
+        onClick={action}
+        disabled={!live}
+        title={st.note ?? "Send this validated plan to Hevy as a routine"}
+      >
+        {st.kind === "checking" && push.kind !== "pushing" ? "Re-check Hevy" : st.button}
+      </button>
+      <div role="status" aria-live="polite" className="sd-sr">
+        {push.kind === "err" && <p className="td-note bad">Hevy push failed ({push.msg}). Nothing was recorded as delivered.</p>}
+        {st.note && st.kind !== "delivered" && <p className={`td-note ${st.kind === "failed" || st.kind === "uncertain" ? "bad" : ""}`}>{st.note}</p>}
+        {st.kind === "delivered" && <p className="td-note good">{push.kind === "ok" ? `${push.focus} is` : "This plan is"} in Hevy{routine ? ` · sent ${new Date(routine.pushed_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. Open the app to start.</p>}
+      </div>
+    </>
+  );
+}
+
+export function SessionSheet() {
+  const qc = useQueryClient();
+  const q = usePlan();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [why, setWhy] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [cycle, setCycle] = useState(0);
+  if (q.isError) return <Err what="today's session" e={q.error} />;
+  const p = q.data as ServedPlan | undefined;
+  if (!p) return <Skel h={640} />;
+  const ex = p.execution;
+  const executed = ex?.executed === true;
+  const { head, rest } = planHeading(p);
+  const status = statusLabel(p);
+  const exs = p.blocks.flatMap((b) => b.exercises);
+
   async function discard() {
     if (!confirm("Discard today's plan and regenerate from current readiness?")) return;
     setBusy(true);
@@ -598,7 +639,7 @@ export function SessionSheet() {
       await qc.fetchQuery({ queryKey: ["workout-next"], queryFn: () => api.workoutNext(true) });
     } finally {
       setBusy(false);
-      setPush({ kind: "idle" });
+      setCycle((c) => c + 1);
     }
   }
 
@@ -607,30 +648,20 @@ export function SessionSheet() {
     <div className={`td-sheet${executed ? " done" : ""}`}>
       <div className="td-sheet-head">
         <div>
-          <span className="td-label">
-            {executed ? "Trained · this is the record, not a target" : carried ? `Last plan · written ${short(p.generated_at)}, not today's` : `Written ${short(p.generated_at)} · ${p.source === "fallback" ? "fallback planner" : "AI planner"}`}
-          </span>
+          <span className={`sd-state ${status.tone}`}>{status.text}</span>
+          <p className="sd-state dim">Written {short(p.generated_at)} · {p.source === "fallback" ? "fallback planner" : "AI planner"}</p>
           <h3>{head}</h3>
-          {rest.length > 0 && <p>{rest.join(": ")}</p>}
+          {rest && <p>{rest}</p>}
         </div>
         <div className="td-sheet-act">
-          <button className={push.kind === "ok" ? "btn btn-primary" : "btn btn-secondary"} onClick={pushHevy} disabled={push.kind === "pushing" || executed} title={executed ? "Already trained: pushing would re-prescribe pre-session loads" : "Push today's plan to Hevy as a routine"}>
-            {push.kind === "pushing" ? "Sending…" : push.kind === "ok" ? "In Hevy ✓" : "Send to Hevy"}
-          </button>
+          <SendControl key={cycle} p={p} />
           <button className="btn btn-ghost" onClick={discard} disabled={busy || q.isFetching} title="Delete today's plan and regenerate">
             {busy ? "Rebuilding…" : "Discard"}
           </button>
         </div>
       </div>
-      {push.kind === "err" && <p className="td-note bad">Hevy push failed: {push.msg}</p>}
-      {push.kind === "ok" && <p className="td-note good">{push.focus} is ready in Hevy. Open the app to start.</p>}
-      {executed && ex && (
-        <p className="td-note good">
-          Logged {ex.sets_done} working sets{ex.prescribed_sets > 0 ? ` of ${ex.prescribed_sets}` : ""}
-          {ex.avg_rpe != null ? ` at avg RPE ${ex.avg_rpe.toFixed(1)}` : ""}
-          {ex.exercises.length ? `: ${ex.exercises.join(" · ")}` : ""}. Don&apos;t train it again off these loads.
-        </p>
-      )}
+      <SessionDecision p={p} />
+      {executed && <AfterTraining p={p} />}
       <div className="td-sheet-stats">
         <div>
           <b>{exs.length}</b>

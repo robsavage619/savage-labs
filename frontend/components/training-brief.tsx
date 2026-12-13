@@ -8,6 +8,7 @@ import { api, type MenuPick, type TrainingBrief, type WorkoutPlan } from "@/lib/
 import { ease, niceTicks, useWidth } from "@/components/kit";
 import { ProgressionDrawer } from "@/components/progression-drawer";
 import { useDailyState } from "@/components/today-brief";
+import { planDate, planHeading, statusLabel, type ServedPlan } from "@/components/session-decision";
 
 /**
  * Training as a brief: the session to do and what the rotation changed in it,
@@ -89,15 +90,16 @@ export function SessionBrief() {
   const brief = useBrief();
   const st = useDailyState();
   if (plan.isError) return <Err what="today's session" e={plan.error} />;
-  const p: WorkoutPlan | undefined = plan.data;
+  const p = plan.data as ServedPlan | undefined;
   if (!p || !st.data) return <Skel h={620} />;
   const rot = rx.data ? rotationIndex(rx.data.exercise_science ?? {}) : new Map<string, Rot & { muscle: string }>();
   const lifts = new Map((brief.data?.lifts ?? []).map((l) => [l.exercise, l]));
   const exs = p.blocks.flatMap((b) => b.exercises);
   const sets = exs.reduce((a, e) => a + e.sets, 0);
   const executed = p.execution?.executed === true;
-  const [head, ...rest] = p.recommendation.focus.split(/: | — /);
-  const day = new Date(st.data.as_of + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const { head, rest } = planHeading(p);
+  const status = statusLabel(p);
+  const day = new Date(planDate(p) + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   const locks = [...st.data.gates.forbid_muscle_groups, ...st.data.gates.forbid_muscles];
   let i = 0;
   return (
@@ -105,12 +107,12 @@ export function SessionBrief() {
       <div className="tr-card tr-sess scroll-mt-24" id="plan">
         <div className="tr-sess-head">
           <span className="tr-eyebrow">
-            {day} · {executed ? "trained" : "the session to do"}
+            {day} · {executed ? "trained" : "the session to do"} · {status.text}
           </span>
           <motion.h1 initial={{ opacity: 0.001, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease }}>
             {head}
           </motion.h1>
-          {rest.length > 0 && <p className="tr-sess-focus">{rest.join(": ")}</p>}
+          {rest && <p className="tr-sess-focus">{rest}</p>}
           <p className="tr-sess-why">{p.recommendation.summary}</p>
         </div>
         <div className="tr-sess-stats">

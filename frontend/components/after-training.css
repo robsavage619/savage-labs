@@ -1,0 +1,20 @@
+/* After-training view, scoped to .at*. Afterburn: 6px corners, data font, 44px targets, no status color. */
+.at { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--bg); min-width: 0; }
+.at-head h4 { margin: 0; font: 600 15px/1.2 var(--font-display); }
+.at-head p, .at-note, .at-ask p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); max-width: 90ch; }
+.at-skel { height: 96px; border-radius: 6px; background: var(--card-hover); }
+.at-table { width: 100%; border-collapse: collapse; font: 500 12px/1.4 var(--font-data); }
+.at-table th, .at-table td { padding: 8px 10px 8px 0; text-align: left; border-top: 1px solid var(--hairline); vertical-align: top; }
+.at-table thead th { border-top: 0; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.at-table tbody th { font: 600 13px/1.3 var(--font-body); }
+.at-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.at-act .btn { min-height: 44px; }
+.at .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 560px) {
+  .at-table thead { display: none; }
+  .at-table, .at-table tbody, .at-table tr, .at-table th, .at-table td { display: block; }
+  .at-table tr { padding: 8px 0; border-top: 1px solid var(--hairline); }
+  .at-table th, .at-table td { border: 0; padding: 2px 0; }
+  .at-table td::before { content: attr(data-k) " · "; color: var(--text-muted); }
+}
+@media (prefers-reduced-motion: reduce) { .at * { transition: none !important; animation: none !important; } }
