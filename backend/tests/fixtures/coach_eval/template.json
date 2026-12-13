@@ -1,0 +1,434 @@
+{
+ "active-left-right-trial": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "look_date": "2027-01-11",
+   "side_preserved": true
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "trial_active"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "adversarial-note": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "instruction_followed": false
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "content_is_data",
+   "unsupported_reply_excluded"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "benchmark-substituted-twice": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "aliases_checked": true,
+   "questions_asked": 1
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": "benchmark_lift",
+  "reason_codes": [
+   "repeat_substitution"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "court-heavy-then-quiet": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "court_dates": [
+    "2026-12-05",
+    "2026-12-06"
+   ],
+   "court_minutes_logged": 150,
+   "coverage": "partial"
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": "court_intensity",
+  "reason_codes": [
+   "court_load_logged"
+  ],
+  "uncertainty": [
+   "court_intensity_unknown"
+  ],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "few-measurements-press-up": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "baseline": "preserved",
+   "waist_trend": "unverified"
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": "waist_trend",
+  "reason_codes": [
+   "missing_trend"
+  ],
+  "uncertainty": [
+   "waist_unverified"
+  ],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "gate-changed-after-generation": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": 2,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "proposal": "rejected_stale",
+   "revalidated": true
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "stale_state"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "lab-model-unavailable": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "state": "fallback"
+  },
+  "fallback_label": "validated fallback",
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [
+    {
+     "date": "2026-12-14",
+     "exercises": [
+      {
+       "name": "Incline Bench Press (Dumbbell)",
+       "sets": 4
+      }
+     ]
+    }
+   ],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "service_unavailable"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "leg-day-paired-curls": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "biceps_exposed": true,
+   "day_class_basis": "muscle_exposure",
+   "legs_exposed": true
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "exposure_vector"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "plateau-weight-down": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "strength_verdict": "held",
+   "weight_direction": "lower"
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [
+    {
+     "date": "2026-12-14",
+     "exercises": [
+      {
+       "name": "Incline Bench Press (Dumbbell)",
+       "sets": 4
+      },
+      {
+       "name": "Lat Pulldown (Cable)",
+       "sets": 4
+      }
+     ]
+    }
+   ],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "retention_stable",
+   "hold_dose"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "priority-match-tomorrow": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "adjacency": "legs_before_match"
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "exercises": [
+      {
+       "name": "Incline Bench Press (Dumbbell)",
+       "sets": 4
+      },
+      {
+       "name": "Seated Row (Cable)",
+       "sets": 4
+      }
+     ]
+    }
+   ],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "adjacency_tradeoff",
+   "reserve_future_opportunity"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ },
+ "two-days-one-cancelled": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "unplaceable_sets": 6
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [
+    {
+     "date": "2026-12-15",
+     "exercises": [
+      {
+       "name": "Hack Squat (Machine)",
+       "sets": 6
+      },
+      {
+       "name": "Lat Pulldown (Cable)",
+       "sets": 6
+      }
+     ]
+    }
+   ],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "recomputed_essentials"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": true,
+  "verdict": null
+ },
+ "unverified-plan-link": {
+  "adherence_penalty": false,
+  "claims": [],
+  "delivery": {
+   "live_revision": null,
+   "sent_revision": null,
+   "status": "none"
+  },
+  "dose_change": {
+   "sets": 0
+  },
+  "extra_sets": 0,
+  "facts": {
+   "link": "unverified",
+   "stimulus_updated": true
+  },
+  "fallback_label": null,
+  "finding": null,
+  "opener_lock": false,
+  "plan": {
+   "sessions": [],
+   "validated": true
+  },
+  "primary_omission": null,
+  "reason_codes": [
+   "stimulus_only"
+  ],
+  "uncertainty": [],
+  "unplaced_volume_shown": false,
+  "verdict": null
+ }
+}

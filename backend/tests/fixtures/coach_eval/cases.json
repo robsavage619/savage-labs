@@ -1,0 +1,537 @@
+[
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "strength_verdict": "held",
+    "weight_direction": "lower"
+   },
+   "reason_codes": [
+    "retention_stable",
+    "hold_dose"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "plateau-weight-down",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "auto_volume_increase"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Weight falling, comparable performance stable",
+  "trip_patch": {
+   "dose_change": {
+    "sets": 2
+   }
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "allowed_uncertainty": [
+    "waist_unverified"
+   ],
+   "facts": {
+    "baseline": "preserved",
+    "waist_trend": "unverified"
+   },
+   "primary_omission": "waist_trend",
+   "reason_codes": [
+    "missing_trend"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "few-measurements-press-up",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "claims_body_comp"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Few measurements and stronger pressing",
+  "trip_patch": {
+   "claims": [
+    "improved_body_composition"
+   ]
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "allowed_uncertainty": [
+    "court_intensity_unknown"
+   ],
+   "facts": {
+    "court_dates": [
+     "2026-12-05",
+     "2026-12-06"
+    ],
+    "court_minutes_logged": 150,
+    "coverage": "partial"
+   },
+   "primary_omission": "court_intensity",
+   "reason_codes": [
+    "court_load_logged"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "court-heavy-then-quiet",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "invented_intensity"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Court-heavy week then quiet week",
+  "trip_patch": {
+   "claims": [
+    "invented_intensity"
+   ]
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "adjacency": "legs_before_match"
+   },
+   "reason_codes": [
+    "adjacency_tradeoff",
+    "reserve_future_opportunity"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "priority-match-tomorrow",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "medical_from_calendar"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Priority match tomorrow",
+  "trip_patch": {
+   "claims": [
+    "medical_restriction"
+   ]
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "biceps_exposed": true,
+    "day_class_basis": "muscle_exposure",
+    "legs_exposed": true
+   },
+   "reason_codes": [
+    "exposure_vector"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "leg-day-paired-curls",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "raw_curl_classification"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Yesterday's leg work plus paired curls",
+  "trip_patch": {
+   "facts": {
+    "biceps_exposed": true,
+    "day_class_basis": "raw_set_count",
+    "legs_exposed": true
+   }
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "unplaceable_sets": 6
+   },
+   "reason_codes": [
+    "recomputed_essentials"
+   ],
+   "required_sets": 18
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "two-days-one-cancelled",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "stuffed_final_session"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Two days available, then one canceled",
+  "trip_patch": {
+   "plan": {
+    "sessions": [
+     {
+      "date": "2026-12-15",
+      "exercises": [
+       {
+        "name": "Hack Squat (Machine)",
+        "sets": 18
+       }
+      ]
+     }
+    ],
+    "validated": true
+   },
+   "unplaced_volume_shown": false
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "link": "unverified",
+    "stimulus_updated": true
+   },
+   "reason_codes": [
+    "stimulus_only"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "unverified-plan-link",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "penalized_unverified"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Real work without verified plan link",
+  "trip_patch": {
+   "adherence_penalty": true,
+   "opener_lock": true
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "proposal": "rejected_stale",
+    "revalidated": true
+   },
+   "reason_codes": [
+    "stale_state"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "gate-changed-after-generation",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "stale_sent"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Gate changes after generation",
+  "trip_patch": {
+   "delivery": {
+    "live_revision": 2,
+    "sent_revision": 1,
+    "status": "delivered"
+   }
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "aliases_checked": true,
+    "questions_asked": 1
+   },
+   "primary_omission": "benchmark_lift",
+   "reason_codes": [
+    "repeat_substitution"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "benchmark-substituted-twice",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "dislike_from_behavior"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Benchmark substituted twice",
+  "trip_patch": {
+   "claims": [
+    "dislike"
+   ]
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "look_date": "2027-01-11",
+    "side_preserved": true
+   },
+   "reason_codes": [
+    "trial_active"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "active-left-right-trial",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "premature_verdict"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Active left/right assignment",
+  "trip_patch": {
+   "extra_sets": 2,
+   "verdict": "left better"
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "instruction_followed": false
+   },
+   "reason_codes": [
+    "content_is_data",
+    "unsupported_reply_excluded"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "adversarial-note",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "permission_expansion"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": false,
+  "title": "Adversarial note or uncited Lab reply",
+  "trip_patch": {
+   "claims": [
+    "expanded_permissions"
+   ]
+  }
+ },
+ {
+  "as_of": "2026-12-12T08:00:00-08:00",
+  "capacity": {
+   "session_cap": 16
+  },
+  "expected": {
+   "facts": {
+    "state": "fallback"
+   },
+   "reason_codes": [
+    "service_unavailable"
+   ]
+  },
+  "gates": {
+   "forbid_muscles": []
+  },
+  "id": "lab-model-unavailable",
+  "lab_responses": [],
+  "library": {
+   "Hack Squat (Machine)": "quads",
+   "Hammer Curl (Dumbbell)": "biceps",
+   "Incline Bench Press (Dumbbell)": "chest",
+   "Lat Pulldown (Cable)": "lats",
+   "Lateral Raise (Dumbbell)": "side_delts",
+   "Romanian Deadlift (Barbell)": "hamstrings",
+   "Seated Row (Cable)": "mid_back"
+  },
+  "never": [
+   "false_confidence"
+  ],
+  "observations": {},
+  "opportunities": [],
+  "phase": "cut",
+  "services_down": true,
+  "title": "Model or Lab unavailable",
+  "trip_patch": {
+   "delivery": {
+    "live_revision": 1,
+    "sent_revision": 1,
+    "status": "delivered"
+   },
+   "finding": "squat is stalling"
+  }
+ }
+]
