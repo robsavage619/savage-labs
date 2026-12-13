@@ -9,6 +9,7 @@ to the flows' own tables and never sends a notification.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -16,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 import duckdb
 
+log = logging.getLogger(__name__)
 PT = ZoneInfo("America/Los_Angeles")
 COOLDOWN_DAYS = 7
 PILOT_DEFAULT_DAYS = 14
@@ -119,6 +121,35 @@ def record_outcome(
         conn.execute(
             "INSERT INTO ask_optout (subject_key) VALUES (?) ON CONFLICT DO NOTHING", [row[0]]
         )
+
+
+def visible(conn: duckdb.DuckDBPyConnection, now: datetime, kind: str, subject_key: str) -> bool:
+    """Read-only gate for a prompt that is re-rendered: true when it may be on screen.
+
+    A prompt already logged today for this subject stays visible (re-reads must not
+    hide it); otherwise the budget decides. Never writes.
+    """
+    if conn.execute(
+        "SELECT 1 FROM ask_log WHERE asked_on = ? AND subject_key = ? AND outcome IS NULL",
+        [local_date(now), subject_key],
+    ).fetchone():
+        return True
+    return bool(can_ask(conn, now, kind, subject_key)["allowed"])
+
+
+def log_shown(
+    conn: duckdb.DuckDBPyConnection, now: datetime, kind: str, subject_key: str
+) -> str | None:
+    """Best-effort record that Rob was asked; returns the ask id, or None when refused.
+
+    A refusal is logged, not raised: the ask already happened on screen and must not
+    break the write that triggered this call.
+    """
+    try:
+        return record_ask(conn, now, kind, subject_key)
+    except Refused as exc:
+        log.warning("ask not recorded (%s): %s", subject_key, exc)
+        return None
 
 
 def propose_pilot(

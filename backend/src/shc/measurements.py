@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import duckdb
 
-from shc import research_director
+from shc import ask_budget, research_director
 
 log = logging.getLogger(__name__)
 
@@ -306,6 +306,10 @@ def respond(
         [rid, today],
     ).fetchone()
     assert row is not None
+    if got:
+        aid = ask_budget.log_shown(conn, now, "measurement", f"measurement:{req['metric']}")
+        if aid:
+            ask_budget.record_outcome(conn, aid, "skipped" if skip else "answered", now)
     return {
         "request_id": rid,
         "local_date": today.isoformat(),
@@ -433,6 +437,8 @@ def todays_prompt(conn: duckdb.DuckDBPyConnection, now: datetime) -> dict[str, A
         return None
     start = _session_start(conn, today)
     if start is not None and now >= start:
+        return None
+    if not ask_budget.visible(conn, now, "measurement", f"measurement:{req['metric']}"):
         return None
     return {
         "request_id": req["id"],

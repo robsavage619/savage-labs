@@ -5,7 +5,7 @@ import hashlib
 import json
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 HEVY_BASE = "https://api.hevyapp.com"
 _PAGE_SIZE = 10  # Hevy's max for workouts, routines and events
+_EXECUTION_DAYS = 14  # plan dates re-matched after each sync
 _TEMPLATE_PAGE_SIZE = 100  # exercise_templates allows 100
 
 
@@ -343,6 +344,31 @@ def _delete_workout(conn: Any, workout_id: str) -> None:
     conn.execute("DELETE FROM workouts WHERE id = $id", {"id": workout_id})
 
 
+async def _process_execution_features() -> None:
+    """Match delivered plans to the synced sessions. Never breaks the sync.
+
+    Idempotent (keyed rows). A failure is logged and written to
+    ``oauth_state.last_error`` for ``execution_features`` so it stays visible.
+    """
+    from shc.training import execution_features
+
+    today = datetime.now(UTC).date()
+    try:
+        async with write_ctx() as conn:
+            execution_features.process(
+                conn, today - timedelta(days=_EXECUTION_DAYS), today + timedelta(days=1)
+            )
+    except Exception as exc:  # noqa: BLE001 - optional enrichment must not fail the sync
+        log.exception("execution feature processing failed")
+        async with write_ctx() as conn:
+            conn.execute(
+                "INSERT INTO oauth_state (source, last_error, last_error_at) "
+                "VALUES ('execution_features', $e, now()) ON CONFLICT (source) DO UPDATE SET "
+                "last_error = EXCLUDED.last_error, last_error_at = EXCLUDED.last_error_at",
+                {"e": f"{type(exc).__name__}: {exc}"[:500]},
+            )
+
+
 async def _record_sync_error(error: Exception) -> None:
     async with write_ctx() as conn:
         conn.execute(
@@ -452,6 +478,8 @@ async def _sync_workouts() -> dict[str, int]:
             """,
             {"ts": before_sync.isoformat(), "cursor": before_sync.isoformat()},
         )
+
+    await _process_execution_features()
 
     if quarantined:
         log.warning(

@@ -17,7 +17,7 @@ from typing import Any
 
 import duckdb
 
-from shc import research
+from shc import ask_budget, research
 from shc.periods import local_date, pacific_today
 
 SPECIALISTS = ("hypertrophy", "recovery", "conditioning", "metabolic")
@@ -538,6 +538,8 @@ def answer(
         answer_kind=clean["kind"], answer_refs=json.dumps(clean),
         missing_inputs=json.dumps(clean["missing_fields"]), next_review_at=review, expires_at=expires,
     )  # fmt: skip
+    if clean["kind"] == "preference_needed":
+        ask_budget.log_shown(conn, now, "coach_question", q["subject_key"])
     return {"ok": True, "question": moved}
 
 
@@ -690,3 +692,47 @@ def decide(
         [to, now, proposal_id],
     )
     return get(conn, qid)
+
+
+def queue_p4_questions(
+    conn: duckdb.DuckDBPyConnection, today: date | None = None
+) -> dict[str, int]:
+    """Queue one question per movement Rob keeps changing; the scheduler may call this.
+
+    Source is ``execution_features.p4_candidates``. Idempotent (the fingerprint returns
+    the open question) and skips movements Rob asked not to be asked about. Queueing is
+    not asking: the one-a-day budget applies when a question is shown.
+
+    Returns:
+        Counts of ``created``, ``existing`` and ``opted_out``.
+    """
+    from shc.training import execution_features
+
+    today = today or pacific_today()
+    counts = {"created": 0, "existing": 0, "opted_out": 0}
+    for c in execution_features.p4_candidates(conn, today):
+        key = f"p4:{c['movement']}"
+        if conn.execute("SELECT 1 FROM ask_optout WHERE subject_key = ?", [key]).fetchone():
+            counts["opted_out"] += 1
+            continue
+        _, made = create(
+            conn,
+            decision_key=f"p4:{c['movement']}:{c['dates'][0]}",
+            subject_key=key,
+            owner="hypertrophy",
+            question=(
+                f"Rob changed {c['movement']} in {c['changed']} of the last 3 delivered "
+                "sessions. Should the prescription follow what he does?"
+            ),
+            phase="execution",
+            movement=c["movement"],
+            outcome="prescription_fit",
+            comparator="delivered_vs_executed",
+            horizon="next_session",
+            candidate_actions=[
+                {"key": "keep", "label": "Keep the current prescription"},
+                {"key": "follow", "label": "Adopt the executed version"},
+            ],
+        )
+        counts["created" if made else "existing"] += 1
+    return counts
