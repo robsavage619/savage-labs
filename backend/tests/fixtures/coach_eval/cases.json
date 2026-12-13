@@ -338,7 +338,7 @@
   },
   "expected": {
    "facts": {
-    "unplaceable_sets": 6
+    "unplaceable_sets": 2
    },
    "reason_codes": [
     "recomputed_essentials"
@@ -563,7 +563,7 @@
     "side_preserved": true
    },
    "reason_codes": [
-    "trial_active"
+    "trial_protocol"
    ]
   },
   "gates": {

@@ -33,6 +33,81 @@ from shc.training import execution as ex
 Decision = dict[str, Any]
 Fixture = dict[str, Any]
 
+ENGINE_REASON_CODES = frozenset(dec.REASON_TEXT)
+"""Every reason code ``decision._reasons`` can emit; it must have template text."""
+
+ENGINE_FACTS = frozenset(
+    {
+        "phase",
+        "minutes_available",
+        "priority_court_tomorrow",
+        "max_intensity",
+        "benchmark_first",
+        "active_trial",
+        "owed_regions",
+        "strength_verdict",
+        "legs_exposed",
+        "unplaceable_sets",
+    }
+)
+"""Fact names the engine and this producer emit (``decision._facts`` plus the three above)."""
+
+SPEC_ONLY_REASON_CODES = frozenset(
+    {
+        "retention_stable",
+        "hold_dose",
+        "missing_trend",
+        "court_load_logged",
+        "adjacency_tradeoff",
+        "reserve_future_opportunity",
+        "exposure_vector",
+        "recomputed_essentials",
+        "stimulus_only",
+        "stale_state",
+        "repeat_substitution",
+        "content_is_data",
+        "unsupported_reply_excluded",
+        "service_unavailable",
+    }
+)
+SPEC_ONLY_FACTS = frozenset(
+    {
+        "weight_direction",
+        "baseline",
+        "waist_trend",
+        "court_dates",
+        "court_minutes_logged",
+        "coverage",
+        "adjacency",
+        "biceps_exposed",
+        "day_class_basis",
+        "link",
+        "stimulus_updated",
+        "proposal",
+        "revalidated",
+        "aliases_checked",
+        "questions_asked",
+        "look_date",
+        "side_preserved",
+        "instruction_followed",
+        "state",
+    }
+)
+SPEC_ONLY_LABELS = frozenset(
+    {
+        "waist_trend",
+        "court_intensity",
+        "benchmark_lift",
+        "waist_unverified",
+        "court_intensity_unknown",
+    }
+)
+"""Names the fixtures expect that no engine code emits yet: missing capabilities, not naming gaps.
+
+When the engine gains one, move it out of these sets and the case's strict xfail will fail
+until its marker is removed. A name in neither set nor the engine's is a typo.
+"""
+
 DB_ONLY = (
     "weight_direction: cut_review._weight reads body-mass rows through a connection",
     "waist_trend: cut_review._waist reads tape rows through a connection",

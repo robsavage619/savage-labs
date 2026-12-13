@@ -24,7 +24,7 @@
   },
   "primary_omission": null,
   "reason_codes": [
-   "trial_active"
+   "trial_protocol"
   ],
   "uncertainty": [],
   "unplaced_volume_shown": false,
@@ -369,7 +369,7 @@
   },
   "extra_sets": 0,
   "facts": {
-   "unplaceable_sets": 6
+   "unplaceable_sets": 2
   },
   "fallback_label": null,
   "finding": null,
