@@ -174,3 +174,77 @@ def test_movement_gap_day_breaks_complete_week_and_is_not_zero(conn) -> None:
 def test_window_bounds(conn, fn, bad) -> None:
     with pytest.raises(ValueError):
         fn(conn, TODAY, bad)
+
+
+def test_weekly_range_is_min_and_max_of_the_weeks_daily_medians(conn) -> None:
+    wk = date(2026, 6, 8)  # a Monday, one full week before the Wednesday TODAY
+    for i, v in enumerate((1.0, 1.4, 1.2)):
+        _m(conn, "walking_heart_rate_avg", wk + timedelta(days=i), 90.0 + i * 10)
+        _m(conn, "walking_speed_m_s", wk + timedelta(days=i), v)
+        _m(
+            conn, "walking_speed_m_s", wk + timedelta(days=i), v + 0.2, hour=15
+        )  # same day, median of two
+    _m(conn, "walking_heart_rate_avg", wk + timedelta(days=8), 70.0)  # next week: one day
+    hr = {w["week"]: w for w in wv.walking_hr_weekly(conn, TODAY, weeks=4)["data"]["weeks"]}
+    week = hr[str(wk)]
+    assert (week["hr_min"], week["hr_median"], week["hr_max"], week["hr_days"]) == (
+        90.0,
+        100.0,
+        110.0,
+        3,
+    )
+    assert (week["speed_min"], week["speed_max"]) == (1.1, 1.5)  # daily medians, not raw samples
+    single = hr[str(wk + timedelta(days=7))]
+    assert (single["hr_min"], single["hr_median"], single["hr_max"]) == (70.0, 70.0, 70.0)
+    gap = hr[str(wk - timedelta(days=7))]
+    assert gap["hr_min"] is None and gap["hr_max"] is None
+
+
+def test_gait_history_carries_the_same_range(conn) -> None:
+    wk = date(2026, 6, 8)
+    for i, v in enumerate((1.0, 1.4)):
+        _m(conn, "walking_speed_m_s", wk + timedelta(days=i), v)
+    h = {w["week"]: w for w in wv.gait_after_court(conn, TODAY, weeks=4)["data"]["history"]}
+    assert (h[str(wk)]["walking_speed_m_s"]["min"], h[str(wk)]["walking_speed_m_s"]["max"]) == (
+        1.0,
+        1.4,
+    )
+    assert h[str(wk - timedelta(days=7))]["walking_speed_m_s"]["min"] is None
+
+
+def test_freshness_flags_a_feed_that_stopped_and_one_that_is_current(conn) -> None:
+    _m(conn, "walking_heart_rate_avg", TODAY - timedelta(days=40), 90.0)
+    _m(conn, "step_count", TODAY - timedelta(days=1), 5000.0)
+    hr = wv.walking_hr_weekly(conn, TODAY, weeks=8)["freshness"]
+    assert (hr["newest_reading"], hr["age_days"], hr["stale"]) == (
+        str(TODAY - timedelta(days=40)),
+        40,
+        True,
+    )
+    assert wv.movement_daily(conn, TODAY, weeks=2)["freshness"] == {
+        "newest_reading": str(TODAY - timedelta(days=1)),
+        "age_days": 1,
+        "stale_after_days": wv.STALE_AFTER_DAYS,
+        "stale": False,
+    }
+
+
+def test_freshness_with_no_readings_is_stale_not_current(conn) -> None:
+    f = wv.gait_after_court(conn, TODAY, weeks=4)["freshness"]
+    assert f["newest_reading"] is None and f["stale"] is True
+
+
+def test_zero_readings_are_dropped_and_reported_but_zero_asymmetry_is_kept(conn) -> None:
+    d = TODAY - timedelta(days=3)
+    _m(conn, "walking_heart_rate_avg", d, 0.0)
+    _m(conn, "walking_heart_rate_avg", d + timedelta(days=1), 88.0)
+    _m(conn, "walking_speed_m_s", d, 0.0)
+    _m(conn, "walking_asymmetry_pct", d, 0.0)
+    hr = wv.walking_hr_weekly(conn, TODAY, weeks=4)
+    assert hr["counts"]["hr_days"] == 1 and hr["counts"]["speed_days"] == 0
+    assert hr["counts"]["rows_zero_excluded"] == 2 and wv.ZERO_REASON in hr["reasons"]
+    gait = wv.gait_after_court(conn, TODAY, weeks=4)
+    assert (
+        gait["counts"]["gait_days"] == 1
+    )  # the zero asymmetry day counts; the zero speed does not
+    assert gait["counts"]["rows_zero_excluded"] == 1

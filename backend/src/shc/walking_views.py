@@ -14,6 +14,10 @@ Three reads, each in the common analytics envelope (``as_of``, ``status``,
   never split into inside versus outside workouts: the store keeps a start time
   only (no end time, no device), and since the Shortcut era only a daily total.
 
+Weekly series carry ``min`` and ``max``: the lowest and highest daily median in that
+week (at most seven values), so a weekly median can be read against its own spread. A
+week with a single day has min == max == median.
+
 The server computes every count and eligibility; the client only renders them.
 """
 
@@ -47,6 +51,17 @@ OVERLAP_SPAN = 2
 MIN_ISOLATED = 10
 HISTORICAL_TESTS = ("six_min_walk_test_m", "hr_recovery_1min")
 DEFINITION = "pc-walk-v1"
+STALE_AFTER_DAYS = 7
+# A zero here is a failed read, not a measurement. Asymmetry is excluded: 0% is real.
+ZERO_IS_MISSING = frozenset(
+    {
+        "walking_speed_m_s",
+        "walking_step_length_m",
+        "walking_double_support_pct",
+        "walking_heart_rate_avg",
+    }
+)
+ZERO_REASON = "readings of exactly zero for speed, step length, double support or heart rate are failed reads and are left out"
 
 
 def _today(today: date | None) -> date:
@@ -74,11 +89,12 @@ def _quartiles(xs: list[float]) -> dict[str, float | int | None]:
 
 def _daily(
     conn: duckdb.DuckDBPyConnection, metrics: tuple[str, ...], lo: date, hi: date
-) -> tuple[dict[str, dict[date, float]], dict[date, str]]:
+) -> tuple[dict[str, dict[date, float]], dict[date, str], int]:
     """Median per Pacific date per metric, and each date's recording method.
 
     A date is ``daily`` when every row came from the Shortcut's one-value-per-day feed,
     ``samples`` when every row is an individual Health sample, ``mixed`` otherwise.
+    Zero readings of ``ZERO_IS_MISSING`` metrics are dropped and counted (third value).
     """
     rows = conn.execute(
         "SELECT metric, (ts AT TIME ZONE 'America/Los_Angeles')::DATE AS d, value_num, "
@@ -90,7 +106,11 @@ def _daily(
     ).fetchall()
     vals: dict[str, dict[date, list[float]]] = defaultdict(lambda: defaultdict(list))
     kinds: dict[date, set[bool]] = defaultdict(set)
+    zeros = 0
     for metric, d, v, daily in rows:
+        if v == 0 and metric in ZERO_IS_MISSING:
+            zeros += 1
+            continue
         vals[metric][d].append(float(v))
         kinds[d].add(bool(daily))
     out = {m: {d: float(median(xs)) for d, xs in vals[m].items()} for m in metrics}
@@ -98,11 +118,26 @@ def _daily(
         d: ("mixed" if len(k) > 1 else "daily" if True in k else "samples")
         for d, k in kinds.items()
     }
-    return out, era
+    return out, era, zeros
+
+
+def _freshness(today: date, newest: date | None) -> dict[str, Any]:
+    age = (today - newest).days if newest else None
+    return {
+        "newest_reading": str(newest) if newest else None,
+        "age_days": age,
+        "stale_after_days": STALE_AFTER_DAYS,
+        "stale": age is None or age > STALE_AFTER_DAYS,
+    }
 
 
 def _envelope(
-    today: date, status: str, reasons: list[str], counts: dict, data: dict
+    today: date,
+    status: str,
+    reasons: list[str],
+    counts: dict,
+    data: dict,
+    newest: date | None,
 ) -> dict[str, Any]:
     return {
         "as_of": str(today),
@@ -110,6 +145,7 @@ def _envelope(
         "status": status,
         "reasons": reasons,
         "definition_version": DEFINITION,
+        "freshness": _freshness(today, newest),
         "counts": counts,
         "data": data,
     }
@@ -148,7 +184,7 @@ def gait_after_court(
     court_min, ledger = _sessions(conn, lo - timedelta(days=OVERLAP_SPAN), hi)
     court = set(court_min)
     lifts = _lift_days(conn, lo - timedelta(days=OVERLAP_SPAN), hi)
-    gait, era = _daily(conn, GAIT, lo - timedelta(days=OVERLAP_SPAN), hi)
+    gait, era, zeros = _daily(conn, GAIT, lo - timedelta(days=OVERLAP_SPAN), hi)
 
     history = []
     for w in _weeks(lo, hi):
@@ -160,7 +196,12 @@ def gait_after_court(
         }
         for m in GAIT:
             xs = [gait[m][d] for d in days if d in gait[m]]
-            row[m] = {"median": round(median(xs), 4) if xs else None, "n_days": len(xs)}
+            row[m] = {
+                "median": round(median(xs), 4) if xs else None,
+                "n_days": len(xs),
+                "min": round(min(xs), 4) if xs else None,
+                "max": round(max(xs), 4) if xs else None,
+            }
         history.append(row)
 
     court_in_window = sorted(d for d in court if lo <= d <= hi)
@@ -208,6 +249,8 @@ def gait_after_court(
         reasons.append(
             "recording changed: some days hold one Shortcut value per day instead of individual samples"
         )
+    if zeros:
+        reasons.append(ZERO_REASON)
     lab_ok = isolated_n >= MIN_ISOLATED
     if not lab_ok:
         reasons.append(
@@ -224,6 +267,7 @@ def gait_after_court(
             "court_excluded_by_reason": ledger["excluded_by_reason"],
             "gait_days": len({d for m in GAIT for d in gait[m] if lo <= d <= hi}),
             "isolated_min_n": isolated_n,
+            "rows_zero_excluded": zeros,
         },
         {
             "window_start": str(lo),
@@ -234,6 +278,7 @@ def gait_after_court(
             "overlap_span_days": OVERLAP_SPAN,
             "lab_eligible": lab_ok,
         },
+        max((d for m in GAIT for d in gait[m]), default=None),
     )
 
 
@@ -259,7 +304,7 @@ def walking_hr_weekly(
     today = _today(today)
     hi = today - timedelta(days=1)
     lo = _monday(hi) - timedelta(weeks=weeks - 1)
-    series, era = _daily(conn, ("walking_heart_rate_avg", "walking_speed_m_s"), lo, hi)
+    series, era, zeros = _daily(conn, ("walking_heart_rate_avg", "walking_speed_m_s"), lo, hi)
     hr, sp = series["walking_heart_rate_avg"], series["walking_speed_m_s"]
     rows = []
     for w in _weeks(lo, hi):
@@ -270,8 +315,12 @@ def walking_hr_weekly(
             {
                 "week": str(w),
                 "hr_median": round(median(h), 1) if h else None,
+                "hr_min": round(min(h), 1) if h else None,
+                "hr_max": round(max(h), 1) if h else None,
                 "hr_days": len(h),
                 "speed_median": round(median(s), 3) if s else None,
+                "speed_min": round(min(s), 3) if s else None,
+                "speed_max": round(max(s), 3) if s else None,
                 "speed_days": len(s),
                 "matched_days": sum(1 for d in days if d in hr and d in sp),
                 "eras": sorted({era[d] for d in days if d in era}),
@@ -295,6 +344,8 @@ def walking_hr_weekly(
         reasons.append(
             "recording changed: some days hold one Shortcut value per day instead of individual samples"
         )
+    if zeros:
+        reasons.append(ZERO_REASON)
     return _envelope(
         today,
         "descriptive" if hr else "insufficient",
@@ -303,6 +354,7 @@ def walking_hr_weekly(
             "hr_days": len(hr),
             "speed_days": len(sp),
             "matched_days": len(set(hr) & set(sp)),
+            "rows_zero_excluded": zeros,
         },
         {
             "window_start": str(lo),
@@ -311,7 +363,18 @@ def walking_hr_weekly(
             "weeks": rows,
             "historical_tests": tests,
         },
+        max(hr, default=None),
     )
+
+
+def _newest_steps(conn: duckdb.DuckDBPyConnection, today: date) -> date | None:
+    row = conn.execute(
+        "SELECT max((ts AT TIME ZONE 'America/Los_Angeles')::DATE) FROM measurements "
+        "WHERE source = 'apple_health' AND metric = 'step_count' AND value_num IS NOT NULL "
+        "AND (ts AT TIME ZONE 'America/Los_Angeles')::DATE < ?",
+        [today],
+    ).fetchone()
+    return row[0] if row else None
 
 
 def _activity_minutes(conn: duckdb.DuckDBPyConnection, lo: date, hi: date) -> dict[date, float]:
@@ -433,4 +496,5 @@ def movement_daily(
             "complete_weeks": [str(w) for w in complete],
             "split_supported": False,
         },
+        _newest_steps(conn, today),
     )

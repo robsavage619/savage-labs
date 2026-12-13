@@ -31,6 +31,7 @@ from shc.api.routers import (
     set_compare,
     subject,
     training,
+    training_feedback,
     vault,
     views,
     weekly_review,
@@ -100,6 +101,7 @@ app.include_router(decisions.router, prefix="/api")
 app.include_router(availability.router, prefix="/api")
 app.include_router(coach_questions.router, prefix="/api")
 app.include_router(weekly_review.router, prefix="/api")
+app.include_router(training_feedback.router, prefix="/api")
 
 
 @app.get("/healthz")
