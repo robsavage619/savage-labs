@@ -256,3 +256,11 @@ button.td-sig:hover { background: oklch(1 0 0 / 0.025); }
   .td-wu-tabs button em,
   .td-acwr-row small { font-size: 11px; }
 }
+
+/* Touch targets: phone width or a coarse pointer gets a 44px floor; a mouse at desktop width is untouched. */
+@media (max-width: 480px), (pointer: coarse) {
+  .td-chip, .td-ex-cue, .td-why-btn { display: inline-flex; align-items: center; min-height: 44px; }
+  .td-ex-name { min-height: 44px; align-content: center; }
+  .td-wu-tabs button { min-height: 44px; }
+  #checkin :is(button, input), #midday-session button { min-height: 44px; }
+}

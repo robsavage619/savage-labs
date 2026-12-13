@@ -106,3 +106,8 @@
   .bo-quiet-lbl,
   .bo-field small { font-size: 11px; }
 }
+
+/* Touch targets: phone width or a coarse pointer gets a 44px floor in the log form. */
+@media (max-width: 480px), (pointer: coarse) {
+  #log :is(.bo-input input, .btn) { min-height: 44px; }
+}

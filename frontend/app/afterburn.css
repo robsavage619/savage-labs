@@ -154,3 +154,13 @@
     animation: none;
   }
 }
+
+/* Touch targets for the controls styled in globals.css: a 44px floor at phone width or a coarse pointer. */
+@media (max-width: 480px), (pointer: coarse) {
+  .sl-shell :is(.xp-open, .lf-x-btn, .pc-name, .pc-actions :is(button, select), .ev-form :is(input, button), .rv-daynav button, #forecast [role="group"] button) { min-height: 44px; }
+  .sl-shell .rv-daynav button { min-width: 44px; }
+  .k-guide-toggle { min-height: 44px; }
+  .sl-shell .sl-refresh { width: 44px; height: 44px; }
+  .sl-shell :is(.pc-ci a, .lf-more) { position: relative; }
+  .sl-shell :is(.pc-ci a, .lf-more)::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
+}

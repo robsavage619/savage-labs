@@ -90,7 +90,7 @@ def _slot(day: dict[str, Any], inp: Inputs) -> dict[str, Any]:
     elif d == inp.today:
         kind, why = "likely", "today's session was requested and gym time is not set"
     elif d.weekday() in inp.observed_weekdays:
-        kind, why = "likely", "gym time unknown; this is a weekday he usually trains (tentative)"
+        kind, why = "likely", "gym time unknown; this is a weekday you usually train (tentative)"
     else:
         reason = "gym time unknown and not a usual training weekday: no session assumed"
         return {**base, "reason": reason}

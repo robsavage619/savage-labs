@@ -231,3 +231,11 @@
   .tr-lrow-name small,
   .tr-lrow-val small { font-size: 11px; }
 }
+
+/* Touch targets: phone width or a coarse pointer gets a 44px floor; inline text links keep their look and answer across a 44px band. */
+@media (max-width: 480px), (pointer: coarse) {
+  .tr-sess-go { display: inline-flex; align-items: center; min-height: 44px; }
+  .tr-str-foot .btn { min-height: 44px; }
+  .tr-inline { position: relative; }
+  .tr-inline::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
+}
