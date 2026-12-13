@@ -9,12 +9,12 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from test_training_schedule import MON, _inputs
 
 from shc.api.routers import decisions as router
 from shc.training import decision as dc
 from shc.training.session_order import Movement
 from shc.training_schedule import decide
-from tests.test_training_schedule import MON, _inputs
 
 D = date(2026, 12, 14)
 
