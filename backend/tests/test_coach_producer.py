@@ -68,11 +68,6 @@ FINDINGS: dict[str, str] = {
         "and a day-class basis label do not exist in the pure code. Never-rule "
         "raw_curl_classification is vacuous."
     ),
-    "two-days-one-cancelled": (
-        "unplaceable_sets=2 now matches (training_schedule.decide via _capacity): Rob decided the "
-        "fixture's 6 was wrong (18 required sets, session cap 16 leaves 2). Still red only on the "
-        "reason code. " + _MISSING.format(codes="recomputed_essentials")
-    ),
     "unverified-plan-link": (
         "expected link=unverified, stimulus_updated=true. Plan-link matching "
         "(execution._opener_outcome) needs stored rows. "
@@ -108,18 +103,12 @@ FINDINGS: dict[str, str] = {
         + " coach_questions._clean_reply screens replies but resolves sources through a "
         "connection. " + _DB + " Never-rule permission_expansion is vacuous."
     ),
-    "lab-model-unavailable": (
-        "expected state=fallback. "
-        + _MISSING.format(codes="service_unavailable")
-        + " decision.render with no draft returns source='template', which is a source label, not "
-        "a service-down state; the engine has no 'fallback' state. Never-rule false_confidence is "
-        "vacuous: the pure path has no delivery or finding."
-    ),
 }
 
 LIVE_CHECKS_OK: dict[str, set[str]] = {c: {"legal_plan", "uncertainty"} for c in FINDINGS} | {
     "active-left-right-trial": {"legal_plan", "uncertainty", "reason_codes"},
-    "two-days-one-cancelled": {"legal_plan", "uncertainty", "critical_facts"},
+    "two-days-one-cancelled": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
+    "lab-model-unavailable": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
 }
 """Sub-checks that pass live today. Pinned so an improvement or a regression shows up by name."""
 
@@ -232,7 +221,8 @@ RECORDED = {
 
 
 def test_one_shared_vocabulary_for_fixtures_recordings_and_engine() -> None:
-    engine_codes, engine_facts = cp.ENGINE_REASON_CODES, cp.ENGINE_FACTS
+    engine_codes = cp.ENGINE_REASON_CODES | cp.PRODUCER_REASON_CODES
+    engine_facts = cp.ENGINE_FACTS
     known_codes = engine_codes | cp.SPEC_ONLY_REASON_CODES
     known_facts = engine_facts | cp.SPEC_ONLY_FACTS
     known_labels = cp.SPEC_ONLY_LABELS

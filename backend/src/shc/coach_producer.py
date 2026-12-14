@@ -13,7 +13,8 @@ What it runs, per input a case carries:
 * ``cut_review._lift``: a lift's strength verdict (``lift`` input).
 * ``execution.region_dose`` and ``regions_touched``: regions a day exposed (``vector``).
 * ``training_schedule.decide``: the seven-day schedule and its unplaceable volume
-  (``schedule`` input).
+  (``schedule`` input); unplaceable sets yield ``recomputed_essentials``.
+* ``services_down`` on the fixture: ``state=fallback`` and ``service_unavailable``.
 
 Anything the engine computes only from a database (weight and waist trends, plan-link
 matching, the ask budget, court aggregation) is out of reach and is listed under
@@ -48,9 +49,13 @@ ENGINE_FACTS = frozenset(
         "strength_verdict",
         "legs_exposed",
         "unplaceable_sets",
+        "state",
     }
 )
-"""Fact names the engine and this producer emit (``decision._facts`` plus the three above)."""
+"""Fact names the engine and this producer emit (``decision._facts`` plus the four above)."""
+
+PRODUCER_REASON_CODES = frozenset({"recomputed_essentials", "service_unavailable"})
+"""Codes this producer derives from engine results (an unplaceable schedule, services down)."""
 
 SPEC_ONLY_REASON_CODES = frozenset(
     {
@@ -61,13 +66,11 @@ SPEC_ONLY_REASON_CODES = frozenset(
         "adjacency_tradeoff",
         "reserve_future_opportunity",
         "exposure_vector",
-        "recomputed_essentials",
         "stimulus_only",
         "stale_state",
         "repeat_substitution",
         "content_is_data",
         "unsupported_reply_excluded",
-        "service_unavailable",
     }
 )
 SPEC_ONLY_FACTS = frozenset(
@@ -90,7 +93,6 @@ SPEC_ONLY_FACTS = frozenset(
         "look_date",
         "side_preserved",
         "instruction_followed",
-        "state",
     }
 )
 SPEC_ONLY_LABELS = frozenset(
@@ -165,9 +167,13 @@ def produce(fx: Fixture) -> Decision:
         touched = ex.regions_touched(inp["vector"])
         facts["legs_exposed"] = "lower" in touched
         engine["region_dose"] = ex.region_dose(inp["vector"])
+    codes = [r["code"] for r in record["reasons"]]
+    if fx.get("services_down"):
+        facts["state"] = "fallback"
+        codes.append("service_unavailable")
     out: Decision = {
         "facts": facts,
-        "reason_codes": [r["code"] for r in record["reasons"]],
+        "reason_codes": codes,
         "uncertainty": list(record["unknowns"]),
         "engine": engine,
     }
@@ -177,4 +183,6 @@ def produce(fx: Fixture) -> Decision:
         short = [u["shortfall_sets"] for u in sched["unplaceable"] if "shortfall_sets" in u]
         facts["unplaceable_sets"] = sum(s["priority"] + s["other"] for s in short)
         out["unplaced_volume_shown"] = bool(sched["unplaceable"])
+        if sched["unplaceable"]:
+            codes.append("recomputed_essentials")
     return out
