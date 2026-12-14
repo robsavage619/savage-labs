@@ -25,6 +25,8 @@ Probe: plan `Incline Bench Press (Dumbbell)` then `Lat Pulldown (Cable)`, 3 sets
 
 ### A bug the case exposes: execution features ignore aliases
 
+Fixed 2026-12-14: `execution_features` (and the training-feedback note's `movement`) now resolve names through `research_coverage._aliases`, the map `match_plans` uses; regression tests in `backend/tests/test_execution_learning.py`.
+
 `execution.match_plans` resolves names through `research_coverage._aliases` (`exercise_alias`). `execution_features` calls `movement_key(name)` with no alias map everywhere (lines 100, 139, 157, 159, 280, 293). Probe: the migrations seed the alias `Dumbbell Incline Bench Press` for `Incline Bench Press (Dumbbell)`. Logging that alias name on 12-04 and 12-08 gives `match_plan` opener `matched` on both days, but `execution_features` records the planned lift as `omitted` and the alias as `unplanned`. `p4_candidates` then flags the movement (`omitted, omitted, completed`) and a question is queued about a lift Rob did as written. Fixing that is an engine change (pass `_aliases(conn)` into each `movement_key` call in `execution_features`) and is the honest source for `aliases_checked`.
 
 ## Decisions for Rob

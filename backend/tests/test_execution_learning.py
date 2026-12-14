@@ -127,6 +127,43 @@ def test_two_of_last_three_changed_goes_to_p4(conn) -> None:
     assert [c["movement"] for c in cands] == [A.lower()] and cands[0]["changed"] == 2
 
 
+def _alias_of(conn, canonical: str) -> str:
+    return conn.execute(
+        "SELECT logged_name FROM exercise_alias WHERE canonical_name = ?", [canonical]
+    ).fetchone()[0]
+
+
+def test_lift_logged_under_its_alias_is_done_as_written(conn) -> None:
+    from shc import coach_questions as cq
+
+    logged = _alias_of(conn, A)
+    for i, name in enumerate([A, logged, logged]):
+        d = D - timedelta(days=7 * i)
+        _revision(conn, d, _plan((A, 3), (B, 3)))
+        _session(conn, d, [(name, 3), (B, 3)])
+    ef.process(conn, D - timedelta(days=14), D + timedelta(days=1))
+    for i in range(3):
+        assert _states(conn, D - timedelta(days=7 * i)) == {
+            A.lower(): "completed",
+            B.lower(): "completed",
+        }
+    assert ef.history(conn, logged, D)["counts"] == {"completed": 3}
+    assert ef.p4_candidates(conn, D) == []
+    assert cq.queue_p4_questions(conn, D)["created"] == 0
+
+
+def test_a_different_lift_is_still_a_change(conn) -> None:
+    other = "Incline Bench Press (Barbell)"
+    for i, name in enumerate([A, other, other]):
+        d = D - timedelta(days=7 * i)
+        _revision(conn, d, _plan((A, 3), (B, 3)))
+        _session(conn, d, [(name, 3), (B, 3)])
+    ef.process(conn, D - timedelta(days=14), D + timedelta(days=1))
+    assert _states(conn, D - timedelta(days=7))[A.lower()] == "substituted"
+    cands = ef.p4_candidates(conn, D)
+    assert [c["movement"] for c in cands] == [A.lower()] and cands[0]["changed"] == 2
+
+
 def test_budget_one_a_day_cooldown_optout_and_mandatory(conn) -> None:
     a1 = ab.record_ask(conn, NOW, "coach", "q1")
     with pytest.raises(ab.Refused, match="one optional question"):

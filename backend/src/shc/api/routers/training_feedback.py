@@ -22,6 +22,7 @@ from shc import coach_questions as cq
 from shc import research
 from shc.api.deps import require_admin_key
 from shc.db.schema import write_ctx
+from shc.research_coverage import _aliases
 from shc.training import execution_features as ef
 from shc.training.execution import movement_key
 
@@ -140,7 +141,7 @@ def record(
         "question_id": body.question_id,
         "plan_date": str(body.plan_date) if body.plan_date else None,
         "revision": body.revision,
-        "movement": movement_key(body.movement) if body.movement else None,
+        "movement": movement_key(body.movement, _aliases(conn)) if body.movement else None,
         "reason": body.reason,
         "scope": SCOPE.get(body.reason or ""),
         "safety_flow": body.reason == "discomfort",

@@ -29,6 +29,7 @@ from typing import Any
 
 import duckdb
 
+from shc.research_coverage import _aliases
 from shc.training.execution import (
     _shares_primary,
     match_plans,
@@ -84,7 +85,9 @@ def _revision_row(
     return int(row[0]), plan, row[2]
 
 
-def _performed(conn: duckdb.DuckDBPyConnection, workout_id: str) -> dict[str, dict[str, Any]]:
+def _performed(
+    conn: duckdb.DuckDBPyConnection, workout_id: str, alias: dict[str, str]
+) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     rows = conn.execute(
         """
@@ -97,7 +100,7 @@ def _performed(conn: duckdb.DuckDBPyConnection, workout_id: str) -> dict[str, di
         [workout_id],
     ).fetchall()
     for ex, n, reps, w, rpe, idx in rows:
-        key = movement_key(str(ex))
+        key = movement_key(str(ex), alias)
         cur = out.setdefault(
             key,
             {"name": str(ex), "sets": 0, "reps": 0, "w": None, "rpe": [], "idx": None},
@@ -131,12 +134,13 @@ def _rows_for_date(
     base = {"workout_id": m.workout_id, "delivery_status": delivery}
     if not names:
         return rev, delivery, []
+    alias = _aliases(conn)
     rows: list[dict[str, Any]] = []
 
     def blank(i: int, ex: dict, state: str) -> dict[str, Any]:
         return {
             **base,
-            "movement": movement_key(str(ex["name"])),
+            "movement": movement_key(str(ex["name"]), alias),
             "state": state,
             "planned_position": i + 1,
             "prescribed_sets": ex.get("sets") if isinstance(ex.get("sets"), int) else None,
@@ -152,11 +156,11 @@ def _rows_for_date(
     if m.status != "matched" or not m.workout_id:
         return rev, delivery, [blank(i, e, "unknown") for i, e in enumerate(named)]
 
-    perf = _performed(conn, m.workout_id)
+    perf = _performed(conn, m.workout_id, alias)
     minutes = _session_minutes(conn, m.workout_id)
-    planned_keys = {movement_key(str(e["name"])) for e in named}
+    planned_keys = {movement_key(str(e["name"]), alias) for e in named}
     unavailable = {
-        movement_key(r[0])
+        movement_key(r[0], alias)
         for r in conn.execute("SELECT lower(exercise_name) FROM equipment_unavailable").fetchall()
     }
     used: set[str] = set()
@@ -277,7 +281,7 @@ def mark_skipped(
         "UPDATE execution_features SET state = 'deliberately_skipped', updated_at = now() "
         "WHERE plan_date = ? AND revision = ? AND movement = ? AND processing_version = ? "
         "AND delivery_status = 'delivered' AND state IN ('omitted', 'attempted')",
-        [plan_date, revision, movement_key(movement), PROCESSING_VERSION],
+        [plan_date, revision, movement_key(movement, _aliases(conn)), PROCESSING_VERSION],
     ).fetchall()
     return bool(n and n[0][0])
 
@@ -290,7 +294,7 @@ def history(
     A verified opportunity is a delivered, matched revision whose state is learnable.
     Below ``MIN_VERIFIED`` the result is descriptive only and carries no pattern.
     """
-    key = movement_key(movement)
+    key = movement_key(movement, _aliases(conn))
     rows = conn.execute(
         """
         SELECT plan_date, revision, state, prescribed_sets, working_sets, total_reps,
