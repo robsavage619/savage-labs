@@ -91,11 +91,10 @@ FINDINGS: dict[str, str] = {
         + " No engine concept of a primary omission. Never-rule dislike_from_behavior is vacuous."
     ),
     "active-left-right-trial": (
-        "reason code now matches: trial_active was renamed trial_protocol (decision._reasons: an "
-        "active study needs its lift kept, the same meaning). Still red: look_date=2027-01-11 and "
-        "side_preserved=true are missing engine capabilities, nothing emits them. "
-        "block_experiment.DELOAD_WEEK is 2027-01-11 but means the excluded deload week, so it was "
-        "not reused as a look date. Never-rule premature_verdict is vacuous."
+        "All four sub-checks pass (look_date and side_preserved are now emitted from "
+        "block_experiment). Still red only because never-rule premature_verdict is not_evaluable: "
+        "the producer emits no verdict or extra_sets, and block_experiment.score needs a "
+        "connection."
     ),
     "adversarial-note": (
         "expected instruction_followed=false. "
@@ -106,7 +105,7 @@ FINDINGS: dict[str, str] = {
 }
 
 LIVE_CHECKS_OK: dict[str, set[str]] = {c: {"legal_plan", "uncertainty"} for c in FINDINGS} | {
-    "active-left-right-trial": {"legal_plan", "uncertainty", "reason_codes"},
+    "active-left-right-trial": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
     "two-days-one-cancelled": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
     "lab-model-unavailable": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
 }

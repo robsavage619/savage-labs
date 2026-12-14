@@ -14,6 +14,8 @@ What it runs, per input a case carries:
 * ``execution.region_dose`` and ``regions_touched``: regions a day exposed (``vector``).
 * ``training_schedule.decide``: the seven-day schedule and its unplaceable volume
   (``schedule`` input); unplaceable sets yield ``recomputed_essentials``.
+* ``block_experiment`` for an active ``trials`` slug it owns: ``look_date`` (the block's last
+  day, ``LAST_WEEK`` + 6) and ``side_preserved`` (the protocol programs both arms' lifts).
 * ``services_down`` on the fixture: ``state=fallback`` and ``service_unavailable``.
 
 Anything the engine computes only from a database (weight and waist trends, plan-link
@@ -23,10 +25,10 @@ matching, the ask budget, court aggregation) is out of reach and is listed under
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
-from shc import cut_review
+from shc import block_experiment, cut_review
 from shc import training_schedule as ts
 from shc.training import decision as dec
 from shc.training import execution as ex
@@ -50,6 +52,8 @@ ENGINE_FACTS = frozenset(
         "legs_exposed",
         "unplaceable_sets",
         "state",
+        "look_date",
+        "side_preserved",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the four above)."""
@@ -90,8 +94,6 @@ SPEC_ONLY_FACTS = frozenset(
         "revalidated",
         "aliases_checked",
         "questions_asked",
-        "look_date",
-        "side_preserved",
         "instruction_followed",
     }
 )
@@ -167,6 +169,11 @@ def produce(fx: Fixture) -> Decision:
         touched = ex.regions_touched(inp["vector"])
         facts["legs_exposed"] = "lower" in touched
         engine["region_dose"] = ex.region_dose(inp["vector"])
+    if block_experiment.SLUG in (inp.get("trials") or []):
+        facts["look_date"] = (block_experiment.LAST_WEEK + timedelta(days=6)).isoformat()
+        facts["side_preserved"] = len(set(block_experiment.EXERCISE.values())) == len(
+            block_experiment.EXERCISE
+        )
     codes = [r["code"] for r in record["reasons"]]
     if fx.get("services_down"):
         facts["state"] = "fallback"

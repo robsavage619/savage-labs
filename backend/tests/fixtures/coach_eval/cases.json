@@ -559,7 +559,7 @@
   },
   "expected": {
    "facts": {
-    "look_date": "2027-01-11",
+    "look_date": "2027-02-07",
     "side_preserved": true
    },
    "reason_codes": [

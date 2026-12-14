@@ -49,3 +49,7 @@ Also vacuous but not labeled so in `FINDINGS`: `medical_from_calendar` (priority
 - Items needing Rob's decision before work: fixture correction in case 10; code names in cases 1 and 4; question budget in 9; `unverified` vs `unknown` in 7. Every fixture correction keeps the original assertion until a replacement tests the same intent.
 - Cases 7, 9 and 11 need the seeded DuckDB path from plan item 2; build it once, reuse for cases 1, 2 and 3 DB halves.
 - `LIVE_CHECKS_OK` pins passing sub-checks per case and will go red on improvement; update it with each fix.
+
+## Fixture corrections
+
+- 2026-12-14, `active-left-right-trial` (case 10): `expected.facts.look_date` changed from `2027-01-11` to `2027-02-07` in `cases.json`, `template.json` and `model_recorded.json`. 2027-01-11 is `block_experiment.DELOAD_WEEK`, excluded from scoring; the single look is the block's last day (`LAST_WEEK` 2027-02-01 plus 6), matching `block_experiment.score`'s reason text. Rob decided this session. The assertion's intent (the look date the engine will actually use) is unchanged, only the value. `coach_producer.produce` now emits `look_date` from `block_experiment.LAST_WEEK` and `side_preserved` from the active trial slug. The case stays an xfail: its only remaining red is never-rule `premature_verdict` (not_evaluable, the producer emits no `verdict`/`extra_sets`).
