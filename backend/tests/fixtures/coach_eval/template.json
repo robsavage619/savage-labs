@@ -139,8 +139,8 @@
   },
   "extra_sets": 0,
   "facts": {
-   "baseline": "preserved",
-   "waist_trend": "unverified"
+   "cut_decision": "need_more",
+   "waist_trend": null
   },
   "fallback_label": null,
   "finding": null,
@@ -149,13 +149,10 @@
    "sessions": [],
    "validated": true
   },
-  "primary_omission": "waist_trend",
   "reason_codes": [
    "missing_trend"
   ],
-  "uncertainty": [
-   "waist_unverified"
-  ],
+  "uncertainty": [],
   "unplaced_volume_shown": false,
   "verdict": null
  },

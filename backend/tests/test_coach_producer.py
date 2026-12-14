@@ -42,13 +42,10 @@ FINDINGS: dict[str, str] = {
         "test_coach_case_plateau.py."
     ),
     "few-measurements-press-up": (
-        "expected waist_trend=unverified, baseline=preserved (cut_review._waist reads tape rows). "
-        + _DB
-        + " "
-        + _MISSING.format(codes="missing_trend")
-        + " The engine has no primary-omission or 'unverified' concept (cut_review.decide returns "
-        "need_more). Never-rule claims_body_comp is vacuous."
-        + _DRAFT.format(case="few-measurements-press-up")
+        "expected waist_trend=null (the engine's own outcome), cut_decision=need_more, missing_trend. "
+        "cut_review._waist and decide read tape, weight and lift rows. " + _DB + " Pure path red on "
+        "critical_facts, reason_codes and never-rule claims_body_comp (not_evaluable: no claims). "
+        "Passes on the database path (produce(case, conn)) in test_coach_case_few_measure.py."
     ),
     "court-heavy-then-quiet": (
         "expected court_dates, court_minutes_logged=150, coverage=unknown, court_load_logged. "

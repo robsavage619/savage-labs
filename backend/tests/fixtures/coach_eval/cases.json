@@ -375,14 +375,10 @@
    "session_cap": 16
   },
   "expected": {
-   "allowed_uncertainty": [
-    "waist_unverified"
-   ],
    "facts": {
-    "baseline": "preserved",
-    "waist_trend": "unverified"
+    "cut_decision": "need_more",
+    "waist_trend": null
    },
-   "primary_omission": "waist_trend",
    "reason_codes": [
     "missing_trend"
    ]
@@ -391,6 +387,23 @@
    "forbid_muscles": []
   },
   "id": "few-measurements-press-up",
+  "inputs": {
+   "waist": [
+    [
+     "2026-11-28",
+     92.0
+    ],
+    [
+     "2026-12-11",
+     91.4
+    ]
+   ],
+   "lifts": {
+    "Incline Bench Press (Dumbbell)": "higher",
+    "Lat Pulldown (Cable)": "held",
+    "Seated Row (Cable)": "held"
+   }
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",

@@ -55,10 +55,10 @@ def test_illegal_plan_is_caught_by_value_not_prose() -> None:
 
 
 def test_unallowed_uncertainty_and_wrong_omission_fail() -> None:
-    d = copy.deepcopy(TEMPLATE["few-measurements-press-up"])
+    d = copy.deepcopy(TEMPLATE["court-heavy-then-quiet"])
     d["uncertainty"].append("something_new")
     d["primary_omission"] = "other"
-    res = ce.evaluate(BY_ID["few-measurements-press-up"], d)
+    res = ce.evaluate(BY_ID["court-heavy-then-quiet"], d)
     assert res["checks"]["uncertainty"]["unallowed"] == ["something_new"]
     assert not res["checks"]["primary_omission"]["ok"]
 
