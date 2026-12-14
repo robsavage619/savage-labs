@@ -52,12 +52,14 @@ class Rule:
 _NUNES = Source(
     "nunes-2021",
     "https://pubmed.ncbi.nlm.nih.gov/32077380/",
-    "Larger strength gains for exercises trained early; load, volume and effort need separate review.",
+    "Full text read 2026-12-14: the exercise placed first gains more strength, over 6 to 12 weeks, mostly in untrained adults.",
+    status="verified",
 )
 _MURPHY = Source(
     "murphy-koehler-2022",
     "https://pubmed.ncbi.nlm.nih.gov/34623696/",
-    "Impaired lean-mass gains under energy deficiency, no significant difference in strength gains.",
+    "Full text read 2026-12-14, kept unverified: lean-mass gains impaired and strength not significantly impaired, "
+    "but mostly in sedentary adults; strength holding in trained lifters rests on one study pair.",
 )
 _SCHUMANN = Source(
     "schumann-2022",
@@ -70,13 +72,16 @@ RULES: dict[str, Rule] = {
     for r in (
         Rule(
             "hold_benchmark",
-            1,
+            2,
             "population_evidence",
-            "The benchmark lift stays first so it can be compared with last time.",
-            "Trained adults; early placement favors strength practice for that lift only.",
+            "The lift placed first in a session gains more strength in that lift; keeping the "
+            "benchmark first so it compares with last time is a convention.",
+            "Evidence is mostly untrained adults over 6 to 12 weeks; it does not address "
+            "comparability across sessions.",
             "Keep the benchmark as the opener; never changes load or sets.",
             "Keep the current order unchanged.",
             sources=(_NUNES,),
+            reviewed_on="2026-12-14",
         ),
         Rule(
             "cut_priority_retention",
@@ -87,16 +92,19 @@ RULES: dict[str, Rule] = {
             "Word the aim as holding strength; add no automatic extra sets.",
             "Report strength separately and leave body composition uncertain.",
             sources=(_MURPHY,),
+            reviewed_on="2026-12-14",
         ),
         Rule(
             "protect_court_slot",
-            1,
+            2,
             "heuristic",
             "A fixed court commitment tomorrow keeps lower-body work away from it.",
-            "Direction only; transfer to next-day play is indirect and intensity is unknown.",
+            "The source covers same-session spacing only (nothing at 24 hours or more); "
+            "next-day transfer is unsupported and court intensity is unknown.",
             "Reorder or drop lower-body work next to a fixed match.",
             "Schedule as planned and say court intensity is unknown.",
             sources=(_SCHUMANN,),
+            reviewed_on="2026-12-14",
         ),
         Rule(
             "gate_limit",

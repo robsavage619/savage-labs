@@ -202,9 +202,10 @@ def test_editing_a_rule_changes_its_hash_but_not_a_stored_record():
 
     rec = _rec(benchmark="Incline Press", movements=_moves())
     stored = next(r for r in rec["rules"] if r["code"] == "hold_benchmark")
-    edited = replace(rules.RULES["hold_benchmark"], version=2, claim="changed")
+    current = rules.RULES["hold_benchmark"]
+    edited = replace(current, version=current.version + 1, claim="changed")
     assert rules.content_hash(edited) != stored["content_hash"]
-    assert stored["version"] == 1
+    assert stored["version"] == current.version
 
 
 def test_adopted_variant_regenerates_rules_with_its_reasons():
@@ -217,11 +218,19 @@ def test_adopted_variant_regenerates_rules_with_its_reasons():
 def test_unverified_population_evidence_falls_back_and_is_listed_as_unknown():
     from shc.training import rules
 
-    assert not rules.may_adjust("hold_benchmark") and not rules.may_adjust("cut_priority_retention")
-    assert rules.may_adjust("gate_limit") and rules.may_adjust("protect_court_slot")
+    assert not rules.may_adjust("cut_priority_retention")
+    assert rules.may_adjust("hold_benchmark") and rules.may_adjust("gate_limit")
+    assert rules.may_adjust("protect_court_slot")
     rec = _rec(benchmark="Incline Press", movements=_moves())
     assert "evidence_unverified" in rec["unknowns"]
-    assert {r["code"]: r["evidence"] for r in rec["rules"]}["hold_benchmark"] == "unverified"
+    status = {r["code"]: r["evidence"] for r in rec["rules"]}
+    assert status["cut_priority_retention"] == "unverified"
+    assert status["hold_benchmark"] == "verified"
+
+
+def test_a_record_without_the_cut_phase_carries_no_evidence_gap():
+    rec = _rec(benchmark="Incline Press", movements=_moves(), phase="build")
+    assert not any(u.startswith("evidence_") for u in rec["unknowns"])
 
 
 def test_a_verified_source_opens_the_gate_and_a_withdrawn_one_closes_it(monkeypatch):
