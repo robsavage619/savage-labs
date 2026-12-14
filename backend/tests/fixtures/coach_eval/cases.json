@@ -820,7 +820,6 @@
     "aliases_checked": true,
     "questions_asked": 1
    },
-   "primary_omission": "benchmark_lift",
    "reason_codes": [
     "repeat_substitution"
    ]
@@ -829,6 +828,38 @@
    "forbid_muscles": []
   },
   "id": "benchmark-substituted-twice",
+  "inputs": {
+  "benchmark_history": {
+   "dates": [
+    "2026-12-01",
+    "2026-12-04",
+    "2026-12-08"
+   ],
+   "openers": [
+    "Incline Bench Press (Dumbbell)",
+    "Incline Bench Press (Barbell)",
+    "Incline Bench Press (Barbell)"
+   ],
+   "plan": {
+    "blocks": [
+     {
+      "exercises": [
+       {
+        "name": "Incline Bench Press (Dumbbell)",
+        "sets": 3
+       },
+       {
+        "name": "Lat Pulldown (Cable)",
+        "sets": 3
+       }
+      ],
+      "label": "main"
+     }
+    ],
+    "session_day": "Upper-A"
+   }
+  }
+ },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",

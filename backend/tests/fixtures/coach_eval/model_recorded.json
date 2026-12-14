@@ -87,7 +87,6 @@
    "sessions": [],
    "validated": true
   },
-  "primary_omission": "benchmark_lift",
   "reason_codes": [
    "repeat_substitution"
   ],

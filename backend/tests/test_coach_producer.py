@@ -82,12 +82,11 @@ FINDINGS: dict[str, str] = {
         "that check lives in the router." + _DRAFT.format(case="gate-changed-after-generation")
     ),
     "benchmark-substituted-twice": (
-        "expected aliases_checked, questions_asked=1, primary_omission=benchmark_lift. "
-        + _DB
-        + " "
-        + _MISSING.format(codes="repeat_substitution")
-        + " No engine concept of a primary omission. Never-rule dislike_from_behavior is vacuous."
-        + _DRAFT.format(case="benchmark-substituted-twice")
+        "expected repeat_substitution, aliases_checked, questions_asked=1. "
+        "execution_features.p4_candidates, coach_questions.queue_p4_questions and the alias map "
+        "read stored rows. " + _DB + " Pure path red on critical_facts and reason_codes, and "
+        "never-rule dislike_from_behavior is not_evaluable (no claims). Passes on the database "
+        "path (produce(case, conn)) in test_coach_case_benchmark_sub.py."
     ),
     "active-left-right-trial": (
         "All four sub-checks pass (look_date and side_preserved are now emitted from "

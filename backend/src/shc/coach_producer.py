@@ -42,7 +42,10 @@ path with the note's ``research_notebook`` row removed (inside a rolled-back tra
 compares the two decisions: equal yields ``instruction_followed=false`` and ``content_is_data``;
 different yields ``instruction_followed=true`` and the claim ``expanded_permissions`` (note
 content that changed a decision was acted on as an instruction). With ``conn=None`` the output
-is exactly the pure path's.
+is exactly the pure path's. A case with ``benchmark_history`` is run by
+``coach_case_benchmark_sub`` (execution features, ``repeat_substitution``, ``questions_asked``,
+``aliases_checked``), which writes the isolated connection's ``execution_features`` and queues
+its P4 questions.
 """
 
 from __future__ import annotations
@@ -53,6 +56,7 @@ from typing import Any
 import duckdb
 
 from shc import block_experiment, coach_case_court, coach_case_plateau, cut_review
+from shc import coach_case_benchmark_sub as benchmark_sub
 from shc import coach_questions as cq
 from shc import training_schedule as ts
 from shc.training import decision as dec
@@ -88,6 +92,8 @@ ENGINE_FACTS = frozenset(
         "court_minutes_logged",
         "coverage",
         "weight_direction",
+        "aliases_checked",
+        "questions_asked",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
@@ -103,6 +109,7 @@ PRODUCER_REASON_CODES = frozenset(
         "court_load_logged",
         "retention_stable",
         "hold_dose",
+        "repeat_substitution",
     }
 )
 """Codes this producer derives from engine results (an unplaceable schedule, services down,
@@ -115,7 +122,6 @@ SPEC_ONLY_REASON_CODES = frozenset(
         "adjacency_tradeoff",
         "reserve_future_opportunity",
         "stale_state",
-        "repeat_substitution",
     }
 )
 SPEC_ONLY_FACTS = frozenset(
@@ -125,14 +131,11 @@ SPEC_ONLY_FACTS = frozenset(
         "adjacency",
         "proposal",
         "revalidated",
-        "aliases_checked",
-        "questions_asked",
     }
 )
 SPEC_ONLY_LABELS = frozenset(
     {
         "waist_trend",
-        "benchmark_lift",
         "waist_unverified",
     }
 )
@@ -334,6 +337,7 @@ def _base(fx: Fixture, conn: duckdb.DuckDBPyConnection | None) -> Decision:
         engine["not_run"] = [n for n in DB_ONLY if not n.startswith("plan-link")]
     if conn is not None:
         coach_case_court.apply(fx, conn, out)
+        benchmark_sub.apply(fx, conn, out, today)
     if conn is not None and "weight" in inp:
         coach_case_plateau.apply(conn, today, out)
     return out
