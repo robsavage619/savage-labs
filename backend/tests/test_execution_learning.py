@@ -152,6 +152,37 @@ def test_lift_logged_under_its_alias_is_done_as_written(conn) -> None:
     assert cq.queue_p4_questions(conn, D)["created"] == 0
 
 
+def test_rebuild_drops_pre_fix_alias_rows_and_keeps_skip_marks(conn) -> None:
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "rebuild_ef", Path(__file__).parents[1] / "scripts" / "rebuild_execution_features.py"
+    )
+    assert spec and spec.loader
+    rb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rb)
+
+    logged = _alias_of(conn, A)
+    _revision(conn, D, _plan((A, 3), (B, 3)))
+    _session(conn, D, [(logged, 3), (B, 3)])
+    ef.process(conn, D, D + timedelta(days=1))
+    rev = conn.execute("SELECT max(revision) FROM execution_features").fetchone()[0]
+    for mv, st in ((logged.lower(), "unplanned"), ("old lift", "deliberately_skipped")):
+        conn.execute(
+            "INSERT INTO execution_features (plan_date, revision, movement, processing_version, "
+            "state) VALUES (?, ?, ?, ?, ?)",
+            [D, rev, mv, ef.PROCESSING_VERSION, st],
+        )
+    end = D + timedelta(days=1)
+    assert rb.rebuild(conn, D, end, apply=False)["stale"] == 1
+    assert logged.lower() in _states(conn, D)
+    assert rb.rebuild(conn, D, end, apply=True)["stale"] == 1
+    states = _states(conn, D)
+    assert logged.lower() not in states and states["old lift"] == "deliberately_skipped"
+    assert states[A.lower()] == "completed"
+
+
 def test_a_different_lift_is_still_a_change(conn) -> None:
     other = "Incline Bench Press (Barbell)"
     for i, name in enumerate([A, other, other]):
