@@ -22,11 +22,20 @@ def _day_row(week: dict[str, Any], d: date) -> dict[str, Any] | None:
     return next((r for r in week["days"] if r["date"] == d.isoformat()), None)
 
 
+def _gym(row: dict[str, Any] | None) -> int | None:
+    return row["gym_minutes"] if row else None
+
+
 def _minutes(row: dict[str, Any] | None) -> tuple[int, str]:
-    gym = row["gym_minutes"] if row else None
-    if gym:
-        return min(int(gym), DEFAULT_SESSION_MIN), "confirmed_availability"
-    return DEFAULT_SESSION_MIN, "default_budget"
+    """Unknown gym time is a labeled default budget; an explicit 0 is zero minutes, confirmed."""
+    gym = _gym(row)
+    if gym is None:
+        return DEFAULT_SESSION_MIN, "default_budget"
+    return min(int(gym), DEFAULT_SESSION_MIN), "confirmed_availability"
+
+
+def _unknowns(row: dict[str, Any] | None) -> list[str]:
+    return ["gym_time"] if _gym(row) is None else []
 
 
 def for_plan(
@@ -50,7 +59,15 @@ def for_plan(
     sched = scheduled_session(conn, gates, plan_date, meso.started_on if meso else None)
     benchmark = sched.anchor if sched else None
     intensity = (plan.get("recommendation") or {}).get("intensity")
-    status = "rest" if intensity == "rest" else "eligible" if movements else "unavailable"
+    status = (
+        "unavailable"
+        if minutes == 0
+        else "rest"
+        if intensity == "rest"
+        else "eligible"
+        if movements
+        else "unavailable"
+    )
     return build_record(
         plan_date=plan_date,
         phase=load_training_phase_state(conn)["phase"],
@@ -63,7 +80,7 @@ def for_plan(
         movements=movements,
         benchmark=benchmark,
         trials=[slug for slug, _ in ts._trial_lifts(conn)],
-        unknowns=["gym_time"] if row and row["gym_minutes"] is None else [],
+        unknowns=_unknowns(row),
         plan_status=status,
         state_fp=fingerprint({k: gates.get(k) for k in sorted(gates) if k != "reasons"}),
         schedule_fp=fingerprint(row),
@@ -93,7 +110,8 @@ def preview(
     """Proposed sessions that differ from what is accepted, labeled as a proposal.
 
     A day with no accepted plan, or whose accepted ``session_day`` differs from the schedule's,
-    is listed; days that already match are only counted. Proposals carry no exercises, so no
+    is listed; days that already match are only counted. An accepted plan whose day now has no
+    session (e.g. gym time set to 0) is listed as a removal (``proposed`` None); nothing is written. Proposals carry no exercises, so no
     workout is invented for a day the planner has not built.
     """
     from shc.training.autoregulation import load_training_phase_state
@@ -120,10 +138,21 @@ def preview(
     by_date = {r["date"]: r for r in week["days"]}
     for d in sched["days"]:
         s = d["session"]
-        if not s:
-            continue
         day = date.fromisoformat(d["date"])
         accepted = existing.get(day, "")
+        if not s:
+            if accepted and d["date"] >= week["as_of"]:
+                out["changed"].append(
+                    {
+                        "date": d["date"],
+                        "was": accepted,
+                        "proposed": None,
+                        "removal": True,
+                        "reasons": d["reasons"],
+                        "provisional": d["provisional"],
+                    }
+                )
+            continue
         if accepted == s["session_day"]:
             out["unchanged"] += 1
             continue
@@ -135,14 +164,15 @@ def preview(
                     plan_date=day,
                     phase=phase,
                     session_day=s["session_day"],
-                    minutes=s["minutes"],
-                    minutes_source=s["minutes_source"],
+                    minutes=_minutes(by_date[d["date"]])[0],
+                    minutes_source=_minutes(by_date[d["date"]])[1],
                     gates={},
                     as_of=week["as_of"],
                     next_day=next_day_row(week, day),
-                    unknowns=[] if by_date[d["date"]]["gym_minutes"] is not None else ["gym_time"],
+                    unknowns=_unknowns(by_date[d["date"]]),
                     schedule_fp=fingerprint(by_date[d["date"]]),
                 ),
+                "removal": False,
                 "reasons": d["reasons"],
                 "provisional": d["provisional"],
             }
@@ -175,8 +205,8 @@ def preplan(
         next_day=next_day_row(week, plan_date),
         benchmark=sched.anchor if sched else None,
         trials=[slug for slug, _ in ts._trial_lifts(conn)],
-        unknowns=["gym_time"] if row and row["gym_minutes"] is None else [],
-        plan_status="eligible" if sched else "unavailable",
+        unknowns=_unknowns(row),
+        plan_status="eligible" if sched and minutes > 0 else "unavailable",
         state_fp=fingerprint({k: gates.get(k) for k in sorted(gates) if k != "reasons"}),
         schedule_fp=fingerprint(row),
     )

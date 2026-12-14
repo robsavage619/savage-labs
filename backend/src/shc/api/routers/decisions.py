@@ -9,7 +9,9 @@ from pydantic import BaseModel
 
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn
+from shc.metrics import compute_daily_state
 from shc.training import decision, decision_build
+from shc.training.objective import pacific_today
 
 router = APIRouter(tags=["training"])
 
@@ -95,27 +97,64 @@ async def accept_variant(body: VariantAccept) -> dict:
     """
     if not body.accept:
         raise HTTPException(400, "accept must be true; nothing was changed")
+    from shc.ai import workout_planner as wp
+    from shc.api.routers.dashboard import _WORKOUT_CACHE
+
+    def stale(reason: str) -> HTTPException:
+        return HTTPException(
+            409,
+            {
+                "reason": reason,
+                "preview": f"/training/variant?date={body.plan_date}",
+                "written": False,
+            },
+        )
+
     conn = get_read_conn()
     try:
         found = _latest_plan(conn, body.plan_date)
+        if found is None:
+            raise HTTPException(404, f"no accepted decision for {body.plan_date}")
+        rev, digest, plan, record = found
+        sv = record.get("short_variant")
+        if rev != body.revision:
+            raise stale(f"revision {body.revision} is no longer the latest ({rev})")
+        if not sv or decision.variant_token(digest, sv) != body.token:
+            raise stale("the proposal changed; fetch it again before accepting")
+        try:
+            short = decision.apply_variant_to_plan(plan, sv, rev)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        today = pacific_today()
+        state = compute_daily_state(
+            conn, planning_date=body.plan_date if body.plan_date != today else None
+        )
+        try:
+            fresh = decision_build.for_plan(conn, body.plan_date, short, state)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, f"the shortened plan cannot be re-checked: {exc}") from exc
+        if fresh["minutes_available"] == 0:
+            raise stale("the gym slot was canceled since the proposal")
+        if fresh["state_fingerprint"] != record.get("state_fingerprint"):
+            raise stale("the readiness gates changed since the proposal")
+        if fresh["schedule_fingerprint"] != record.get("schedule_fingerprint"):
+            raise stale("the availability changed since the proposal")
+        try:
+            wp.validate_plan(
+                short,
+                state=state,
+                e1rm_ceilings=wp.e1rm_by_exercise(conn, body.plan_date),
+                conn=conn,
+                session_date=body.plan_date,
+            )
+        except ValueError as exc:
+            raise stale(f"restriction: the shortened plan no longer validates ({exc})") from exc
+        latest = _latest_plan(conn, body.plan_date)
+        if latest is None or latest[0] != rev:
+            raise stale("the latest revision moved while the proposal was being checked")
     finally:
         conn.close()
-    if found is None:
-        raise HTTPException(404, f"no accepted decision for {body.plan_date}")
-    rev, digest, plan, record = found
-    sv = record.get("short_variant")
-    if rev != body.revision:
-        raise HTTPException(409, f"revision {body.revision} is no longer the latest ({rev})")
-    if not sv or decision.variant_token(digest, sv) != body.token:
-        raise HTTPException(409, "the proposal changed; fetch it again before accepting")
-    try:
-        short = decision.apply_variant_to_plan(plan, sv, rev)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    from shc.ai.workout_planner import save_plan
-    from shc.api.routers.dashboard import _WORKOUT_CACHE
-
-    saved = await save_plan(
+    saved = await wp.save_plan(
         short,
         source="variant",
         target_date=body.plan_date,

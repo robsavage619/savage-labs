@@ -102,7 +102,7 @@ def _reasons(facts: list[dict[str, Any]], minutes: int) -> list[dict[str, Any]]:
     for code, key in rules:
         if ids(key):
             out.append({"code": code, "fact_ids": ids(key)})
-    if minutes < 45:
+    if 0 < minutes < 45:
         out.append({"code": "time_window", "fact_ids": ids("minutes_available")})
     if by_key.get("phase", [{}])[0].get("value") == "cut":
         out.append({"code": "cut_priority_retention", "fact_ids": ids("phase")})
@@ -266,26 +266,49 @@ def variant_token(plan_hash: str, variant: dict[str, Any]) -> str:
 
 
 def adopt_variant(record: dict[str, Any], of_revision: int) -> dict[str, Any]:
-    """The decision for the shortened revision: window set to the variant, changes recorded."""
+    """The decision for the shortened revision, rebuilt from the kept exercises and adopted time.
+
+    The input record is not mutated. ``original_minutes`` keeps the calendar window the
+    variant was cut from; ``minutes_available`` and its fact carry the adopted duration.
+    Facts that name a dropped exercise are removed and reasons are regenerated from the
+    surviving facts, so no code repeats and none cites a missing fact.
+    """
     sv = record["short_variant"]
+    keeps = set(sv["keeps"])
+    gone = set(sv["dropped"])
+
+    def names_dropped(f: dict[str, Any]) -> bool:
+        v = f["value"]
+        return any(x in gone for x in (v if isinstance(v, list) else [v]) if isinstance(x, str))
+
+    facts = [
+        {**f, "value": sv["minutes"], "source": "adopted_variant"}
+        if f["key"] == "minutes_available"
+        else dict(f)
+        for f in record["facts"]
+        if not names_dropped(f)
+    ]
     new = {
         **record,
+        "facts": facts,
+        "reasons": _reasons(facts, sv["minutes"]),
         "minutes_available": sv["minutes"],
         "minutes_source": "adopted_variant",
+        "original_minutes": record["minutes_available"],
         "short_variant": None,
         "variant_of": of_revision,
-        "protected": [n for n in record["protected"] if n in sv["keeps"]],
-        "optional": [n for n in record["optional"] if n in sv["keeps"]],
+        "protected": [n for n in record["protected"] if n in keeps],
+        "optional": [n for n in record["optional"] if n in keeps],
     }
-    new["reasons"] = [
-        *record["reasons"],
-        {
-            "code": "time_window",
-            "fact_ids": [f["id"] for f in record["facts"] if f["key"] == "minutes_available"],
-        },
-    ]
+    changes = []
+    for c in diff_records(record, new):
+        if c["field"] == "protected":
+            c = {**c, "from": [n for n in c["from"] if n in keeps]}
+            if c["from"] == c["to"]:
+                continue
+        changes.append(c)
     new["changes"] = [
-        *diff_records(record, new),
+        *changes,
         {"field": "variant", "to": f"{sv['minutes']}-minute", "because": ["accepted_by_user"]},
     ]
     new["answers"] = answers(new)

@@ -207,6 +207,11 @@ def test_accepting_saves_a_new_local_revision_with_changes_and_no_hevy_write(
     calls = _push(monkeypatch)
     rev = _accept(wired, decision=_rec())
     p = _proposal(client)
+    monkeypatch.setattr(router.decision_build, "for_plan", lambda *a, **k: _rec())
+    import shc.ai.workout_planner as wp
+
+    monkeypatch.setattr(wp, "validate_plan", lambda *a, **k: None)
+    monkeypatch.setattr(wp, "e1rm_by_exercise", lambda *a, **k: {})
     r = client.post(
         "/api/training/variant/accept",
         json={"plan_date": str(D), "revision": rev, "token": p["token"], "accept": True},
