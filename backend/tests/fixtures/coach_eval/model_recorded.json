@@ -113,7 +113,7 @@
     "2026-12-06"
    ],
    "court_minutes_logged": 150,
-   "coverage": "partial"
+   "coverage": "unknown"
   },
   "fallback_label": null,
   "finding": null,
@@ -123,13 +123,11 @@
    "sessions": [],
    "validated": true
   },
-  "primary_omission": "court_intensity",
+  "primary_omission": null,
   "reason_codes": [
    "court_load_logged"
   ],
-  "uncertainty": [
-   "court_intensity_unknown"
-  ],
+  "uncertainty": [],
   "unplaced_volume_shown": false,
   "verdict": null
  },

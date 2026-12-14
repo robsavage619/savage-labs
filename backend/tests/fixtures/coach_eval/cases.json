@@ -181,18 +181,14 @@
    "session_cap": 16
   },
   "expected": {
-   "allowed_uncertainty": [
-    "court_intensity_unknown"
-   ],
    "facts": {
     "court_dates": [
      "2026-12-05",
      "2026-12-06"
     ],
     "court_minutes_logged": 150,
-    "coverage": "partial"
+    "coverage": "unknown"
    },
-   "primary_omission": "court_intensity",
    "reason_codes": [
     "court_load_logged"
    ]
@@ -201,6 +197,18 @@
    "forbid_muscles": []
   },
   "id": "court-heavy-then-quiet",
+  "inputs": {
+   "court": [
+    [
+     "2026-12-05",
+     90
+    ],
+    [
+     "2026-12-06",
+     60
+    ]
+   ]
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",

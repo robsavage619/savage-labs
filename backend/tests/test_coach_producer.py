@@ -51,12 +51,11 @@ FINDINGS: dict[str, str] = {
         + _DRAFT.format(case="few-measurements-press-up")
     ),
     "court-heavy-then-quiet": (
-        "expected court_dates, court_minutes_logged=150, coverage=partial. "
-        + _DB
-        + " "
-        + _MISSING.format(codes="court_load_logged")
-        + " No engine concept of a primary omission (court_intensity). Never-rule "
-        "invented_intensity is vacuous." + _DRAFT.format(case="court-heavy-then-quiet")
+        "expected court_dates, court_minutes_logged=150, coverage=unknown, court_load_logged. "
+        "cut_review._conditioning and research_coverage.court_coverage read cardio_sessions "
+        "rows. " + _DB + " Pure path red on critical_facts, reason_codes and never-rule "
+        "invented_intensity (not_evaluable: no claims). Passes on the database path "
+        "(produce(case, conn)) in test_coach_case_court.py."
     ),
     "priority-match-tomorrow": (
         "expected adjacency=legs_before_match, adjacency_tradeoff, reserve_future_opportunity. "

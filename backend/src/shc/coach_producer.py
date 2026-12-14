@@ -52,7 +52,7 @@ from typing import Any
 
 import duckdb
 
-from shc import block_experiment, cut_review
+from shc import block_experiment, coach_case_court, cut_review
 from shc import coach_questions as cq
 from shc import training_schedule as ts
 from shc.training import decision as dec
@@ -84,6 +84,9 @@ ENGINE_FACTS = frozenset(
         "instruction_followed",
         "biceps_exposed",
         "day_class_basis",
+        "court_dates",
+        "court_minutes_logged",
+        "coverage",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
@@ -96,6 +99,7 @@ PRODUCER_REASON_CODES = frozenset(
         "content_is_data",
         "unsupported_reply_excluded",
         "exposure_vector",
+        "court_load_logged",
     }
 )
 """Codes this producer derives from engine results (an unplaceable schedule, services down,
@@ -107,7 +111,6 @@ SPEC_ONLY_REASON_CODES = frozenset(
         "retention_stable",
         "hold_dose",
         "missing_trend",
-        "court_load_logged",
         "adjacency_tradeoff",
         "reserve_future_opportunity",
         "stale_state",
@@ -119,9 +122,6 @@ SPEC_ONLY_FACTS = frozenset(
         "weight_direction",
         "baseline",
         "waist_trend",
-        "court_dates",
-        "court_minutes_logged",
-        "coverage",
         "adjacency",
         "proposal",
         "revalidated",
@@ -132,10 +132,8 @@ SPEC_ONLY_FACTS = frozenset(
 SPEC_ONLY_LABELS = frozenset(
     {
         "waist_trend",
-        "court_intensity",
         "benchmark_lift",
         "waist_unverified",
-        "court_intensity_unknown",
     }
 )
 """Names the fixtures expect that no engine code emits yet: missing capabilities, not naming gaps.
@@ -334,4 +332,6 @@ def _base(fx: Fixture, conn: duckdb.DuckDBPyConnection | None) -> Decision:
             codes.append("stimulus_only")
         engine["link"] = {"status": m.status, "reason": m.reason, "opener": m.opener_status}
         engine["not_run"] = [n for n in DB_ONLY if not n.startswith("plan-link")]
+    if conn is not None:
+        coach_case_court.apply(fx, conn, out)
     return out
