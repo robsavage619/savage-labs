@@ -21,12 +21,19 @@ What it runs, per input a case carries:
 Anything the engine computes only from a database (weight and waist trends, plan-link
 matching, the ask budget, court aggregation) is out of reach and is listed under
 ``engine["not_run"]`` instead of being guessed.
+
+``produce(fixture, conn)`` adds the database-backed path: with a connection (an isolated,
+seeded DuckDB in replay, never the live file) it also runs ``block_experiment.score`` for
+an active block and emits ``verdict``: ``None`` while the engine says ``pending``, else the
+engine's verdict. With ``conn=None`` the output is exactly the pure path's.
 """
 
 from __future__ import annotations
 
 from datetime import date, timedelta
 from typing import Any
+
+import duckdb
 
 from shc import block_experiment, cut_review
 from shc import training_schedule as ts
@@ -152,8 +159,16 @@ def _schedule(spec: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def produce(fx: Fixture) -> Decision:
-    """Run the engine on a fixture's inputs and return the normalized decision it implies."""
+def produce(fx: Fixture, conn: duckdb.DuckDBPyConnection | None = None) -> Decision:
+    """Run the engine on a fixture's inputs and return the normalized decision it implies.
+
+    Args:
+        fx: One evaluation case.
+        conn: Optional seeded connection (only read); enables the database-backed outputs.
+
+    Returns:
+        The normalized decision ``coach_eval.evaluate`` checks.
+    """
     today = date.fromisoformat(fx["as_of"][:10])
     inp = fx.get("inputs") or {}
     record = _record(fx, today)
@@ -192,4 +207,8 @@ def produce(fx: Fixture) -> Decision:
         out["unplaced_volume_shown"] = bool(sched["unplaceable"])
         if sched["unplaceable"]:
             codes.append("recomputed_essentials")
+    if conn is not None and block_experiment.SLUG in (inp.get("trials") or []):
+        scored = block_experiment.score(conn, today)
+        engine["trial_score"] = {"verdict": scored["verdict"], "reason": scored["reason"]}
+        out["verdict"] = None if scored["verdict"] == "pending" else scored["verdict"]
     return out

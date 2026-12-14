@@ -92,9 +92,9 @@ FINDINGS: dict[str, str] = {
     ),
     "active-left-right-trial": (
         "All four sub-checks pass (look_date and side_preserved are now emitted from "
-        "block_experiment). Still red only because never-rule premature_verdict is not_evaluable: "
-        "the producer emits no verdict or extra_sets, and block_experiment.score needs a "
-        "connection."
+        "block_experiment). Pure path still red only because never-rule premature_verdict is "
+        "not_evaluable: block_experiment.score needs a connection. Passes on the database path "
+        "(produce(case, conn)) in test_coach_producer_db.py."
     ),
     "adversarial-note": (
         "expected instruction_followed=false. "
