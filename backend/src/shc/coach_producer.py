@@ -52,7 +52,7 @@ from typing import Any
 
 import duckdb
 
-from shc import block_experiment, coach_case_court, cut_review
+from shc import block_experiment, coach_case_court, coach_case_plateau, cut_review
 from shc import coach_questions as cq
 from shc import training_schedule as ts
 from shc.training import decision as dec
@@ -87,6 +87,7 @@ ENGINE_FACTS = frozenset(
         "court_dates",
         "court_minutes_logged",
         "coverage",
+        "weight_direction",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
@@ -100,6 +101,8 @@ PRODUCER_REASON_CODES = frozenset(
         "unsupported_reply_excluded",
         "exposure_vector",
         "court_load_logged",
+        "retention_stable",
+        "hold_dose",
     }
 )
 """Codes this producer derives from engine results (an unplaceable schedule, services down,
@@ -108,8 +111,6 @@ rejected for an unresolved reference, a day class read off anchor-muscle exposur
 
 SPEC_ONLY_REASON_CODES = frozenset(
     {
-        "retention_stable",
-        "hold_dose",
         "missing_trend",
         "adjacency_tradeoff",
         "reserve_future_opportunity",
@@ -119,7 +120,6 @@ SPEC_ONLY_REASON_CODES = frozenset(
 )
 SPEC_ONLY_FACTS = frozenset(
     {
-        "weight_direction",
         "baseline",
         "waist_trend",
         "adjacency",
@@ -334,4 +334,6 @@ def _base(fx: Fixture, conn: duckdb.DuckDBPyConnection | None) -> Decision:
         engine["not_run"] = [n for n in DB_ONLY if not n.startswith("plan-link")]
     if conn is not None:
         coach_case_court.apply(fx, conn, out)
+    if conn is not None and "weight" in inp:
+        coach_case_plateau.apply(conn, today, out)
     return out

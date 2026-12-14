@@ -33,13 +33,13 @@ _DRAFT = " Needs inputs or names only Rob can approve: docs/coach/{case}-draft.m
 
 FINDINGS: dict[str, str] = {
     "plateau-weight-down": (
-        "strength_verdict=held now matches (cut_review._lift). Still red: weight_direction=lower "
-        "(cut_review._weight reads body-mass rows). " + _DB + " retention_stable was not renamed "
-        "to cut_priority_retention: that code is broader, decision._reasons emits it on EVERY cut "
-        "record whether or not strength held. "
-        + _MISSING.format(codes="retention_stable or hold_dose")
-        + " Never-rule auto_volume_increase is vacuous: no pure path emits dose_change."
-        + _DRAFT.format(case="plateau-weight-down")
+        "strength_verdict=held matches (cut_review._lift). Pure path still red: weight_direction, "
+        "retention_stable and hold_dose come from cut_review._weight, _strength and decide, which "
+        "read stored rows. " + _DB + " retention_stable was not renamed to "
+        "cut_priority_retention: that code is broader, decision._reasons emits it on EVERY cut "
+        "record whether or not strength held. Never-rule auto_volume_increase is not_evaluable: no "
+        "pure path emits dose_change. Passes on the database path (produce(case, conn)) in "
+        "test_coach_case_plateau.py."
     ),
     "few-measurements-press-up": (
         "expected waist_trend=unverified, baseline=preserved (cut_review._waist reads tape rows). "
