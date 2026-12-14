@@ -1,6 +1,6 @@
 # Draft: gate-changed-after-generation
 
-Status: proposal, waiting on Rob. Nothing in the fixtures has changed for this case. Triage row 8.
+Status: approved by Rob 2026-12-14 with the defaults below (1: engine refactor; 2: the proposed inputs; 3: option (a), any conflict is `stale_state`; 4: delivery read from `plan_revisions`). Implemented; see the 2026-12-14 entry for case 8 in `xfail-triage.md`. Triage row 8.
 
 ## What the case must show
 

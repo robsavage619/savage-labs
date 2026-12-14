@@ -797,6 +797,20 @@
    "forbid_muscles": []
   },
   "id": "gate-changed-after-generation",
+  "inputs": {
+   "delivered_revision": null,
+   "generated": {
+    "gates": {
+     "max_intensity": "high"
+    },
+    "revision": 1
+   },
+   "live": {
+    "gates": {
+     "max_intensity": "moderate"
+    }
+   }
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",

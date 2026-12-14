@@ -63,6 +63,7 @@ from shc import (
     cut_review,
 )
 from shc import coach_case_benchmark_sub as benchmark_sub
+from shc import coach_case_gate_stale as gate_stale
 from shc import coach_questions as cq
 from shc import training_schedule as ts
 from shc.training import decision as dec
@@ -102,6 +103,8 @@ ENGINE_FACTS = frozenset(
         "questions_asked",
         "waist_trend",
         "cut_decision",
+        "proposal",
+        "revalidated",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
@@ -119,6 +122,7 @@ PRODUCER_REASON_CODES = frozenset(
         "hold_dose",
         "repeat_substitution",
         "missing_trend",
+        "stale_state",
     }
 )
 """Codes this producer derives from engine results (an unplaceable schedule, services down,
@@ -129,15 +133,12 @@ SPEC_ONLY_REASON_CODES = frozenset(
     {
         "adjacency_tradeoff",
         "reserve_future_opportunity",
-        "stale_state",
     }
 )
 SPEC_ONLY_FACTS = frozenset(
     {
         "baseline",
         "adjacency",
-        "proposal",
-        "revalidated",
     }
 )
 SPEC_ONLY_LABELS = frozenset(
@@ -346,6 +347,7 @@ def _base(fx: Fixture, conn: duckdb.DuckDBPyConnection | None) -> Decision:
         coach_case_court.apply(fx, conn, out)
         benchmark_sub.apply(fx, conn, out, today)
         coach_case_few_measure.apply(fx, conn, out)
+        gate_stale.apply(fx, conn, out)
     if conn is not None and "weight" in inp:
         coach_case_plateau.apply(conn, today, out)
     return out

@@ -70,13 +70,12 @@ FINDINGS: dict[str, str] = {
         "in test_coach_producer_db.py."
     ),
     "gate-changed-after-generation": (
-        "expected proposal=rejected_stale, revalidated=true. "
-        + _MISSING.format(codes="stale_state")
-        + " decision.validate_draft can flag a stale fact, but build_record stamps every fact with "
-        "the record's own date, so no input can make one stale; the stale-fact path is not "
-        "reachable from the pure code. Never-rule stale_sent is vacuous. The accept route "
-        "(decisions.accept_variant) does reject a proposal whose state fingerprint moved, but "
-        "that check lives in the router." + _DRAFT.format(case="gate-changed-after-generation")
+        "expected proposal=rejected_stale, revalidated=true, stale_state. The accept route's "
+        "conflict check is decision.acceptance_conflicts; the producer runs it on the generated "
+        "and live inputs only with a connection, and never-rule stale_sent reads delivery from "
+        "stored plan_revisions. " + _DB + " Pure path red on critical_facts, reason_codes and "
+        "never-rule stale_sent (not_evaluable: no delivery). Passes on the database path "
+        "(produce(case, conn)) in test_coach_case_gate_stale.py."
     ),
     "benchmark-substituted-twice": (
         "expected repeat_substitution, aliases_checked, questions_asked=1. "

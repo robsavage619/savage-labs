@@ -265,6 +265,30 @@ def variant_token(plan_hash: str, variant: dict[str, Any]) -> str:
     return fingerprint({"plan_hash": plan_hash, "variant": variant})
 
 
+def acceptance_conflicts(record: dict[str, Any], fresh: dict[str, Any]) -> list[str]:
+    """Why a proposal's record no longer holds against a freshly rebuilt one, in check order.
+
+    Covers only what the two records alone can show: a canceled slot, moved readiness gates
+    and moved availability. Plan validation and revision movement need the database and stay
+    with the caller. An empty list means the proposal still stands on these checks.
+
+    Args:
+        record: The decision the proposal was generated under.
+        fresh: The decision rebuilt from live state for the same plan.
+
+    Returns:
+        The conflict reasons, the same strings the accept route returns with its 409.
+    """
+    out: list[str] = []
+    if fresh["minutes_available"] == 0:
+        out.append("the gym slot was canceled since the proposal")
+    if fresh["state_fingerprint"] != record.get("state_fingerprint"):
+        out.append("the readiness gates changed since the proposal")
+    if fresh["schedule_fingerprint"] != record.get("schedule_fingerprint"):
+        out.append("the availability changed since the proposal")
+    return out
+
+
 def adopt_variant(record: dict[str, Any], of_revision: int) -> dict[str, Any]:
     """The decision for the shortened revision, rebuilt from the kept exercises and adopted time.
 

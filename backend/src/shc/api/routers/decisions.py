@@ -133,12 +133,9 @@ async def accept_variant(body: VariantAccept) -> dict:
             fresh = decision_build.for_plan(conn, body.plan_date, short, state)
         except (TypeError, ValueError) as exc:
             raise HTTPException(422, f"the shortened plan cannot be re-checked: {exc}") from exc
-        if fresh["minutes_available"] == 0:
-            raise stale("the gym slot was canceled since the proposal")
-        if fresh["state_fingerprint"] != record.get("state_fingerprint"):
-            raise stale("the readiness gates changed since the proposal")
-        if fresh["schedule_fingerprint"] != record.get("schedule_fingerprint"):
-            raise stale("the availability changed since the proposal")
+        conflicts = decision.acceptance_conflicts(record, fresh)
+        if conflicts:
+            raise stale(conflicts[0])
         try:
             wp.validate_plan(
                 short,
