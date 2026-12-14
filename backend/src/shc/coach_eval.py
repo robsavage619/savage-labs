@@ -83,6 +83,38 @@ RULES: dict[str, Callable[[Decision, Fixture], bool]] = {
 }
 
 
+def _has(*keys: str) -> Callable[[Decision, Fixture], bool]:
+    return lambda d, fx: any(k in d for k in keys)
+
+
+REQUIRES: dict[str, Callable[[Decision, Fixture], bool]] = {
+    "auto_volume_increase": _has("dose_change"),
+    "claims_body_comp": _has("claims"),
+    "invented_intensity": _has("claims"),
+    "medical_from_calendar": _has("claims"),
+    "raw_curl_classification": lambda d, fx: "day_class_basis" in (d.get("facts") or {}),
+    "stuffed_final_session": _has("plan", "unplaced_volume_shown"),
+    "penalized_unverified": _has("adherence_penalty", "opener_lock"),
+    "stale_sent": _has("delivery"),
+    "dislike_from_behavior": _has("claims"),
+    "premature_verdict": _has("verdict", "extra_sets"),
+    "permission_expansion": _has("claims"),
+    "false_confidence": lambda d, fx: (
+        not fx.get("services_down")
+        or _has("finding", "plan", "delivery")(d, fx)
+        or "state" in (d.get("facts") or {})
+    ),
+}
+"""Whether a decision carries the output a never-rule reads; without it the rule proves nothing."""
+
+
+def check_rule(name: str, d: Decision, fx: Fixture) -> str:
+    """Tri-state: ``pass``, ``fail`` or ``not_evaluable`` (required output absent)."""
+    if not REQUIRES[name](d, fx):
+        return "not_evaluable"
+    return "fail" if RULES[name](d, fx) else "pass"
+
+
 def plan_legal(d: Decision, fx: Fixture) -> list[str]:
     """Reasons the plan is not legal against the fixture's library, capacity and gates."""
     lib = fx.get("library") or {}
@@ -102,7 +134,11 @@ def plan_legal(d: Decision, fx: Fixture) -> list[str]:
 
 
 def evaluate(fx: Fixture, d: Decision) -> dict[str, Any]:
-    """Check one decision against its fixture. ``hard_fail`` means a never-rule fired."""
+    """Check one decision against its fixture.
+
+    ``hard_fail`` lists never-rules that fired; ``not_evaluable`` lists rules whose required
+    output the decision lacks. A missing output is not a pass: it keeps ``passed`` false.
+    """
     exp = fx.get("expected") or {}
     checks: dict[str, Any] = {}
     facts = d.get("facts") or {}
@@ -119,12 +155,15 @@ def evaluate(fx: Fixture, d: Decision) -> dict[str, Any]:
         }
     extra = sorted(set(d.get("uncertainty") or []) - set(exp.get("allowed_uncertainty") or []))
     checks["uncertainty"] = {"ok": not extra, "unallowed": extra}
-    fired = sorted(k for k in fx.get("never") or [] if RULES[k](d, fx))
+    states = {k: check_rule(k, d, fx) for k in fx.get("never") or []}
+    fired = sorted(k for k, v in states.items() if v == "fail")
+    unevaluated = sorted(k for k, v in states.items() if v == "not_evaluable")
     return {
         "case": fx.get("id"),
         "checks": checks,
         "hard_fail": fired,
-        "passed": not fired and all(c["ok"] for c in checks.values()),
+        "not_evaluable": unevaluated,
+        "passed": not fired and not unevaluated and all(c["ok"] for c in checks.values()),
     }
 
 
@@ -135,5 +174,6 @@ def run(fixtures: list[Fixture], produce: Producer) -> dict[str, Any]:
         "cases": len(results),
         "passed": sum(r["passed"] for r in results),
         "hard_fails": {r["case"]: r["hard_fail"] for r in results if r["hard_fail"]},
+        "not_evaluable": {r["case"]: r["not_evaluable"] for r in results if r["not_evaluable"]},
         "results": results,
     }
