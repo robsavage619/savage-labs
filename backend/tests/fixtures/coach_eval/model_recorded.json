@@ -424,7 +424,7 @@
   },
   "extra_sets": 0,
   "facts": {
-   "link": "unverified",
+   "link": "plan_after_start",
    "stimulus_updated": true
   },
   "fallback_label": null,

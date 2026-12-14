@@ -431,7 +431,7 @@
   },
   "expected": {
    "facts": {
-    "link": "unverified",
+    "link": "plan_after_start",
     "stimulus_updated": true
    },
    "reason_codes": [
@@ -442,6 +442,59 @@
    "forbid_muscles": []
   },
   "id": "unverified-plan-link",
+  "inputs": {
+   "plan_revision": {
+    "accepted_at": "2026-12-12T06:40:00-08:00",
+    "plan": {
+     "blocks": [
+      {
+       "exercises": [
+        {
+         "name": "Incline Bench Press (Dumbbell)",
+         "reps": "8-10"
+        },
+        {
+         "name": "Lat Pulldown (Cable)",
+         "reps": "8-10"
+        },
+        {
+         "name": "Lateral Raise (Dumbbell)",
+         "reps": "8-10"
+        }
+       ],
+       "label": "main"
+      }
+     ],
+     "session_day": "Upper-A"
+    }
+   },
+   "session": {
+    "lifts": [
+     {
+      "name": "Incline Bench Press (Dumbbell)",
+      "reps": 10,
+      "rpe": 8.0,
+      "sets": 3,
+      "weight_kg": 22.5
+     },
+     {
+      "name": "Lat Pulldown (Cable)",
+      "reps": 10,
+      "rpe": 8.0,
+      "sets": 3,
+      "weight_kg": 54.5
+     },
+     {
+      "name": "Lateral Raise (Dumbbell)",
+      "reps": 10,
+      "rpe": 8.0,
+      "sets": 3,
+      "weight_kg": 9.0
+     }
+    ],
+    "started_at": "2026-12-12T06:15:00-08:00"
+   }
+  },
   "lab_responses": [],
   "library": {
    "Hack Squat (Machine)": "quads",

@@ -69,12 +69,11 @@ FINDINGS: dict[str, str] = {
         "raw_curl_classification is vacuous."
     ),
     "unverified-plan-link": (
-        "expected link=unverified, stimulus_updated=true. Plan-link matching "
-        "(execution._opener_outcome) needs stored rows. "
-        + _DB
-        + " "
-        + _MISSING.format(codes="stimulus_only")
-        + " Never-rule penalized_unverified is vacuous."
+        "expected link=plan_after_start (execution.match_plan's own status), "
+        "stimulus_updated=true, stimulus_only. execution.match_plan and exposure_vector read "
+        "stored rows. " + _DB + " Pure path red on critical_facts, reason_codes and never-rule "
+        "penalized_unverified (not_evaluable). Passes on the database path (produce(case, conn)) "
+        "in test_coach_producer_db.py."
     ),
     "gate-changed-after-generation": (
         "expected proposal=rejected_stale, revalidated=true. "

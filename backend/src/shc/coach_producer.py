@@ -25,7 +25,12 @@ matching, the ask budget, court aggregation) is out of reach and is listed under
 ``produce(fixture, conn)`` adds the database-backed path: with a connection (an isolated,
 seeded DuckDB in replay, never the live file) it also runs ``block_experiment.score`` for
 an active block and emits ``verdict``: ``None`` while the engine says ``pending``, else the
-engine's verdict. With ``conn=None`` the output is exactly the pure path's.
+engine's verdict. For a case with a performed ``session`` it runs ``execution.match_plan``
+for ``as_of``'s date (``link``: the engine's match status, never translated) and
+``execution.exposure_vector`` (``stimulus_updated``); only a ``matched`` link carries an
+``adherence_penalty``, and only a matched link whose opener matched an ``opener_lock`` (the
+rule ``session_design.executed_days`` applies). Stimulus without a matched link yields the
+producer code ``stimulus_only``. With ``conn=None`` the output is exactly the pure path's.
 """
 
 from __future__ import annotations
@@ -61,12 +66,15 @@ ENGINE_FACTS = frozenset(
         "state",
         "look_date",
         "side_preserved",
+        "link",
+        "stimulus_updated",
     }
 )
-"""Fact names the engine and this producer emit (``decision._facts`` plus the four above)."""
+"""Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
 
-PRODUCER_REASON_CODES = frozenset({"recomputed_essentials", "service_unavailable"})
-"""Codes this producer derives from engine results (an unplaceable schedule, services down)."""
+PRODUCER_REASON_CODES = frozenset({"recomputed_essentials", "service_unavailable", "stimulus_only"})
+"""Codes this producer derives from engine results (an unplaceable schedule, services down,
+stimulus counted without a matched plan link)."""
 
 SPEC_ONLY_REASON_CODES = frozenset(
     {
@@ -77,7 +85,6 @@ SPEC_ONLY_REASON_CODES = frozenset(
         "adjacency_tradeoff",
         "reserve_future_opportunity",
         "exposure_vector",
-        "stimulus_only",
         "stale_state",
         "repeat_substitution",
         "content_is_data",
@@ -95,8 +102,6 @@ SPEC_ONLY_FACTS = frozenset(
         "adjacency",
         "biceps_exposed",
         "day_class_basis",
-        "link",
-        "stimulus_updated",
         "proposal",
         "revalidated",
         "aliases_checked",
@@ -211,4 +216,16 @@ def produce(fx: Fixture, conn: duckdb.DuckDBPyConnection | None = None) -> Decis
         scored = block_experiment.score(conn, today)
         engine["trial_score"] = {"verdict": scored["verdict"], "reason": scored["reason"]}
         out["verdict"] = None if scored["verdict"] == "pending" else scored["verdict"]
+    if conn is not None and "session" in inp:
+        m = ex.match_plan(conn, today)
+        vec = ex.exposure_vector(conn, today)
+        matched = m.status == "matched"
+        facts["link"] = m.status
+        facts["stimulus_updated"] = any(v["physical_sets"] > 0 for v in vec.values())
+        out["adherence_penalty"] = matched
+        out["opener_lock"] = matched and m.opener_status == "matched"
+        if facts["stimulus_updated"] and not matched:
+            codes.append("stimulus_only")
+        engine["link"] = {"status": m.status, "reason": m.reason, "opener": m.opener_status}
+        engine["not_run"] = [n for n in DB_ONLY if not n.startswith("plan-link")]
     return out
