@@ -166,3 +166,49 @@ def test_decision_endpoints_are_read_only_and_404_without_a_record(client) -> No
     assert pre.status_code == 200
     body = pre.json()
     assert body["proposal"] is True and body["read_only"] is True and body["shadow"] is True
+
+
+def test_every_reason_code_has_a_registry_entry_and_back():
+    from shc.training import rules
+
+    assert set(rules.RULES) == set(dc.REASON_TEXT)
+
+
+def test_record_stores_the_rules_that_fired_and_their_sources():
+    from shc.training import rules
+
+    rec = _rec(
+        minutes=40,
+        benchmark="Incline Press",
+        movements=_moves(),
+        gates={"max_intensity": "moderate"},
+        trials=["pre_lift_caffeine"],
+        owed_regions=["chest"],
+    )
+    fired = {r["code"] for r in rec["reasons"]}
+    assert {r["code"] for r in rec["rules"]} == fired
+    for r in rec["rules"]:
+        rule = rules.RULES[r["code"]]
+        assert r["version"] == rule.version
+        assert r["content_hash"] == rules.content_hash(rule)
+    assert "nunes-2021" in rec["lab_refs"] and "murphy-koehler-2022" in rec["lab_refs"]
+    assert rec["lab_refs"] == sorted(set(rec["lab_refs"]))
+
+
+def test_editing_a_rule_changes_its_hash_but_not_a_stored_record():
+    from dataclasses import replace
+
+    from shc.training import rules
+
+    rec = _rec(benchmark="Incline Press", movements=_moves())
+    stored = next(r for r in rec["rules"] if r["code"] == "hold_benchmark")
+    edited = replace(rules.RULES["hold_benchmark"], version=2, claim="changed")
+    assert rules.content_hash(edited) != stored["content_hash"]
+    assert stored["version"] == 1
+
+
+def test_adopted_variant_regenerates_rules_with_its_reasons():
+    rec = _rec(minutes=75, benchmark="Incline Press", movements=_moves())
+    assert rec["short_variant"]
+    new = dc.adopt_variant(rec, of_revision=1)
+    assert {r["code"] for r in new["rules"]} == {r["code"] for r in new["reasons"]}

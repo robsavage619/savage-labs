@@ -16,6 +16,7 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
+from shc.training import rules as registry
 from shc.training.session_order import Movement, shorten_session
 
 RECORD_VERSION = 1
@@ -102,7 +103,7 @@ def _reasons(facts: list[dict[str, Any]], minutes: int) -> list[dict[str, Any]]:
     for code, key in rules:
         if ids(key):
             out.append({"code": code, "fact_ids": ids(key)})
-    if 0 < minutes < 45:
+    if 0 < minutes < registry.TIME_WINDOW_MIN:
         out.append({"code": "time_window", "fact_ids": ids("minutes_available")})
     if by_key.get("phase", [{}])[0].get("value") == "cut":
         out.append({"code": "cut_priority_retention", "fact_ids": ids("phase")})
@@ -170,6 +171,7 @@ def build_record(
         as_of=as_of,
     )
     reasons = _reasons(facts, minutes)
+    applied = registry.applied(reasons)
     short = None
     protected: list[str] = []
     optional: list[str] = []
@@ -200,12 +202,13 @@ def build_record(
         "status": plan_status,
         "facts": facts,
         "reasons": reasons,
+        "rules": applied,
         "protected": protected,
         "optional": optional,
         "short_variant": short,
         "alternative": alternative,
         "unknowns": unknowns or [],
-        "lab_refs": [],
+        "lab_refs": registry.lab_refs(applied),
         "question_id": question_id,
         "revision": revision,
         "state_fingerprint": state_fp,
@@ -312,10 +315,14 @@ def adopt_variant(record: dict[str, Any], of_revision: int) -> dict[str, Any]:
         for f in record["facts"]
         if not names_dropped(f)
     ]
+    reasons = _reasons(facts, sv["minutes"])
+    applied = registry.applied(reasons)
     new = {
         **record,
         "facts": facts,
-        "reasons": _reasons(facts, sv["minutes"]),
+        "reasons": reasons,
+        "rules": applied,
+        "lab_refs": registry.lab_refs(applied),
         "minutes_available": sv["minutes"],
         "minutes_source": "adopted_variant",
         "original_minutes": record["minutes_available"],

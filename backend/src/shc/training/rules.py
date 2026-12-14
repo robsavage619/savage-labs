@@ -1,0 +1,164 @@
+"""Versioned registry of the decision rules a plan revision can cite (engine plan, section 2).
+
+One entry per reason code in ``decision._reasons``. Each accepted revision stores the version,
+a content hash and the source ids of every rule that fired, so a later edit here cannot
+rewrite what an old revision said. Every source starts ``unverified``: nothing in the code has
+read the full text yet, so no entry may claim more than that.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict, dataclass
+from typing import Any, Literal
+
+Basis = Literal["gate", "population_evidence", "personal_experiment", "heuristic"]
+Status = Literal["unverified", "verified", "withdrawn"]
+
+TIME_WINDOW_MIN = 45
+
+
+@dataclass(frozen=True)
+class Threshold:
+    name: str
+    value: float
+    origin: Literal["source", "experiment", "convention", "none"]
+
+
+@dataclass(frozen=True)
+class Source:
+    id: str
+    url: str
+    note: str
+    status: Status = "unverified"
+
+
+@dataclass(frozen=True)
+class Rule:
+    code: str
+    version: int
+    basis: Basis
+    claim: str
+    applicability: str
+    allowed_action: str
+    fallback: str
+    thresholds: tuple[Threshold, ...] = ()
+    sources: tuple[Source, ...] = ()
+    reviewed_on: str | None = None
+
+
+_NUNES = Source(
+    "nunes-2021",
+    "https://pubmed.ncbi.nlm.nih.gov/32077380/",
+    "Larger strength gains for exercises trained early; load, volume and effort need separate review.",
+)
+_MURPHY = Source(
+    "murphy-koehler-2022",
+    "https://pubmed.ncbi.nlm.nih.gov/34623696/",
+    "Impaired lean-mass gains under energy deficiency, no significant difference in strength gains.",
+)
+_SCHUMANN = Source(
+    "schumann-2022",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC8891239/",
+    "More interference with explosive strength in same-session concurrent training; next-day transfer is indirect.",
+)
+
+RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "hold_benchmark",
+            1,
+            "population_evidence",
+            "The benchmark lift stays first so it can be compared with last time.",
+            "Trained adults; early placement favors strength practice for that lift only.",
+            "Keep the benchmark as the opener; never changes load or sets.",
+            "Keep the current order unchanged.",
+            sources=(_NUNES,),
+        ),
+        Rule(
+            "cut_priority_retention",
+            1,
+            "population_evidence",
+            "In a Performance Cut the aim is holding strength and conditioning.",
+            "Stable lifts alone cannot establish muscle retention.",
+            "Word the aim as holding strength; add no automatic extra sets.",
+            "Report strength separately and leave body composition uncertain.",
+            sources=(_MURPHY,),
+        ),
+        Rule(
+            "protect_court_slot",
+            1,
+            "heuristic",
+            "A fixed court commitment tomorrow keeps lower-body work away from it.",
+            "Direction only; transfer to next-day play is indirect and intensity is unknown.",
+            "Reorder or drop lower-body work next to a fixed match.",
+            "Schedule as planned and say court intensity is unknown.",
+            sources=(_SCHUMANN,),
+        ),
+        Rule(
+            "gate_limit",
+            1,
+            "gate",
+            "Today's recovery gate caps the session intensity.",
+            "Constrains the feasible choices; thresholds are reviewed separately.",
+            "Cap intensity at the gate's maximum.",
+            "The gate stands; nothing relaxes it.",
+        ),
+        Rule(
+            "trial_protocol",
+            1,
+            "personal_experiment",
+            "An active study needs its lift kept in place.",
+            "Applies only to the tested lift and conditions.",
+            "Keep the trial lift; rank around it.",
+            "Treat the study as inactive and rank without it.",
+        ),
+        Rule(
+            "weekly_volume_owed",
+            1,
+            "heuristic",
+            "The week still owes work to named regions.",
+            "A coaching target, not a measured biological limit.",
+            "Rank owed regions higher when choosing optional work.",
+            "Show the shortfall without adding sets.",
+        ),
+        Rule(
+            "time_window",
+            1,
+            "heuristic",
+            "A short window sizes the session to fit.",
+            "An operational cutoff, not a biological limit.",
+            "Offer the shortened variant and drop optional work first.",
+            "Keep the full session and show its length.",
+            thresholds=(Threshold("short_window_minutes", TIME_WINDOW_MIN, "none"),),
+        ),
+    )
+}
+
+
+def content_hash(rule: Rule) -> str:
+    """Short stable hash of the entry's full text; changes whenever any field changes."""
+    return hashlib.sha256(json.dumps(asdict(rule), sort_keys=True).encode()).hexdigest()[:16]
+
+
+def applied(reasons: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The registry entries behind a record's reason codes, frozen at their current text."""
+    out = []
+    for r in reasons:
+        rule = RULES[r["code"]]
+        out.append(
+            {
+                "code": rule.code,
+                "version": rule.version,
+                "content_hash": content_hash(rule),
+                "source_ids": [s.id for s in rule.sources],
+            }
+        )
+    return out
+
+
+def lab_refs(rules: list[dict[str, Any]]) -> list[str]:
+    """Sorted unique source ids across the rules that fired."""
+    return sorted({sid for r in rules for sid in r["source_ids"]})
