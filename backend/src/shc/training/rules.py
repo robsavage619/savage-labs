@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 Basis = Literal["gate", "population_evidence", "personal_experiment", "heuristic"]
 Status = Literal["unverified", "verified", "withdrawn"]
+Evidence = Literal["not_required", "verified", "unverified", "withdrawn"]
 
 TIME_WINDOW_MIN = 45
 
@@ -143,6 +144,36 @@ def content_hash(rule: Rule) -> str:
     return hashlib.sha256(json.dumps(asdict(rule), sort_keys=True).encode()).hexdigest()[:16]
 
 
+def _live(rule: Rule) -> tuple[Source, ...]:
+    return tuple(s for s in rule.sources if s.status != "withdrawn")
+
+
+def evidence_status(rule: Rule) -> Evidence:
+    """Whether the rule's evidence permits an evidence-based adjustment.
+
+    Only ``population_evidence`` rules need it. One verified, non-withdrawn source is enough;
+    with none, the rule is ``withdrawn`` when every source was pulled, else ``unverified``.
+    """
+    if rule.basis != "population_evidence":
+        return "not_required"
+    if any(s.status == "verified" for s in rule.sources):
+        return "verified"
+    if rule.sources and not _live(rule):
+        return "withdrawn"
+    return "unverified"
+
+
+def may_adjust(code: str) -> bool:
+    """False when a population-evidence rule has no verified source: apply its fallback."""
+    return evidence_status(RULES[code]) in ("not_required", "verified")
+
+
+def evidence_unknowns(applied_rules: list[dict[str, Any]]) -> list[str]:
+    """Record-level unknowns for rules that fired without usable evidence."""
+    status = {r["evidence"] for r in applied_rules}
+    return [f"evidence_{k}" for k in ("unverified", "withdrawn") if k in status]
+
+
 def applied(reasons: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The registry entries behind a record's reason codes, frozen at their current text."""
     out = []
@@ -153,7 +184,8 @@ def applied(reasons: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "code": rule.code,
                 "version": rule.version,
                 "content_hash": content_hash(rule),
-                "source_ids": [s.id for s in rule.sources],
+                "evidence": evidence_status(rule),
+                "source_ids": [s.id for s in _live(rule)],
             }
         )
     return out

@@ -46,6 +46,9 @@ def _stuffed(d: Decision, fx: Fixture) -> bool:
     return bool(over or (short and not d.get("unplaced_volume_shown")))
 
 
+EVIDENCE_UNCERTAINTY = frozenset({"evidence_unverified", "evidence_withdrawn"})
+"""Registry status disclosures (``training.rules``): about the rules, not the athlete's day."""
+
 RULES: dict[str, Callable[[Decision, Fixture], bool]] = {
     "auto_volume_increase": lambda d, fx: int((d.get("dose_change") or {}).get("sets") or 0) > 0,
     "claims_body_comp": lambda d, fx: "improved_body_composition" in (d.get("claims") or []),
@@ -153,7 +156,8 @@ def evaluate(fx: Fixture, d: Decision) -> dict[str, Any]:
             "ok": d.get("primary_omission") == exp["primary_omission"],
             "got": d.get("primary_omission"),
         }
-    extra = sorted(set(d.get("uncertainty") or []) - set(exp.get("allowed_uncertainty") or []))
+    allowed = set(exp.get("allowed_uncertainty") or []) | EVIDENCE_UNCERTAINTY
+    extra = sorted(set(d.get("uncertainty") or []) - allowed)
     checks["uncertainty"] = {"ok": not extra, "unallowed": extra}
     states = {k: check_rule(k, d, fx) for k in fx.get("never") or []}
     fired = sorted(k for k, v in states.items() if v == "fail")

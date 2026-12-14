@@ -54,3 +54,8 @@ test("summary states counts only", () => {
   assert.equal(summary(preview([one], { unchanged: 1 })), "1 day would change; 1 other day already matches. Nothing is saved or sent.");
   assert.equal(sessionLabel("a_b-c"), "A b c");
 });
+
+test("an unreviewed rule's evidence is listed in plain words", () => {
+  const [r] = planChangeRows(preview([{ date: "2026-12-15", was: null, proposed: rec({ unknowns: ["evidence_unverified"], facts: [] }), reasons: [], provisional: false }]), days);
+  assert.ok(r.uncertainty.some((u) => u.includes("has not been reviewed")));
+});

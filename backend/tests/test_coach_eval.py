@@ -102,3 +102,10 @@ def test_release_check_prefixes_databases_and_routers() -> None:
     assert db["ok"], db
     assert db["fresh"]["applied"] == db["upgrade"]["applied"] == db["fresh"]["files"]
     assert "unregistered" in rc.routers_registered()
+
+
+def test_evidence_status_uncertainty_is_always_allowed_but_other_codes_are_not() -> None:
+    d = copy.deepcopy(TEMPLATE["court-heavy-then-quiet"])
+    d["uncertainty"] = ["evidence_unverified", "something_new"]
+    res = ce.evaluate(BY_ID["court-heavy-then-quiet"], d)
+    assert res["checks"]["uncertainty"]["unallowed"] == ["something_new"]

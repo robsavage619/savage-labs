@@ -40,7 +40,11 @@ const REASON: Record<string, string> = {
   cut_priority_retention: "In a Performance Cut the aim is holding strength and conditioning.",
   weekly_volume_owed: "This week still owes work to some muscle regions.",
 };
-const UNKNOWN: Record<string, string> = { gym_time: "gym time not entered, a default budget is used" };
+const UNKNOWN: Record<string, string> = {
+  gym_time: "gym time not entered, a default budget is used",
+  evidence_unverified: "the evidence behind a rule used here has not been reviewed, so the plain default applies",
+  evidence_withdrawn: "the only evidence behind a rule used here was withdrawn, so the plain default applies",
+};
 const SOURCE: Record<string, string> = {
   confirmed_availability: "from the gym time you entered",
   default_budget: "default budget, no gym time entered",

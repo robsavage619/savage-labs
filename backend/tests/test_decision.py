@@ -139,7 +139,7 @@ def test_rest_and_unavailable_days_never_invent_a_workout() -> None:
 
 def test_unknown_preference_is_listed_and_fingerprints_are_stable() -> None:
     r = _rec(unknowns=["gym_time"])
-    assert r["unknowns"] == ["gym_time"] and "unknown: gym_time" in "\n".join(dc.summary_lines(r))
+    assert r["unknowns"][0] == "gym_time" and "unknown: gym_time" in "\n".join(dc.summary_lines(r))
     assert dc.fingerprint({"a": 1, "b": 2}) == dc.fingerprint({"b": 2, "a": 1})
     assert dc.summary_lines(None) == []
 
@@ -212,3 +212,34 @@ def test_adopted_variant_regenerates_rules_with_its_reasons():
     assert rec["short_variant"]
     new = dc.adopt_variant(rec, of_revision=1)
     assert {r["code"] for r in new["rules"]} == {r["code"] for r in new["reasons"]}
+
+
+def test_unverified_population_evidence_falls_back_and_is_listed_as_unknown():
+    from shc.training import rules
+
+    assert not rules.may_adjust("hold_benchmark") and not rules.may_adjust("cut_priority_retention")
+    assert rules.may_adjust("gate_limit") and rules.may_adjust("protect_court_slot")
+    rec = _rec(benchmark="Incline Press", movements=_moves())
+    assert "evidence_unverified" in rec["unknowns"]
+    assert {r["code"]: r["evidence"] for r in rec["rules"]}["hold_benchmark"] == "unverified"
+
+
+def test_a_verified_source_opens_the_gate_and_a_withdrawn_one_closes_it(monkeypatch):
+    from dataclasses import replace
+
+    from shc.training import rules
+
+    base = rules.RULES["hold_benchmark"]
+    src = base.sources[0]
+    for status, may, unknown in (
+        ("verified", True, None),
+        ("withdrawn", False, "evidence_withdrawn"),
+    ):
+        entry = replace(base, sources=(replace(src, status=status),))
+        monkeypatch.setitem(rules.RULES, "hold_benchmark", entry)
+        assert rules.may_adjust("hold_benchmark") is may
+        rec = _rec(benchmark="Incline Press", movements=_moves(), phase="build")
+        assert ("evidence_unverified" in rec["unknowns"]) is False
+        assert (unknown in rec["unknowns"]) is (unknown is not None)
+        ids = next(r for r in rec["rules"] if r["code"] == "hold_benchmark")["source_ids"]
+        assert (src.id in ids) is (status != "withdrawn")
