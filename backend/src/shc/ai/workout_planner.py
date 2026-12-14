@@ -2509,7 +2509,7 @@ def validate_plan(
             if order.index(rec["intensity"]) > order.index("moderate") or target_rpe > 7:
                 raise GateViolation(
                     f"Deload required ({gates.get('deload_reason')}) but plan is "
-                    f"{rec['intensity']} @ RPE {target_rpe} — must be ≤moderate @ RPE ≤{_DELOAD_RPE_CAP:g}."
+                    f"{rec['intensity']} @ RPE {target_rpe} — must be ≤moderate @ RPE ≤7 (each exercise ≤{_DELOAD_RPE_CAP:g})."
                 )
 
         # Per-exercise load ceiling: prescribed e1RM demand must not exceed
