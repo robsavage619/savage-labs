@@ -116,7 +116,7 @@ def test_confirmed_prior_changes_a_concrete_prescribed_number(conn, seed) -> Non
 
 def test_retracted_prior_no_longer_actuates(conn, seed) -> None:
     """A study that stops CONFIRMING must stop moving the target — score()
-    already retracts the prior row (active=FALSE); confirm the actuation
+    already retracts the prior row (deletes it); confirm the actuation
     read path (and therefore weekly_prescription) honors that."""
     today = date.today()
     seed.workout(today, "Bench Press (Barbell)", [(100.0, 8)] * 3)

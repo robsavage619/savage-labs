@@ -684,12 +684,16 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         def _zone(v: float | None) -> str:
             if v is None:
                 return "n/a"
-            return "safe" if 0.8 <= v <= 1.3 else ("⚠ HIGH" if v > 1.3 else "low")
+            return (
+                "within 0.8-1.3" if 0.8 <= v <= 1.3 else ("above 1.3" if v > 1.3 else "below 0.8")
+            )
 
         res, cond = load.get("resistance_acwr"), load.get("conditioning_acwr")
         lines.append(
-            f"  · split → resistance (lifting): {res} ({_zone(res)}) — GATES INTENSITY · "
-            f"conditioning (pickleball/cardio): {cond} ({_zone(cond)}) — gates court/legs"
+            f"  · split → resistance (lifting): {res} ({_zone(res)}) — gates intensity "
+            "only above 1.5 (MODERATE cap), above 1.8 (LOW cap) · "
+            f"conditioning (pickleball/cardio): {cond} ({_zone(cond)}) — note above 1.3, "
+            "hold leg volume above 1.5, forbid legs above 1.8"
         )
     if rec["rhr_7d_avg"] is not None:
         lines.append(
@@ -981,7 +985,7 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         elif cause == "overreach":
             tail = " — exposure was maintained, so this reads as accumulated fatigue"
         lines.append(
-            f"- e1RM regression on primary lift (4wk): "
+            f"- e1RM regression on primary lift (recent vs prior half of the last 56 days): "
             f"{gates['e1rm_regression_4wk_pct']:+.1f}%{tail}"
         )
 
@@ -1593,8 +1597,10 @@ def rpe_cap_for(gates: dict[str, Any]) -> float:
     **no load exists** that satisfies both constraints. Meanwhile the planner
     prompt instructs "working sets should land at RPE 7-8 ... do NOT default to a
     conservative RPE 6-7" — the engine was asking for something its own validator
-    forbade. That is also why the load–RPE coherence check was scoped to HIGH
-    days: HIGH is the only intensity where both constraints can hold at once.
+    forbade. That is why the load–RPE coherence check was originally scoped to
+    HIGH days (the only intensity where both constraints could hold at once); it
+    now runs on every non-rest, non-deload, non-reentry day because the ceiling
+    is derived from this effort cap.
 
     A reduced day in a hypertrophy block means **fewer hard sets**, not easy
     ones — an RPE 5 set is below the threshold at which the volume model counts
@@ -2181,14 +2187,13 @@ def validate_plan(
     separately-tested derive-from-per-exercise-`rpe_target` fallback instead
     of this general requirement.
 
-    On a HIGH-intensity, non-deload day, each exercise's `weight_lbs` × `reps`
-    must also cohere with its own `rpe_target` (RIR-adjusted Epley, ±7.5%
-    tolerance) whenever `e1rm_ceilings` has that exercise — deliberately
-    scoped to HIGH days only, since a capped (low/moderate) day's ceiling is a
-    discount off a near-max-effort reference while any real RPE 6+ target
-    implies MORE than that discount allows at any rep count; the two scales
-    only agree once the ceiling itself approaches true e1RM (a HIGH day).
-    Exercises missing an e1RM or their own `rpe_target` self-skip.
+    On every non-rest, non-deload, non-reentry day, each exercise's
+    `weight_lbs` × `reps` must also cohere with its own `rpe_target`
+    (RIR-adjusted Epley, within 1.5 RPE points) whenever `e1rm_ceilings` has
+    that exercise. This holds on capped (low/moderate) days too: the load
+    ceiling is derived from the day's effort cap (`rpe_derived_ceiling_kg`),
+    so any target at or below the cap is satisfiable. Exercises missing an
+    e1RM or their own `rpe_target` self-skip.
 
     The session-budget cap (#17 — working-set count + estimated duration) and the
     pull-gate hinge block (#19) run from `state` alone and need no `conn`.

@@ -156,7 +156,7 @@ SAY SO in the relevant section — never silently fabricate a number around miss
 - Honor each metric's research model:
   • HRV → interpret via **hrv_sigma**, not raw ms alone.
   • HRmax → max_hr_measured if present, else **Tanaka (208−0.7·age)** — NEVER 220−age.
-  • Respiratory rate → **Bourdillon** illness sentinel (+~1 bpm = flag).
+  • Respiratory rate → **Bourdillon** illness sentinel (+~1 bpm = flag; the gate caps only when HRV, recovery or RHR corroborate).
   • Deep sleep → **OSA-aware**: deep% weighs more than raw duration.
   • ACWR → true **Gabbett** acute/chronic, but the POOLED value is DISPLAY-ONLY: it is
     blind to which system is loaded, so a pickleball weekend inflates it and rest-gates

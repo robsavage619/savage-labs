@@ -83,7 +83,8 @@ STRESS_MIN_DAYS = 4
 # for an N=1 athlete whose chronic baseline is noise-dominated — the resistance
 # arm is a FATIGUE/overreaching signal, not a validated injury-risk gate;
 # personal calibration from Rob's own load history is Phase 3. Conditioning keeps
-# stronger (field-sport) evidence behind the leg-load language.
+# stronger (field-sport) evidence behind the leg-load language. Despite its name,
+# RES_ACWR_REST caps intensity LOW exactly like RES_ACWR_LOW; no band forces rest.
 RES_ACWR_REST, RES_ACWR_LOW, RES_ACWR_MOD = 2.0, 1.8, 1.5
 COND_ACWR_FORBID_LEGS = 1.8
 # Graded leg-volume HOLD (autoregulation._decide's leg_interference) kicks in
@@ -364,6 +365,8 @@ class AutoRegGates:
     deload_reason: str | None = None
     hr_zone_shift_bpm: int = 0  # subtract from prescribed HR zones (propranolol days)
     kcal_multiplier: float = 1.0  # multiply HR-derived kcal estimates
+    # Name is historical: the detector (`_e1rm_regression`) compares peak e1RM of the
+    # recent vs prior half of sessions inside a 56-day window, not a 4-week one.
     e1rm_regression_4wk_pct: float | None = None
     # 'overreach' (trained through it — deload) or 'detrain' (barely trained it —
     # re-accumulate). None when no regression was detected. Optional by design:
@@ -764,7 +767,7 @@ def _sleep_subscore(
 ) -> float | None:
     if hours is None:
         return None
-    # Duration component (60% weight in OSA-off-CPAP context).
+    # Duration component (50% weight in OSA-off-CPAP context).
     if hours >= 7.5:
         dur = 100
     elif hours >= 6.5:
@@ -1827,7 +1830,8 @@ def _gates(
     reasons: list[str] = []
 
     # Resistance ACWR (REST/LOW/MOD) is deliberately NEVER personalized — those
-    # three bands are absolute injury-spike ceilings (Gabbett), not homeostats.
+    # three bands are fixed absolute heuristic ceilings (a fatigue signal, not a
+    # validated injury-risk gate; see the constants), not homeostats.
     # Fitted as percentiles of Rob's own load they sit BELOW the population
     # thresholds by construction and would gate ordinary progressive overload
     # as if it were a fatigue spike — the ACWR-as-anti-progression trap, which

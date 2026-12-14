@@ -1465,7 +1465,7 @@ def _emit_prior(
     Copies the experiment's preregistered actuation declaration (if any) onto
     the prior row, so a decision-time consumer (autoregulation._decide) reads
     one self-contained table — no join back to `experiments` needed, and
-    retracting the prior (active=FALSE, see the caller) removes the actuation
+    retracting the prior (DELETE of this row, see the callers) removes the actuation
     the same way it removes the prose guidance.
     """
     pct = round(effect / mean_a * 100.0, 2) if mean_a else effect

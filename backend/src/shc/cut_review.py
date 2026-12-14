@@ -330,9 +330,14 @@ def decide(
             "text": f"Strength held on {strength['held']} of {decided} comparable lifts while weight trended lower. Stay the course.{waist_note}",
         }
     if strength["changed_lower"] == 0:
+        weight_phrase = (
+            "weight is steady within day-to-day variation"
+            if trend["direction"] == "steady"
+            else "weight trended higher, beyond day-to-day variation"
+        )
         return {
             "kind": "hold",
-            "text": f"Strength held and weight is {trend['direction']} within day-to-day variation. No change is indicated on this evidence.{waist_note}",
+            "text": f"Strength held and {weight_phrase}. No change is indicated on this evidence.{waist_note}",
         }
     return {"kind": "need_more", "text": NEED_MORE}
 

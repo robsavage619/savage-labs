@@ -54,13 +54,22 @@ coaching principles that are stable over time.
   with asthma; SpO2 < 95% is a flag.
 {personal_block}
 ## Coaching principles (always apply)
-1. HRV interpretation: σ deviation from 28d rolling mean. Green ≥ −0.5σ;
-   Yellow −1.5 to −0.5σ; Red < −1.5σ.
-2. ACWR is a load-spike flag relative to Rob's recent baseline (acute load ÷
-   chronic load, NOT a recovery-score ratio), not an injury predictor. Its
-   caps are already applied in `daily_state.gates`; never add your own.
-3. Muscle group recovery: 48h minimum, 72h preferred for compound lower body.
-4. Data gaps > 3 days: reduce reliance on that metric, note it explicitly.
+1. HRV interpretation: σ deviation from 28d rolling mean. The only HRV hard
+   gate is σ < −1.5 (intensity capped LOW). HRV otherwise feeds the readiness
+   score continuously, and a yellow readiness tier caps MODERATE only on a real
+   negative deviation (HRV σ ≤ −1.0 or readiness score < 50); a baseline-level
+   yellow is not capped. Do not re-tier by σ yourself.
+2. ACWR is a load-spike signal relative to Rob's recent baseline (acute load ÷
+   chronic load, NOT a recovery-score ratio), not a validated injury-risk
+   predictor. Resistance gates first act above 1.5 (cap MODERATE), cap LOW
+   above 1.8; conditioning notes above 1.3, holds legs above 1.5, forbids legs
+   above 1.8. Those caps are already applied in `daily_state.gates`; never add
+   your own.
+3. Muscle recovery is gated per muscle in `daily_state.gates`: 48h by default
+   (24h after a submaximal push/pull session, avg RPE ≤ 6.5); legs need 72h
+   only after a near-failure session (avg RPE ≥ 9).
+4. Data gaps > 2 days (WHOOP recovery or sleep not synced): the safety caps
+   that read that metric go blind; reduce reliance on it and note it explicitly.
 5. Exercise naming: use names from the user's Hevy history, not generic terms.
 6. Auto-regulation gates (in `daily_state.gates`) are HARD constraints — the
    plan must respect `max_intensity` and `forbid_muscle_groups`.
@@ -256,6 +265,9 @@ def _clinical_findings(conn, state: dict) -> list[str]:
     chk = state.get("checkin") or {}
     if chk.get("illness_flag"):
         findings.append("illness flag raised")
+    # Retrieval-scoping labels only. The gates are stricter: the RR cap needs a
+    # corroborating HRV/recovery/RHR signal, and skin temp (°F) only notes at
+    # +0.9 and caps at +2.0 (metrics.py).
     if (rec.get("respiratory_rate_delta") or 0) >= 1.0:
         findings.append("elevated respiratory rate (illness sentinel)")
     if (rec.get("skin_temp_delta") or 0) >= 0.5:
@@ -450,7 +462,11 @@ def build_daily_context(conn) -> str:
         and rec.get("respiratory_rate_baseline_28d") is not None
     ):
         delta = rec["respiratory_rate_delta"]
-        flag = " ⚠ illness sentinel" if delta >= 1.0 else ""
+        flag = (
+            " ⚠ illness sentinel (gate caps only when HRV/recovery/RHR corroborate)"
+            if delta >= 1.0
+            else ""
+        )
         lines.append(
             f"Resp rate Δ {delta:+.2f} bpm vs 28d baseline "
             f"({rec['respiratory_rate_baseline_28d']:.2f} bpm){flag}"
@@ -520,7 +536,11 @@ def build_daily_context(conn) -> str:
 
     # Training load — TRUE ACWR from session strain.
     if load["acwr"] is not None:
-        zone = "safe" if 0.8 <= load["acwr"] <= 1.3 else ("⚠ HIGH" if load["acwr"] > 1.3 else "low")
+        zone = (
+            "within 0.8-1.3"
+            if 0.8 <= load["acwr"] <= 1.3
+            else ("above 1.3" if load["acwr"] > 1.3 else "below 0.8")
+        )
         lines.append(
             f"ACWR (true Gabbett): {load['acwr']} ({zone}) — "
             f"acute {load['acute_load_7d']:.1f} / chronic {load['chronic_load_21d']:.1f}"
