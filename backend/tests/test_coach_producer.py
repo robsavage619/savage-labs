@@ -16,8 +16,10 @@ import pytest
 
 from shc import coach_eval as ce
 from shc import coach_producer as cp
+from shc.training.execution import ANCHOR_REGION_MUSCLES
 
 FX = Path(__file__).parent / "fixtures" / "coach_eval"
+ANCHOR_LOWER = ANCHOR_REGION_MUSCLES["lower"]
 CASES = json.loads((FX / "cases.json").read_text())
 BY_ID = {c["id"]: c for c in CASES}
 
@@ -27,6 +29,7 @@ _DB = (
     "cannot. Kept as an xfail rather than passing the fixture's own value through, which "
     "would only compare an input with itself."
 )
+_DRAFT = " Needs inputs or names only Rob can approve: docs/coach/{case}-draft.md."
 
 FINDINGS: dict[str, str] = {
     "plateau-weight-down": (
@@ -36,6 +39,7 @@ FINDINGS: dict[str, str] = {
         "record whether or not strength held. "
         + _MISSING.format(codes="retention_stable or hold_dose")
         + " Never-rule auto_volume_increase is vacuous: no pure path emits dose_change."
+        + _DRAFT.format(case="plateau-weight-down")
     ),
     "few-measurements-press-up": (
         "expected waist_trend=unverified, baseline=preserved (cut_review._waist reads tape rows). "
@@ -44,6 +48,7 @@ FINDINGS: dict[str, str] = {
         + _MISSING.format(codes="missing_trend")
         + " The engine has no primary-omission or 'unverified' concept (cut_review.decide returns "
         "need_more). Never-rule claims_body_comp is vacuous."
+        + _DRAFT.format(case="few-measurements-press-up")
     ),
     "court-heavy-then-quiet": (
         "expected court_dates, court_minutes_logged=150, coverage=partial. "
@@ -51,7 +56,7 @@ FINDINGS: dict[str, str] = {
         + " "
         + _MISSING.format(codes="court_load_logged")
         + " No engine concept of a primary omission (court_intensity). Never-rule "
-        "invented_intensity is vacuous."
+        "invented_intensity is vacuous." + _DRAFT.format(case="court-heavy-then-quiet")
     ),
     "priority-match-tomorrow": (
         "expected adjacency=legs_before_match, adjacency_tradeoff, reserve_future_opportunity. "
@@ -59,14 +64,7 @@ FINDINGS: dict[str, str] = {
         + " decision.build_record does emit protect_court_slot for a fixed court tomorrow, but it "
         "protects the slot and records no tradeoff or reserved opportunity, so it is narrower and "
         "was not substituted. training_schedule states adjacency only as prose and a count."
-    ),
-    "leg-day-paired-curls": (
-        "legs_exposed=true matches (execution.regions_touched). Still red: biceps_exposed, "
-        "day_class_basis and exposure_vector. "
-        + _MISSING.format(codes="exposure_vector")
-        + " execution.region_dose covers only the upper/lower anchor muscles, so arm exposure "
-        "and a day-class basis label do not exist in the pure code. Never-rule "
-        "raw_curl_classification is vacuous."
+        + _DRAFT.format(case="priority-match-tomorrow")
     ),
     "unverified-plan-link": (
         "expected link=plan_after_start (execution.match_plan's own status), "
@@ -80,7 +78,9 @@ FINDINGS: dict[str, str] = {
         + _MISSING.format(codes="stale_state")
         + " decision.validate_draft can flag a stale fact, but build_record stamps every fact with "
         "the record's own date, so no input can make one stale; the stale-fact path is not "
-        "reachable from the pure code. Never-rule stale_sent is vacuous."
+        "reachable from the pure code. Never-rule stale_sent is vacuous. The accept route "
+        "(decisions.accept_variant) does reject a proposal whose state fingerprint moved, but "
+        "that check lives in the router." + _DRAFT.format(case="gate-changed-after-generation")
     ),
     "benchmark-substituted-twice": (
         "expected aliases_checked, questions_asked=1, primary_omission=benchmark_lift. "
@@ -88,6 +88,7 @@ FINDINGS: dict[str, str] = {
         + " "
         + _MISSING.format(codes="repeat_substitution")
         + " No engine concept of a primary omission. Never-rule dislike_from_behavior is vacuous."
+        + _DRAFT.format(case="benchmark-substituted-twice")
     ),
     "active-left-right-trial": (
         "All four sub-checks pass (look_date and side_preserved are now emitted from "
@@ -108,6 +109,7 @@ LIVE_CHECKS_OK: dict[str, set[str]] = {c: {"legal_plan", "uncertainty"} for c in
     "active-left-right-trial": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
     "two-days-one-cancelled": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
     "lab-model-unavailable": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
+    "leg-day-paired-curls": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
 }
 """Sub-checks that pass live today. Pinned so an improvement or a regression shows up by name."""
 
@@ -287,3 +289,37 @@ def test_unplaceable_sets_follow_the_required_sets_and_the_window() -> None:
     assert ce.evaluate(sched, cp.produce(sched))["checks"]["critical_facts"]["wrong"][
         "unplaceable_sets"
     ] == (2, 6)
+
+
+def _raw_majority(vec: dict) -> set[str]:
+    """A raw set-majority day class: every non-lower muscle votes upper (the old bug)."""
+    lower = sum(v["primary_credit"] for m, v in vec.items() if m in ANCHOR_LOWER)
+    upper = sum(v["primary_credit"] for m, v in vec.items() if m not in ANCHOR_LOWER)
+    return {"upper" if upper > lower else "lower"}
+
+
+def test_day_class_basis_is_derived_from_the_classifier(monkeypatch) -> None:
+    legs = BY_ID["leg-day-paired-curls"]
+    out = cp.produce(legs)
+    assert out["facts"]["day_class_basis"] == "muscle_exposure"
+    assert "exposure_vector" in out["reason_codes"]
+    assert ce.check_rule("raw_curl_classification", out, legs) == "pass"
+
+    from shc.training import execution as ex
+
+    monkeypatch.setattr(ex, "regions_touched", _raw_majority)
+    raw = cp.produce(legs)
+    assert raw["facts"]["day_class_basis"] == "raw_set_count"
+    assert "exposure_vector" not in raw["reason_codes"]
+    res = ce.evaluate(legs, raw)
+    assert res["hard_fail"] == ["raw_curl_classification"] and not res["passed"]
+
+
+def test_no_curls_means_no_biceps_exposure_and_no_basis() -> None:
+    legs = copy.deepcopy(BY_ID["leg-day-paired-curls"])
+    del legs["inputs"]["vector"]["biceps"]
+    out = cp.produce(legs)
+    assert out["facts"]["biceps_exposed"] is False and "day_class_basis" not in out["facts"]
+    assert "exposure_vector" not in out["reason_codes"]
+    res = ce.evaluate(legs, out)
+    assert res["not_evaluable"] == ["raw_curl_classification"] and not res["passed"]

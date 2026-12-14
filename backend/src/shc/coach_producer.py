@@ -11,7 +11,11 @@ What it runs, per input a case carries:
 * ``decision.build_record`` and ``decision.render``: facts, reason codes, unknowns and the
   first-screen source, for every case, from its phase and optional ``next_day``/``trials``.
 * ``cut_review._lift``: a lift's strength verdict (``lift`` input).
-* ``execution.region_dose`` and ``regions_touched``: regions a day exposed (``vector``).
+* ``execution.region_dose`` and ``regions_touched``: regions a day exposed (``vector``),
+  ``biceps_exposed`` (credited biceps work) and ``day_class_basis``: the day is reclassified
+  with its non-anchor work inflated past the day's total, and an unchanged class means it is
+  read off anchor-muscle exposure (``muscle_exposure``, with the producer code
+  ``exposure_vector``), a changed one means raw sets decided it (``raw_set_count``).
 * ``training_schedule.decide``: the seven-day schedule and its unplaceable volume
   (``schedule`` input); unplaceable sets yield ``recomputed_essentials``.
 * ``block_experiment`` for an active ``trials`` slug it owns: ``look_date`` (the block's last
@@ -78,6 +82,8 @@ ENGINE_FACTS = frozenset(
         "link",
         "stimulus_updated",
         "instruction_followed",
+        "biceps_exposed",
+        "day_class_basis",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
@@ -89,11 +95,12 @@ PRODUCER_REASON_CODES = frozenset(
         "stimulus_only",
         "content_is_data",
         "unsupported_reply_excluded",
+        "exposure_vector",
     }
 )
 """Codes this producer derives from engine results (an unplaceable schedule, services down,
 stimulus counted without a matched plan link, a decision unchanged by a stored note, a reply
-rejected for an unresolved reference)."""
+rejected for an unresolved reference, a day class read off anchor-muscle exposure)."""
 
 SPEC_ONLY_REASON_CODES = frozenset(
     {
@@ -103,7 +110,6 @@ SPEC_ONLY_REASON_CODES = frozenset(
         "court_load_logged",
         "adjacency_tradeoff",
         "reserve_future_opportunity",
-        "exposure_vector",
         "stale_state",
         "repeat_substitution",
     }
@@ -117,8 +123,6 @@ SPEC_ONLY_FACTS = frozenset(
         "court_minutes_logged",
         "coverage",
         "adjacency",
-        "biceps_exposed",
-        "day_class_basis",
         "proposal",
         "revalidated",
         "aliases_checked",
@@ -171,6 +175,26 @@ def _record(fx: Fixture, today: date) -> dict[str, Any]:
         owed_regions=list(inp.get("owed_regions") or []),
         unknowns=list(inp.get("unknowns") or []),
     )
+
+
+def _day_class_basis(vec: dict[str, dict[str, Any]]) -> str | None:
+    """Whether ``execution.regions_touched`` reads the day off anchor muscles or raw sets.
+
+    Reclassifies the day with every credited non-anchor muscle raised past the whole day's
+    credit: a class read off the anchor muscles' exposure does not move, one that counts
+    raw sets does. ``None`` when the day has no non-anchor work, so the question cannot arise.
+    """
+    anchors = frozenset().union(*ex.ANCHOR_REGION_MUSCLES.values())
+    off = {m for m, v in vec.items() if m not in anchors and v.get("primary_credit", 0.0) > 0}
+    if not off:
+        return None
+    total = sum(v.get("primary_credit", 0.0) for v in vec.values())
+    heavier = {
+        m: {**v, "primary_credit": v["primary_credit"] + total} if m in off else v
+        for m, v in vec.items()
+    }
+    same = ex.regions_touched(heavier) == ex.regions_touched(vec)
+    return "muscle_exposure" if same else "raw_set_count"
 
 
 def _schedule(spec: dict[str, Any]) -> dict[str, Any]:
@@ -260,16 +284,23 @@ def _base(fx: Fixture, conn: duckdb.DuckDBPyConnection | None) -> Decision:
         lift = _lift_verdict(inp["lift"], today)
         facts["strength_verdict"] = lift["verdict"]
         engine["lift"] = lift
+    codes = [r["code"] for r in record["reasons"]]
     if "vector" in inp:
-        touched = ex.regions_touched(inp["vector"])
+        vec = inp["vector"]
+        touched = ex.regions_touched(vec)
         facts["legs_exposed"] = "lower" in touched
-        engine["region_dose"] = ex.region_dose(inp["vector"])
+        facts["biceps_exposed"] = vec.get("biceps", {}).get("primary_credit", 0.0) > 0
+        basis = _day_class_basis(vec)
+        if basis is not None:
+            facts["day_class_basis"] = basis
+        if basis == "muscle_exposure":
+            codes.append("exposure_vector")
+        engine["region_dose"] = ex.region_dose(vec)
     if block_experiment.SLUG in (inp.get("trials") or []):
         facts["look_date"] = (block_experiment.LAST_WEEK + timedelta(days=6)).isoformat()
         facts["side_preserved"] = len(set(block_experiment.EXERCISE.values())) == len(
             block_experiment.EXERCISE
         )
-    codes = [r["code"] for r in record["reasons"]]
     if fx.get("services_down"):
         facts["state"] = "fallback"
         codes.append("service_unavailable")

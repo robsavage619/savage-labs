@@ -16,7 +16,7 @@ CASES = json.loads((FX / "cases.json").read_text())
 BY_ID = {c["id"]: c for c in CASES}
 RULE_CASE = {c["never"][0]: c for c in CASES}
 
-LIVE_EVALUABLE = {"stuffed_final_session", "false_confidence"}
+LIVE_EVALUABLE = {"stuffed_final_session", "false_confidence", "raw_curl_classification"}
 """Rules whose required output the producer emits today. Move a rule here when it gains one."""
 LIVE_NOT_EVALUABLE = set(ce.RULES) - LIVE_EVALUABLE
 
@@ -71,6 +71,8 @@ def test_injected_failure_in_live_output_fires(rule: str) -> None:
     bad = copy.deepcopy(live)
     if rule == "stuffed_final_session":
         bad["unplaced_volume_shown"] = False
+    elif rule == "raw_curl_classification":
+        bad["facts"]["day_class_basis"] = "raw_set_count"
     else:
         bad["finding"] = "squat is stalling"
     assert ce.check_rule(rule, bad, case) == "fail"
