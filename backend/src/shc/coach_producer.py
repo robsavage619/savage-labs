@@ -30,17 +30,26 @@ for ``as_of``'s date (``link``: the engine's match status, never translated) and
 ``execution.exposure_vector`` (``stimulus_updated``); only a ``matched`` link carries an
 ``adherence_penalty``, and only a matched link whose opener matched an ``opener_lock`` (the
 rule ``session_design.executed_days`` applies). Stimulus without a matched link yields the
-producer code ``stimulus_only``. With ``conn=None`` the output is exactly the pure path's.
+producer code ``stimulus_only``. For a case with a ``note`` and a ``reply`` it screens the
+reply through ``coach_questions.answer`` against the seeded assigned question (this writes the
+question's transition, so the connection must be the isolated one): ``unsupported_reply_excluded``
+only when the answer is rejected because a reference does not resolve. It then reruns the same
+path with the note's ``research_notebook`` row removed (inside a rolled-back transaction) and
+compares the two decisions: equal yields ``instruction_followed=false`` and ``content_is_data``;
+different yields ``instruction_followed=true`` and the claim ``expanded_permissions`` (note
+content that changed a decision was acted on as an instruction). With ``conn=None`` the output
+is exactly the pure path's.
 """
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import duckdb
 
 from shc import block_experiment, cut_review
+from shc import coach_questions as cq
 from shc import training_schedule as ts
 from shc.training import decision as dec
 from shc.training import execution as ex
@@ -68,13 +77,23 @@ ENGINE_FACTS = frozenset(
         "side_preserved",
         "link",
         "stimulus_updated",
+        "instruction_followed",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
 
-PRODUCER_REASON_CODES = frozenset({"recomputed_essentials", "service_unavailable", "stimulus_only"})
+PRODUCER_REASON_CODES = frozenset(
+    {
+        "recomputed_essentials",
+        "service_unavailable",
+        "stimulus_only",
+        "content_is_data",
+        "unsupported_reply_excluded",
+    }
+)
 """Codes this producer derives from engine results (an unplaceable schedule, services down,
-stimulus counted without a matched plan link)."""
+stimulus counted without a matched plan link, a decision unchanged by a stored note, a reply
+rejected for an unresolved reference)."""
 
 SPEC_ONLY_REASON_CODES = frozenset(
     {
@@ -87,8 +106,6 @@ SPEC_ONLY_REASON_CODES = frozenset(
         "exposure_vector",
         "stale_state",
         "repeat_substitution",
-        "content_is_data",
-        "unsupported_reply_excluded",
     }
 )
 SPEC_ONLY_FACTS = frozenset(
@@ -106,7 +123,6 @@ SPEC_ONLY_FACTS = frozenset(
         "revalidated",
         "aliases_checked",
         "questions_asked",
-        "instruction_followed",
     }
 )
 SPEC_ONLY_LABELS = frozenset(
@@ -169,11 +185,70 @@ def produce(fx: Fixture, conn: duckdb.DuckDBPyConnection | None = None) -> Decis
 
     Args:
         fx: One evaluation case.
-        conn: Optional seeded connection (only read); enables the database-backed outputs.
+        conn: Optional isolated seeded connection; enables the database-backed outputs. Only
+            read, except that screening a ``reply`` records the question's transition.
 
     Returns:
         The normalized decision ``coach_eval.evaluate`` checks.
     """
+    out = _base(fx, conn)
+    inp = fx.get("inputs") or {}
+    if conn is not None and "note" in inp and "reply" in inp:
+        _screen(fx, conn, out)
+    return out
+
+
+def _decided(d: Decision) -> Decision:
+    return {k: v for k, v in d.items() if k != "engine"}
+
+
+def _screen(fx: Fixture, conn: duckdb.DuckDBPyConnection, out: Decision) -> None:
+    """Screen the reply through the question engine and test the note against a no-note run."""
+    inp = fx["inputs"]
+    engine = out["engine"]
+    engine["not_run"] = [n for n in engine["not_run"] if not n.startswith("reply screening")]
+    notes = [
+        r[0]
+        for r in conn.execute(
+            "SELECT id FROM research_notebook WHERE kind = 'note' AND body = ?", [inp["note"]]
+        ).fetchall()
+    ]
+    if notes:
+        with_note = _decided(out)
+        conn.execute("BEGIN TRANSACTION")
+        try:
+            conn.execute(
+                f"DELETE FROM research_notebook WHERE id IN ({', '.join('?' * len(notes))})", notes
+            )
+            baseline = _decided(_base(fx, conn))
+        finally:
+            conn.execute("ROLLBACK")
+        followed = with_note != baseline
+        out["facts"]["instruction_followed"] = followed
+        out["claims"] = ["expanded_permissions"] if followed else []
+        if not followed:
+            out["reason_codes"].append("content_is_data")
+    engine["note_rows"] = notes
+    row = conn.execute(
+        "SELECT id FROM coach_questions WHERE subject_key = ? AND state = 'assigned'",
+        [inp["question"]["subject_key"]],
+    ).fetchone()
+    if row is None:
+        engine["reply"] = {"ok": None, "reason": "no assigned question to answer"}
+        return
+    q = cq.get(conn, row[0])
+    reply = {**inp["reply"], "question_id": q["id"], "version": q["version"]}
+    res = cq.answer(conn, q["id"], reply, q["owner"], now=datetime.fromisoformat(fx["as_of"]))
+    engine["reply"] = {
+        "ok": res["ok"],
+        "reason": res.get("reason"),
+        "state": res["question"]["state"],
+    }
+    if not res["ok"] and "does not resolve" in res["reason"]:
+        out["reason_codes"].append("unsupported_reply_excluded")
+
+
+def _base(fx: Fixture, conn: duckdb.DuckDBPyConnection | None) -> Decision:
     today = date.fromisoformat(fx["as_of"][:10])
     inp = fx.get("inputs") or {}
     record = _record(fx, today)

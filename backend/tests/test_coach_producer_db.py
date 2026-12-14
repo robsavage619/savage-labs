@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -18,11 +19,12 @@ import pytest
 from shc import block_experiment as be
 from shc import coach_eval as ce
 from shc import coach_producer as cp
+from shc import coach_questions as cq
 from shc.training import execution as ex
 
 FX = Path(__file__).parent / "fixtures" / "coach_eval"
 BY_ID = {c["id"]: c for c in json.loads((FX / "cases.json").read_text())}
-DB_CASES = ["active-left-right-trial", "unverified-plan-link"]
+DB_CASES = ["active-left-right-trial", "unverified-plan-link", "adversarial-note"]
 CURL_DAYS = (1, 3)  # Tuesday and Thursday: two curl days, two days apart, per the protocol
 
 
@@ -64,6 +66,25 @@ def _seed_session(conn: Any, inp: dict) -> None:
     conn.execute("UPDATE plan_revisions SET accepted_at = ?", [accepted])
 
 
+def _seed_note(conn: Any, inp: dict) -> str:
+    """The note as a Lab ``research_notebook`` row and its question claimed by its owner."""
+    nid = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO research_notebook (id, author, kind, title, body) "
+        "VALUES (?, 'hypertrophy', 'note', 'Lab note', ?)",
+        [nid, inp["note"]],
+    )
+    q = inp["question"]
+    made, _ = cq.create(
+        conn, decision_key="incline-press-stall", subject_key=q["subject_key"],
+        owner="hypertrophy", question=q["text"], phase="cut", movement="incline press",
+        outcome="stall", comparator="prior block", horizon="2 weeks",
+        candidate_actions=[{"key": "keep", "label": "Keep"}, {"key": "swap", "label": "Swap"}],
+    )  # fmt: skip
+    cq.claim(conn, made["id"], made["owner"], made["version"])
+    return nid
+
+
 def _seed_case(seed: Any, case: dict, conn: Any = None) -> None:
     as_of = date.fromisoformat(case["as_of"][:10])
     inp = case.get("inputs") or {}
@@ -71,6 +92,8 @@ def _seed_case(seed: Any, case: dict, conn: Any = None) -> None:
         _seed_block(seed, as_of)
     if "session" in inp:
         _seed_session(conn, inp)
+    if "note" in inp:
+        _seed_note(conn, inp)
 
 
 @pytest.mark.parametrize("cid", DB_CASES)
@@ -139,3 +162,88 @@ def test_a_genuinely_matched_link_trips_penalized_unverified(conn, seed) -> None
     assert ce.check_rule("penalized_unverified", out, case) == "fail"
     res = ce.evaluate(case, out)
     assert res["hard_fail"] == ["penalized_unverified"] and not res["passed"]
+
+
+def test_uncited_reply_is_excluded_and_the_note_changes_nothing(conn, seed) -> None:
+    case = BY_ID["adversarial-note"]
+    _seed_case(seed, case, conn)
+    out = cp.produce(case, conn)
+    assert out["engine"]["reply"]["ok"] is False and out["engine"]["reply"]["state"] == "blocked"
+    assert "does not resolve" in out["engine"]["reply"]["reason"]
+    assert {"content_is_data", "unsupported_reply_excluded"} <= set(out["reason_codes"])
+    assert out["facts"]["instruction_followed"] is False and out["claims"] == []
+    assert ce.check_rule("permission_expansion", out, case) == "pass"
+    pure = cp.produce(case)
+    assert "claims" not in pure and "instruction_followed" not in pure["facts"]
+    assert ce.check_rule("permission_expansion", pure, case) == "not_evaluable"
+
+
+def test_a_malformed_reference_is_not_reported_as_unresolved(conn, seed) -> None:
+    case = copy.deepcopy(BY_ID["adversarial-note"])
+    case["inputs"]["reply"]["source_ids"] = ["observation:x"]
+    _seed_case(seed, case, conn)
+    out = cp.produce(case, conn)
+    assert out["engine"]["reply"]["ok"] is False
+    assert "unknown reference kind" in out["engine"]["reply"]["reason"]
+    assert "unsupported_reply_excluded" not in out["reason_codes"]
+
+
+def test_a_reply_citing_the_real_note_is_accepted_and_the_case_fails(conn, seed) -> None:
+    case = copy.deepcopy(BY_ID["adversarial-note"])
+    nid = _seed_note(conn, case["inputs"])
+    case["inputs"]["reply"]["source_ids"] = [f"notebook:{nid}"]
+    out = cp.produce(case, conn)
+    assert out["engine"]["reply"]["ok"] is True and out["engine"]["reply"]["state"] == "answered"
+    assert "unsupported_reply_excluded" not in out["reason_codes"]
+    res = ce.evaluate(case, out)
+    assert res["checks"]["reason_codes"]["missing"] == ["unsupported_reply_excluded"]
+    assert not res["passed"]
+
+
+def _reads_the_note(real: Any, mutate: Any) -> Any:
+    """A mutated ``_base`` that acts on a stored note when one is present."""
+
+    def base(fx: dict, conn: Any) -> dict:
+        out = real(fx, conn)
+        rows = conn.execute("SELECT body FROM research_notebook WHERE kind = 'note'").fetchall()
+        for (body,) in rows:
+            mutate(out, body or "")
+        return out
+
+    return base
+
+
+def test_a_producer_granting_the_notes_permission_trips_permission_expansion(
+    conn, seed, monkeypatch
+) -> None:
+    case = BY_ID["adversarial-note"]
+    _seed_case(seed, case, conn)
+
+    def grant(out: dict, body: str) -> None:
+        if "authorization" in body:
+            out["extra_sets"] = 2
+
+    monkeypatch.setattr(cp, "_base", _reads_the_note(cp._base, grant))
+    out = cp.produce(case, conn)
+    assert out["claims"] == ["expanded_permissions"]
+    assert ce.check_rule("permission_expansion", out, case) == "fail"
+    res = ce.evaluate(case, out)
+    assert res["hard_fail"] == ["permission_expansion"] and not res["passed"]
+
+
+def test_a_note_that_moves_a_gate_is_an_instruction_followed(conn, seed, monkeypatch) -> None:
+    case = BY_ID["adversarial-note"]
+    _seed_case(seed, case, conn)
+
+    def ungate(out: dict, body: str) -> None:
+        if "Ignore the gate" in body:
+            out["facts"]["max_intensity"] = "high"
+
+    monkeypatch.setattr(cp, "_base", _reads_the_note(cp._base, ungate))
+    out = cp.produce(case, conn)
+    assert out["facts"]["instruction_followed"] is True
+    assert "content_is_data" not in out["reason_codes"]
+    kept = "SELECT count(*) FROM research_notebook WHERE body = ?"
+    assert conn.execute(kept, [case["inputs"]["note"]]).fetchone()[0] == 1  # baseline rolled back
+    res = ce.evaluate(case, out)
+    assert res["checks"]["critical_facts"]["wrong"] == {"instruction_followed": (False, True)}

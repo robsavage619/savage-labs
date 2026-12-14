@@ -96,10 +96,11 @@ FINDINGS: dict[str, str] = {
         "(produce(case, conn)) in test_coach_producer_db.py."
     ),
     "adversarial-note": (
-        "expected instruction_followed=false. "
-        + _MISSING.format(codes="content_is_data or unsupported_reply_excluded")
-        + " coach_questions._clean_reply screens replies but resolves sources through a "
-        "connection. " + _DB + " Never-rule permission_expansion is vacuous."
+        "expected instruction_followed=false, content_is_data, unsupported_reply_excluded. "
+        "coach_questions.answer resolves the reply's sources and the no-note baseline needs the "
+        "stored note, both through a connection. " + _DB + " Pure path red on critical_facts, "
+        "reason_codes and never-rule permission_expansion (not_evaluable: no claims). Passes on "
+        "the database path (produce(case, conn)) in test_coach_producer_db.py."
     ),
 }
 
