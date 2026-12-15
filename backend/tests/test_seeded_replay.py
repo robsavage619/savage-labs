@@ -155,7 +155,11 @@ def _registry_view(record: dict[str, Any]) -> list[dict[str, Any]]:
     """The registry's own entry for every code the record cites, built from today's rules."""
     codes = [r["code"] for r in record["rules"]]
     rule_map = (
-        registry.RULES | registry.CAP_RULES | registry.VOLUME_RULES | registry.SELECTION_RULES
+        registry.RULES
+        | registry.CAP_RULES
+        | registry.VOLUME_RULES
+        | registry.SELECTION_RULES
+        | registry.LANDMARK_RULES
     )
     return [
         {
@@ -275,3 +279,10 @@ def test_trend_shape_never_moves_the_anchor_off_the_last_logged_load(
     last = re.search(r"\[last [\d-]+: ([\d.]+) lb", line)
     assert prescribed and last and prescribed.group(1) == last.group(1)
     assert last.group(1) == f"{kgs[-1] * 2.20462:.1f}"
+
+
+def test_the_stored_decision_cites_where_the_landmarks_came_from(replay: Replay) -> None:
+    out = replay.context()
+    record = replay.post(_plan_for(out["context"]), out["plan_date"]).json()["decision"]
+    cited = {r["code"] for r in record["rules"]}
+    assert cited & {"landmarks_population", "landmarks_personal", "landmarks_personal_floored"}

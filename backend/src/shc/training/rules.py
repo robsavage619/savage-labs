@@ -1012,6 +1012,46 @@ def evidence_unknowns(applied_rules: list[dict[str, Any]]) -> list[str]:
     return [f"evidence_{k}" for k in ("unverified", "withdrawn") if k in status]
 
 
+LANDMARK_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "landmarks_population",
+            1,
+            "heuristic",
+            "The muscle's weekly minimum, average and maximum recoverable sets come from fixed population norms, not from Rob's own training.",
+            "Seeded in migration 0040 from Renaissance Periodization norms. That source has not been read for this registry, and the numbers are not personal.",
+            "Set the weekly target inside the landmarks the claim names.",
+            "The landmarks stand; no evidence gate applies to them.",
+        ),
+        Rule(
+            "landmarks_personal",
+            1,
+            "personal_experiment",
+            "The muscle's minimum and maximum are fitted to Rob's own productive weeks: the 20th and 80th percentile of weekly volume in weeks scored 3.0 or better.",
+            "Needs enough scored weeks and enough spread in weekly volume; no origin is recorded for the cutoffs.",
+            "Set the weekly target inside the landmarks the claim names.",
+            "The fit stands; a fitted maximum below the floor falls back to the population landmarks.",
+            thresholds=(
+                Threshold("min_scored_weeks", 10, "none"),
+                Threshold("min_volume_spread_sets", 4, "none"),
+                Threshold("productive_score", 3.0, "none"),
+            ),
+        ),
+        Rule(
+            "landmarks_personal_floored",
+            1,
+            "heuristic",
+            "The fitted maximum was at or below half the population maximum, so the population landmarks replace it: the muscle may be undertrained rather than limited.",
+            "A fitted value is never lowered by the floor. No origin is recorded for the one-half cutoff.",
+            "Set the weekly target inside the landmarks the claim names.",
+            "The floor stands; nothing relaxes it.",
+            thresholds=(Threshold("fitted_to_population_max_ratio", 0.5, "none"),),
+        ),
+    )
+}
+
+
 def applied(
     reasons: list[dict[str, Any]],
     caps: list[str] | None = None,
@@ -1021,7 +1061,7 @@ def applied(
     out = []
     entries = [RULES[r["code"]] for r in reasons]
     entries += [CAP_RULES[c] for c in dict.fromkeys(caps or []) if c in CAP_RULES]
-    detail = VOLUME_RULES | SELECTION_RULES
+    detail = VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES
     entries += [detail[c] for c in dict.fromkeys(codes or []) if c in detail]
     for rule in entries:
         out.append(

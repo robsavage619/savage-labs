@@ -104,6 +104,7 @@ def _facts(
             "weekly_prescription",
             rule=v["rule"],
             modifiers=v["modifiers"],
+            **({"landmarks": v["landmarks"]} if v.get("landmarks") else {}),
         )
     for sel in selection_rules:
         add("selection", "selection_rule", sel["exercise"], "exercise_menu", rule=sel["rule"])
@@ -120,6 +121,8 @@ def _codes(facts: list[dict[str, Any]]) -> list[str]:
     for f in facts:
         if f["key"] in ("volume_rule", "selection_rule"):
             out += [f["rule"], *f.get("modifiers", [])]
+        if f.get("landmarks"):
+            out.append(f"landmarks_{f['landmarks']}")
     return out
 
 

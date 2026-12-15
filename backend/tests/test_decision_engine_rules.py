@@ -29,8 +29,12 @@ def test_codes_land_in_facts_and_in_the_rules_that_fired() -> None:
     fired = {x["code"] for x in r["rules"]}
     assert {"volume_progressing_add", "volume_add_shrunk", "volume_in_range_hold"} <= fired
     assert {"select_kept_progressing", "select_swapped_in"} <= fired
-    assert fired <= set(rules.RULES) | set(rules.CAP_RULES) | set(rules.VOLUME_RULES) | set(
-        rules.SELECTION_RULES
+    assert fired <= (
+        set(rules.RULES)
+        | set(rules.CAP_RULES)
+        | set(rules.VOLUME_RULES)
+        | set(rules.SELECTION_RULES)
+        | set(rules.LANDMARK_RULES)
     )
 
 
@@ -60,9 +64,17 @@ def test_a_dropped_exercise_takes_its_selection_code_with_it() -> None:
 def _rx() -> SimpleNamespace:
     muscles = [
         SimpleNamespace(
-            muscle="chest", rule="volume_progressing_add", modifiers=["volume_rpe_damped"]
+            muscle="chest",
+            rule="volume_progressing_add",
+            modifiers=["volume_rpe_damped"],
+            landmark_source="personal",
         ),
-        SimpleNamespace(muscle="quads", rule="volume_in_range_hold", modifiers=[]),
+        SimpleNamespace(
+            muscle="quads",
+            rule="volume_in_range_hold",
+            modifiers=[],
+            landmark_source="population",
+        ),
     ]
     menu = {"chest": [{"exercise": "Incline Press", "rule": "select_kept_progressing"}]}
     return SimpleNamespace(muscles=muscles, exercise_science=menu)
@@ -75,6 +87,7 @@ def test_engine_rules_keeps_only_the_session_muscles_and_menu_lifts(conn, monkey
     vol, sel, missing = db.engine_rules(conn, date(2026, 12, 14), _moves())
     assert [v["muscle"] for v in vol] == ["chest"]
     assert vol[0]["modifiers"] == ["volume_rpe_damped"]
+    assert vol[0]["landmarks"] == "personal"
     assert sel == [{"exercise": "Incline Press", "rule": "select_kept_progressing"}]
     assert missing == []
 
@@ -95,3 +108,22 @@ def test_each_fact_names_its_source(fact_key: str) -> None:
     r = _rec(volume_rules=VOL, selection_rules=SEL)
     f = next(f for f in r["facts"] if f["key"] == fact_key)
     assert f["source"] in ("weekly_prescription", "exercise_menu") and f["rule"]
+
+
+def test_each_landmark_source_cites_its_own_rule() -> None:
+    vol = [
+        {"muscle": m, "rule": "volume_in_range_hold", "modifiers": [], "landmarks": src}
+        for m, src in (
+            ("chest", "population"),
+            ("lats", "personal"),
+            ("biceps", "personal_floored"),
+        )
+    ]
+    fired = {x["code"] for x in _rec(volume_rules=vol)["rules"]}
+    assert {"landmarks_population", "landmarks_personal", "landmarks_personal_floored"} <= fired
+    assert all(
+        f.get("landmarks") for f in _rec(volume_rules=vol)["facts"] if f["key"] == "volume_rule"
+    )
+    assert not any(
+        c.startswith("landmarks_") for c in {x["code"] for x in _rec(volume_rules=VOL)["rules"]}
+    )

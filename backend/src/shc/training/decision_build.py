@@ -55,7 +55,12 @@ def engine_rules(
         return [], [], ["engine_rules"]
     muscles = {m.primary for m in movements if m.primary}
     volume = [
-        {"muscle": p.muscle, "rule": p.rule, "modifiers": list(p.modifiers)}
+        {
+            "muscle": p.muscle,
+            "rule": p.rule,
+            "modifiers": list(p.modifiers),
+            "landmarks": p.landmark_source,
+        }
         for p in rx.muscles
         if p.muscle in muscles and p.rule
     ]
