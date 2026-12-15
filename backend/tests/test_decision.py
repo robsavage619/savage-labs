@@ -186,8 +186,8 @@ def test_record_stores_the_rules_that_fired_and_their_sources():
         owed_regions=["chest"],
     )
     fired = {r["code"] for r in rec["reasons"]}
-    assert {r["code"] for r in rec["rules"]} == fired
-    for r in rec["rules"]:
+    assert {r["code"] for r in rec["rules"]} - set(rules.SESSION_RULES) == fired
+    for r in (r for r in rec["rules"] if r["code"] in rules.RULES):
         rule = rules.RULES[r["code"]]
         assert r["version"] == rule.version
         assert r["content_hash"] == rules.content_hash(rule)
@@ -211,8 +211,12 @@ def test_editing_a_rule_changes_its_hash_but_not_a_stored_record():
 def test_adopted_variant_regenerates_rules_with_its_reasons():
     rec = _rec(minutes=75, benchmark="Incline Press", movements=_moves())
     assert rec["short_variant"]
+    from shc.training import rules
+
     new = dc.adopt_variant(rec, of_revision=1)
-    assert {r["code"] for r in new["rules"]} == {r["code"] for r in new["reasons"]}
+    assert {r["code"] for r in new["rules"]} - set(rules.SESSION_RULES) == {
+        r["code"] for r in new["reasons"]
+    }
 
 
 def test_unverified_population_evidence_falls_back_and_is_listed_as_unknown():

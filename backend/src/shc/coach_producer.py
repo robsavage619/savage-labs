@@ -80,6 +80,7 @@ ENGINE_FACTS = frozenset(
     {
         "phase",
         "minutes_available",
+        "session_day",
         "priority_court_tomorrow",
         "max_intensity",
         "benchmark_first",

@@ -161,6 +161,7 @@ def _registry_view(record: dict[str, Any]) -> list[dict[str, Any]]:
         | registry.SELECTION_RULES
         | registry.LANDMARK_RULES
         | registry.MESO_RULES
+        | registry.SESSION_RULES
     )
     return [
         {

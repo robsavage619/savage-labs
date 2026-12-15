@@ -36,6 +36,7 @@ def test_codes_land_in_facts_and_in_the_rules_that_fired() -> None:
         | set(rules.SELECTION_RULES)
         | set(rules.LANDMARK_RULES)
         | set(rules.MESO_RULES)
+        | set(rules.SESSION_RULES)
     )
 
 
@@ -145,3 +146,13 @@ def test_scoring_rules_cite_only_a_scored_muscle_and_block_rules_only_in_a_block
     assert {"meso_block_length", "meso_rpe_ramp"} <= {x["code"] for x in block["rules"]}
     fact = next(f for f in block["facts"] if f["key"] == "mesocycle_plan")
     assert (fact["value"], fact["week"], fact["deload"]) == (7, 3, False)
+
+
+def test_session_rules_follow_the_day_the_window_and_the_trim() -> None:
+    full = {x["code"] for x in _rec()["rules"]}
+    assert "session_rotation" in full and "session_window" not in full
+    assert "session_trim_order" in full, "the default record offers a shorter variant"
+    assert "session_window" in {x["code"] for x in _rec(minutes=45)["rules"]}
+    adopted = {x["code"] for x in dc.adopt_variant(_rec(), 1)["rules"]}
+    assert {"session_window", "session_trim_order", "session_rotation"} <= adopted
+    assert "session_rotation" not in {x["code"] for x in _rec(session_day=None)["rules"]}

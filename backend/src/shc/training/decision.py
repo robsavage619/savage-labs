@@ -22,6 +22,7 @@ from shc.training.session_order import Movement, shorten_session
 RECORD_VERSION = 1
 RULE_VERSION = 1
 SHORT_WINDOW_MIN = 30
+SESSION_WINDOW_MIN = 75
 STALE_FACT_DAYS = 28
 FIRST_SCREEN_MAX_WORDS = 90
 CONNECTIVE_MAX_WORDS = 25
@@ -66,6 +67,7 @@ def _facts(
     selection_rules: list[dict[str, Any]],
     as_of: str,
     meso: dict[str, Any] | None = None,
+    session_day: str | None = None,
 ) -> list[dict[str, Any]]:
     facts: list[dict[str, Any]] = []
 
@@ -83,6 +85,8 @@ def _facts(
 
     add("phase", "phase", phase, "athlete_profile")
     add("schedule", "minutes_available", minutes, minutes_source, "min")
+    if session_day:
+        add("schedule", "session_day", session_day, "session_rotation")
     if next_day and next_day.get("court_minutes") and next_day.get("court_priority") == "fixed":
         add("schedule", "priority_court_tomorrow", True, "confirmed_availability")
     intensity = gates.get("max_intensity")
@@ -142,6 +146,10 @@ def _codes(facts: list[dict[str, Any]]) -> list[str]:
             out += ["scoring_e1rm_estimate", "scoring_trend_bands"]
         if f["key"] == "mesocycle_plan":
             out += ["meso_block_length", "meso_rpe_ramp"]
+        if f["key"] == "session_day":
+            out.append("session_rotation")
+        if f["key"] == "minutes_available" and 0 < f["value"] < SESSION_WINDOW_MIN:
+            out.append("session_window")
     return out
 
 
@@ -237,9 +245,9 @@ def build_record(
         selection_rules=selection_rules or [],
         as_of=as_of,
         meso=meso,
+        session_day=session_day,
     )
     reasons = _reasons(facts, minutes)
-    applied = registry.applied(reasons, _caps(facts), _codes(facts))
     short = None
     protected: list[str] = []
     optional: list[str] = []
@@ -259,6 +267,9 @@ def build_record(
                 "dropped": [d["name"] for d in cand["dropped"]],
                 "trimmed": cand["trimmed"],
             }
+    applied = registry.applied(
+        reasons, _caps(facts), _codes(facts) + (["session_trim_order"] if short else [])
+    )
     record = {
         "version": RECORD_VERSION,
         "rule_version": RULE_VERSION,
@@ -384,7 +395,7 @@ def adopt_variant(record: dict[str, Any], of_revision: int) -> dict[str, Any]:
         if not names_dropped(f)
     ]
     reasons = _reasons(facts, sv["minutes"])
-    applied = registry.applied(reasons, _caps(facts), _codes(facts))
+    applied = registry.applied(reasons, _caps(facts), [*_codes(facts), "session_trim_order"])
     new = {
         **record,
         "facts": facts,

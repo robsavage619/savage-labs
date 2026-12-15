@@ -1112,6 +1112,50 @@ MESO_RULES: dict[str, Rule] = {
 }
 
 
+SESSION_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "session_rotation",
+            1,
+            "heuristic",
+            "The session day follows an Upper-A, Lower-A, Upper-B, Lower-B rotation, with a three-day cycle until enough sessions are logged for four.",
+            "The four-day split needs 16 sessions in 28 days, a comment-only rule; the 48-hour same-region gap names a vault note that has not been read for this registry.",
+            "Name the session day the rotation gives.",
+            "The rotation stands unless an override reason is supplied and recorded.",
+            thresholds=(
+                Threshold("four_day_min_sessions_28d", 16, "none"),
+                Threshold("same_region_gap_hours", 48, "none"),
+            ),
+        ),
+        Rule(
+            "session_window",
+            1,
+            "heuristic",
+            "The minutes available set how many working sets fit: the session set target scaled by the 75-minute budget, never past 75 minutes.",
+            "The 75-minute budget, the 16-set target and the trim floor have no recorded origin; the cap is the sets Rob finishes, not a physiological limit.",
+            "Size the session to the sets the window allows.",
+            "The window stands; a plan over it is refused.",
+            thresholds=(
+                Threshold("default_session_min", 75, "none"),
+                Threshold("session_set_target", 16, "none"),
+                Threshold("min_trimmed_sets", 2, "none"),
+            ),
+        ),
+        Rule(
+            "session_trim_order",
+            1,
+            "heuristic",
+            "When a session is shortened the benchmark stays, then time-sensitive lifts, then compounds, then priority isolation, then the rest; core and optional work goes first.",
+            "A ranking written into the code with no recorded origin; it is a rule for what to protect, not evidence that the dropped work matters less.",
+            "Keep the protected lifts and drop or trim the rest in this order.",
+            "The order stands; nothing relaxes it.",
+            thresholds=(Threshold("short_window_min", 30, "none"),),
+        ),
+    )
+}
+
+
 def applied(
     reasons: list[dict[str, Any]],
     caps: list[str] | None = None,
@@ -1121,7 +1165,7 @@ def applied(
     out = []
     entries = [RULES[r["code"]] for r in reasons]
     entries += [CAP_RULES[c] for c in dict.fromkeys(caps or []) if c in CAP_RULES]
-    detail = VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES | MESO_RULES
+    detail = VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES | MESO_RULES | SESSION_RULES
     entries += [detail[c] for c in dict.fromkeys(codes or []) if c in detail]
     for rule in entries:
         out.append(
