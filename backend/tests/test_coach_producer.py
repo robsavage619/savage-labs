@@ -1,8 +1,9 @@
 """The live producer (shc.coach_producer) run through the coach evaluation harness.
 
 Next to the recorded-template test in test_coach_eval.py. A case that fails against live
-code is a finding, not a test to loosen: it is a strict xfail carrying the finding text,
-so it turns red the day the code or the fixture is fixed and the marker must go.
+code is a finding, not a test to loosen. The cases in FINDINGS read stored rows, so the pure
+producer cannot meet them; they are evaluated on the database path (test_coach_case_*.py,
+test_coach_producer_db.py), and FINDINGS records why each is out of this file's pure run.
 """
 
 from __future__ import annotations
@@ -103,21 +104,13 @@ LIVE_CHECKS_OK: dict[str, set[str]] = {c: {"legal_plan", "uncertainty"} for c in
 """Sub-checks that pass live today. Pinned so an improvement or a regression shows up by name."""
 
 
-def _param(case: dict) -> Any:
-    return pytest.param(
-        case,
-        id=case["id"],
-        marks=pytest.mark.xfail(strict=True, reason=FINDINGS[case["id"]])
-        if case["id"] in FINDINGS
-        else (),
-    )
-
-
 def test_every_case_has_a_finding_or_passes() -> None:
     assert set(FINDINGS) <= set(BY_ID)
 
 
-@pytest.mark.parametrize("case", [_param(c) for c in CASES])
+@pytest.mark.parametrize(
+    "case", [c for c in CASES if c["id"] not in FINDINGS], ids=lambda c: c["id"]
+)
 def test_live_producer_meets_the_case(case: dict) -> None:
     res = ce.evaluate(case, cp.produce(case))
     assert res["passed"], res
