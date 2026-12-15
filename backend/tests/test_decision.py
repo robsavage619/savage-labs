@@ -216,9 +216,9 @@ def test_adopted_variant_regenerates_rules_with_its_reasons():
     from shc.training import rules
 
     new = dc.adopt_variant(rec, of_revision=1)
-    assert {r["code"] for r in new["rules"]} - set(rules.SESSION_RULES) - set(rules.LOAD_RULES) == {
-        r["code"] for r in new["reasons"]
-    }
+    assert {r["code"] for r in new["rules"]} - set(rules.SESSION_RULES) - set(
+        rules.LOAD_RULES
+    ) - set(rules.RANK_RULES) == {r["code"] for r in new["reasons"]}
 
 
 def test_unverified_population_evidence_falls_back_and_is_listed_as_unknown():

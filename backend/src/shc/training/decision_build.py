@@ -34,6 +34,19 @@ def _minutes(row: dict[str, Any] | None) -> tuple[int, str]:
     return min(int(gym), DEFAULT_SESSION_MIN), "confirmed_availability"
 
 
+def _scheduled(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The weekly scheduler's session for this day, with whether it sits next to a fixed court day."""
+    sess = (row or {}).get("session")
+    if not sess:
+        return None
+    return {
+        "key": sess["session_day"],
+        "region": sess["region"],
+        "court_adjacent": (row or {}).get("court_priority") == "fixed"
+        and sess["region"] in ("lower", "full"),
+    }
+
+
 def _unknowns(row: dict[str, Any] | None) -> list[str]:
     return ["gym_time"] if _gym(row) is None else []
 
@@ -127,6 +140,7 @@ def for_plan(
             if meso
             else None
         ),
+        scheduled=_scheduled(row),
         unknowns=_unknowns(row) + missing,
         plan_status=status,
         state_fp=fingerprint(
@@ -218,6 +232,7 @@ def preview(
                     gates={},
                     as_of=week["as_of"],
                     next_day=next_day_row(week, day),
+                    scheduled=_scheduled(by_date[d["date"]]),
                     unknowns=_unknowns(by_date[d["date"]]),
                     schedule_fp=fingerprint(by_date[d["date"]]),
                 ),
@@ -254,6 +269,7 @@ def preplan(
         next_day=next_day_row(week, plan_date),
         benchmark=sched.anchor if sched else None,
         trials=[slug for slug, _ in ts._trial_lifts(conn)],
+        scheduled=_scheduled(row),
         unknowns=_unknowns(row),
         plan_status="eligible" if sched and minutes > 0 else "unavailable",
         state_fp=fingerprint(

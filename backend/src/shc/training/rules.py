@@ -1183,6 +1183,50 @@ LOAD_RULES: dict[str, Rule] = {
 }
 
 
+RANK_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "schedule_rank_trial_coverage",
+            1,
+            "heuristic",
+            "Among legal weekly schedules, the one that gives an active trial the occurrences it still needs ranks first, then the one that keeps a held anchor lift.",
+            "A lexicographic order written into the scheduler, with no recorded origin; the trial hold is per week, and the scheduler is a shadow that changes no plan.",
+            "Prefer the schedule that covers the trial and the held anchor.",
+            "The order stands; a schedule that cannot cover them is still offered, ranked lower.",
+            thresholds=(Threshold("trial_hold_per_week", 2, "none"),),
+        ),
+        Rule(
+            "schedule_rank_owed_volume",
+            1,
+            "heuristic",
+            "Among legal weekly schedules, the one that leaves the least owed volume uncovered ranks next, priority muscles before the rest.",
+            "Capacity is counted in credited sets per region; the order of priority before other is a choice, not a finding.",
+            "Prefer the schedule that covers more of the owed sets.",
+            "The order stands; a week with no owed volume gets no session.",
+        ),
+        Rule(
+            "schedule_rank_court_adjacency",
+            1,
+            "heuristic",
+            "Among schedules that cover the same volume, the one with less lower-body work on or before a fixed court day ranks higher.",
+            "A preference only, not a ban: the scheduler's own docstring says so, and the key sits below coverage so it never costs a set.",
+            "Prefer lower work away from a fixed court day when coverage is equal.",
+            "The lower session stays if moving it would cost coverage.",
+        ),
+        Rule(
+            "schedule_rank_stability",
+            1,
+            "heuristic",
+            "Last, the schedule that changes the fewest already-accepted plans ranks higher, then the one that keeps the Upper-A, Lower-A, Full Body order, then the earlier date and key.",
+            "Stability and rotation order are conveniences for the reader; the final date and key tie-break exists only so the same inputs always give the same schedule.",
+            "Prefer the schedule that moves the fewest accepted plans.",
+            "The order stands; nothing outranks coverage.",
+        ),
+    )
+}
+
+
 def applied(
     reasons: list[dict[str, Any]],
     caps: list[str] | None = None,
@@ -1193,7 +1237,13 @@ def applied(
     entries = [RULES[r["code"]] for r in reasons]
     entries += [CAP_RULES[c] for c in dict.fromkeys(caps or []) if c in CAP_RULES]
     detail = (
-        VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES | MESO_RULES | SESSION_RULES | LOAD_RULES
+        VOLUME_RULES
+        | SELECTION_RULES
+        | LANDMARK_RULES
+        | MESO_RULES
+        | SESSION_RULES
+        | LOAD_RULES
+        | RANK_RULES
     )
     entries += [detail[c] for c in dict.fromkeys(codes or []) if c in detail]
     for rule in entries:

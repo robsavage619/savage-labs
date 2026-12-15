@@ -70,6 +70,7 @@ def _facts(
     meso: dict[str, Any] | None = None,
     session_day: str | None = None,
     lifts: list[str] | None = None,
+    scheduled: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     facts: list[dict[str, Any]] = []
 
@@ -95,6 +96,15 @@ def _facts(
     sided = [n for n in lifts or [] if set_weight(n) < 1.0]
     if sided:
         add("load", "side_tagged_lifts", sided, "load_mechanics")
+    if scheduled:
+        add(
+            "schedule",
+            "scheduled_session",
+            scheduled["key"],
+            "weekly_schedule",
+            region=scheduled["region"],
+            court_adjacent=bool(scheduled.get("court_adjacent")),
+        )
     if next_day and next_day.get("court_minutes") and next_day.get("court_priority") == "fixed":
         add("schedule", "priority_court_tomorrow", True, "confirmed_availability")
     intensity = gates.get("max_intensity")
@@ -154,6 +164,12 @@ def _codes(facts: list[dict[str, Any]]) -> list[str]:
             out += ["scoring_e1rm_estimate", "scoring_trend_bands"]
         if f["key"] == "mesocycle_plan":
             out += ["meso_block_length", "meso_rpe_ramp"]
+        if f["key"] == "scheduled_session":
+            out += ["schedule_rank_owed_volume", "schedule_rank_stability"]
+            if f.get("court_adjacent"):
+                out.append("schedule_rank_court_adjacency")
+            if any(g["key"] == "active_trial" for g in facts):
+                out.append("schedule_rank_trial_coverage")
         if f["key"] == "per_hand_lifts":
             out.append("load_per_hand")
         if f["key"] == "side_tagged_lifts":
@@ -234,6 +250,7 @@ def build_record(
     question_id: str | None = None,
     previous: dict[str, Any] | None = None,
     meso: dict[str, Any] | None = None,
+    scheduled: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compose the compact decision object; everything in it is data, never model output.
 
@@ -259,6 +276,7 @@ def build_record(
         meso=meso,
         session_day=session_day,
         lifts=[m.name for m in movements or []],
+        scheduled=scheduled,
     )
     reasons = _reasons(facts, minutes)
     short = None

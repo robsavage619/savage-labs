@@ -38,6 +38,7 @@ def test_codes_land_in_facts_and_in_the_rules_that_fired() -> None:
         | set(rules.MESO_RULES)
         | set(rules.SESSION_RULES)
         | set(rules.LOAD_RULES)
+        | set(rules.RANK_RULES)
     )
 
 
@@ -168,3 +169,18 @@ def test_load_rules_cite_only_the_lifts_that_carry_them() -> None:
     assert "load_per_hand" in codes("Incline Press (Dumbbell)")
     assert "load_unilateral_half_set" in codes("Preacher Curl (Left)")
     assert "load_unilateral_half_set" not in codes("Incline Press (Dumbbell)")
+
+
+def test_rank_rules_follow_the_scheduled_session_the_court_and_the_trial() -> None:
+    def codes(**kw: object) -> set[str]:
+        return {x["code"] for x in _rec(**kw)["rules"]} & set(rules.RANK_RULES)
+
+    assert not codes()
+    base = {"key": "Lower-A", "region": "lower", "court_adjacent": False}
+    got = codes(scheduled=base, trials=[])
+    assert got == {"schedule_rank_owed_volume", "schedule_rank_stability"}
+    assert "schedule_rank_court_adjacency" in codes(
+        scheduled={**base, "court_adjacent": True}, trials=[]
+    )
+    assert "schedule_rank_trial_coverage" in codes(scheduled=base, trials=["pre_lift_caffeine"])
+    assert "schedule_rank_trial_coverage" not in codes(trials=["pre_lift_caffeine"])
