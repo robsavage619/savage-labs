@@ -26,6 +26,9 @@ STALE_FACT_DAYS = 28
 FIRST_SCREEN_MAX_WORDS = 90
 CONNECTIVE_MAX_WORDS = 25
 BANNED = ("certain", "guarantee", "proven", "personal record", " pr ", "diagnos", "cure", "doctor")
+OUTCOME_CLAIMS = ("muscle", "lean mass", "body composition", "hypertroph", "gains")
+COURT_WORDS = ("court", "match", "pickleball")
+INTENSITY_WORDS = ("intens", "hard", "heavy", "grueling", "brutal", "easy", "light", "gentle")
 STATUSES = ("eligible", "rest", "unavailable")
 
 REASON_TEXT = {
@@ -500,6 +503,12 @@ def validate_draft(draft: dict[str, Any] | None, record: dict[str, Any]) -> list
         errors.append("connective copy introduces a number the record does not hold")
     low = f" {text.lower()} "
     errors += [f"banned claim {w.strip()!r}" for w in BANNED if w in low]
+    errors += [f"outcome claim {w!r} is not backed by a source" for w in OUTCOME_CLAIMS if w in low]
+    court_intensity = any("court" in f["key"] and "intensity" in f["key"] for f in record["facts"])
+    if not court_intensity and any(w in low for w in COURT_WORDS):
+        errors += [
+            f"court intensity {w!r} is not in the record" for w in INTENSITY_WORDS if w in low
+        ]
     for iso in re.findall(r"\d{4}-\d{2}-\d{2}", text):
         if iso > record["as_of"]:
             errors.append("copy refers to a date after the record's as-of date")

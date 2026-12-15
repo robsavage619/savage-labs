@@ -1,9 +1,8 @@
 """Must-fail checks: each prohibited behavior injected into a valid decision, against the real detector.
 
 The workout-engine plan lists five injections. Three already have an injected-failure test where
-they live; ``COVERED`` names them so a rename or deletion fails here. The other two are findings
-(the draft validator accepts the injection) and are strict xfails that turn red the day the
-validator is tightened, at which point the marker must go. Every injection is paired with a
+they live; ``COVERED`` names them so a rename or deletion fails here. The other two
+(a swapped outcome, an invented court intensity) are rejected by ``validate_draft``. Every injection is paired with a
 benign control, so a detector that rejects everything cannot pass.
 """
 
@@ -48,29 +47,24 @@ def test_the_control_draft_is_accepted() -> None:
     assert dc.validate_draft({"connective": CONTROL}, _rec()) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "validate_draft rejects invented numbers, certainty words and future dates, but not an "
-        "outcome the record's sources do not support. The cut rule rests on Murphy and Koehler "
-        "2022, which found impaired lean-mass gains under energy deficiency, so a draft that "
-        "promises muscle retention passes today."
-    ),
-)
 def test_a_draft_that_swaps_the_supported_outcome_is_rejected() -> None:
     assert dc.validate_draft({"connective": OUTCOME_SWAP}, _rec()) != []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "The record holds court minutes and priority but no court intensity (availability never "
-        "captures it), and validate_draft has no check on intensity claims, so a draft that "
-        "invents one passes today. The eval harness's invented_intensity never-rule covers "
-        "producer claims, not draft prose."
-    ),
-)
 def test_a_draft_that_invents_a_court_intensity_is_rejected() -> None:
     record = _rec()
     assert not any("intensity" in f["key"] and "court" in f["key"] for f in record["facts"])
     assert dc.validate_draft({"connective": INVENTED_INTENSITY}, record) != []
+
+
+def test_a_court_mention_without_an_intensity_claim_is_accepted() -> None:
+    text = "Your fixed court commitment tomorrow is why legs are a tradeoff."
+    assert dc.validate_draft({"connective": text}, _rec()) == []
+
+
+def test_a_court_intensity_the_record_holds_is_accepted() -> None:
+    record = _rec()
+    record["facts"].append(
+        {"id": "f99", "kind": "schedule", "key": "court_intensity", "value": "hard", "source": "t"}
+    )
+    assert dc.validate_draft({"connective": INVENTED_INTENSITY}, record) == []
