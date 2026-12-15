@@ -35,12 +35,12 @@ module is the structure those plans are now validated against.
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
 from shc.metrics import MUSCLE_TO_GROUP
+from shc.training.movement_patterns import is_compound, is_hinge
 
 log = logging.getLogger(__name__)
 
@@ -74,13 +74,6 @@ _REGION_MUSCLES = {
     "lower": frozenset(m for m, g in MUSCLE_TO_GROUP.items() if g == "legs"),
 }
 _REGION_MUSCLES["full"] = _REGION_MUSCLES["upper"] | _REGION_MUSCLES["lower"]
-# Same multi-joint pattern as prescriptor._COMPOUND_RE, plus pulldowns.
-_COMPOUND_RE = re.compile(
-    r"\b(press|squat|deadlift|row|lunge|pull[ -]?up|chin[ -]?up|dip|thrust|clean|snatch|"
-    r"good morning|step[ -]?up|pulldown)(e?s)?\b"
-)
-_NOT_COMPOUND = ("straight arm", "pallof")
-_HINGE_RE = re.compile(r"\b(deadlift|rdl|romanian|good morning|stiff[ -]legged)\b")
 
 
 @dataclass
@@ -92,11 +85,6 @@ class SessionDay:
     reason: str
     anchor_reps: str | None = None
     other_anchors: tuple[str, ...] = ()
-
-
-def is_compound(name: str) -> bool:
-    n = name.lower()
-    return bool(_COMPOUND_RE.search(n)) and not any(x in n for x in _NOT_COMPOUND)
 
 
 def _primary_muscles(conn: Any, name: str) -> set[str]:
@@ -203,7 +191,7 @@ def _region_gated(region: str, gates: dict) -> bool:
 def _anchor_gated(conn: Any, anchor: str, gates: dict) -> bool:
     groups = set(gates.get("forbid_muscle_groups") or [])
     muscles = set(gates.get("forbid_muscles") or [])
-    if _HINGE_RE.search(anchor.lower()) and "pull" in groups:
+    if is_hinge(anchor) and "pull" in groups:
         return True
     prim = _primary_muscles(conn, anchor)
     return bool(prim & muscles) or any(MUSCLE_TO_GROUP.get(m) in groups for m in prim)

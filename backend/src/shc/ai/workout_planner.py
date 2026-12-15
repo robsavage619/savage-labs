@@ -50,6 +50,7 @@ from shc.training.load_mechanics import (
     per_hand_kg,
     per_hand_sql,
 )
+from shc.training.movement_patterns import is_hinge
 from shc.training.objective import objective_lines, pacific_today
 
 
@@ -1491,36 +1492,6 @@ def effort_band_for(gates: dict[str, Any], meso_state: Any | None = None) -> tup
 # illness / significant anemia warrant a reduced session, not a hard stop.
 _RELATIVE_CLINICAL_CAP = 12
 
-# Hip-hinge patterns (#19): blocked when the pull gate is active. The metrics
-# agent reconciled hinge → 'pull', but a forbidden *group* check alone can't
-# express "the pull gate forbids hinge specifically"; pattern-level matching
-# below is the deterministic backstop.
-#
-# "hip thrust" deliberately excluded: it's a fixed-back bridge, not a spinal
-# hip-hinge — metrics._HINGE already excludes it (routes to legs/glutes) and
-# treats it the same as Glute Bridge, which was never in this list. The two
-# taxonomies previously disagreed (hip thrust blocked here, allowed there),
-# so it was rejected on every pull-gated day for no biomechanical reason —
-# it doesn't load the posterior chain the way an RDL/deadlift does, and it's
-# a key glute-emphasis movement.
-_HINGE_PATTERNS = (
-    "deadlift",
-    "rdl",
-    "romanian deadlift",
-    "romanian",
-    "good morning",
-    "hip hinge",
-    # The posterior-chain hinges invariant 4 names; they passed a gated day
-    # because only the deadlift family was listed here.
-    "rack pull",
-    "pull through",
-    "pull-through",
-    "back extension",
-    "hyperextension",
-    "kettlebell swing",
-    "kb swing",
-)
-
 
 def _count_working_sets(plan: dict[str, Any]) -> int:
     """Total prescribed working sets across all blocks (warmups excluded).
@@ -1539,12 +1510,6 @@ def _count_working_sets(plan: dict[str, Any]) -> int:
             if isinstance(n, (int, float)) and n > 0:
                 total += int(n)
     return total
-
-
-def _is_hinge(exercise: str) -> bool:
-    """True if the exercise name is a hip-hinge pattern (deadlift/RDL/good morning)."""
-    e = exercise.lower()
-    return any(p in e for p in _HINGE_PATTERNS)
 
 
 def load_cap_pct(gates: dict[str, Any]) -> int:
@@ -2481,12 +2446,12 @@ def validate_plan(
                                 f"{'; '.join(gates.get('reasons', [])) or 'see DailyState.gates'}",
                                 code="validate_rest_gated_muscle",
                             )
-                    if hinge_blocked and _is_hinge(name):
+                    if hinge_blocked and is_hinge(name):
                         raise GateViolation(
                             f"Exercise {name!r} is a hip-hinge pattern, forbidden "
                             "today because the posterior chain is rest-gated (pull group "
                             "or hamstrings/glutes/lower_back individually) — hip hinges "
-                            "(deadlift / RDL / good morning / hip thrust) stay blocked.",
+                            "(deadlift / RDL / good morning / rack pull / back extension) stay blocked.",
                             code="validate_hinge_gate",
                         )
         # Applies with or without a load, so a null weight can't dodge the day's cap.

@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import statistics
 from collections import defaultdict
 from collections.abc import Callable, Collection
@@ -44,6 +43,7 @@ import duckdb
 
 from shc.training.load_mechanics import exceeds_per_hand_max, per_hand_kg
 from shc.training.loadable import LoadableGrids, build_grids
+from shc.training.movement_patterns import is_compound, is_hinge
 
 log = logging.getLogger(__name__)
 
@@ -565,23 +565,16 @@ REP_OUT_NOTE = (
 )
 # A machine or cable fixes the bar path and can be bailed out of safely.
 _FIXED_PATH = ("machine", "cable", "hammerstrength", "iso-lateral", "pec deck", "smith")
-# Multi-joint patterns. Whole words only (invariant 16): "press" must not match
-# "pressdown", nor "row" "narrow".
-_COMPOUND_RE = re.compile(
-    r"\b(press|squat|deadlift|row|lunge|pull[ -]?up|chin[ -]?up|dip|thrust|clean|snatch|"
-    r"good morning|step[ -]?up)(e?s)?\b"
-)
-_HINGE_RE = re.compile(r"\b(deadlift|rdl|romanian|good morning|stiff[ -]legged)\b")
 
 
 def rep_out_eligible(exercise: str) -> bool:
     """Whether a lift may take its last set to one rep in reserve."""
     e = exercise.lower()
-    if _HINGE_RE.search(e):
+    if is_hinge(e):
         return False
     if any(marker in e for marker in _FIXED_PATH):
         return True
-    return not _COMPOUND_RE.search(e)
+    return not is_compound(e)
 
 
 def rep_out_active(gates: dict, meso_state: Any | None) -> bool:
