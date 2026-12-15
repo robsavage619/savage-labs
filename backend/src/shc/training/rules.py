@@ -1156,6 +1156,33 @@ SESSION_RULES: dict[str, Rule] = {
 }
 
 
+LOAD_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "load_per_hand",
+            1,
+            "heuristic",
+            "A dumbbell or two-stack cable lift is read as the load in one hand: the logged number is the per-hand weight, never halved.",
+            "The reading is name-based, and a few lifts logged as a two-dumbbell total before a cutoff date are the exception. The 105 lb one-hand maximum is Rob's own statement, not a study.",
+            "Prescribe and compare the lift's load per hand.",
+            "The logged weight stands as the per-hand load; an impossible value is a data error to fix at the source.",
+            thresholds=(Threshold("max_per_hand_lb", 105, "none"),),
+        ),
+        Rule(
+            "load_unilateral_half_set",
+            1,
+            "heuristic",
+            "A set logged on one side, a lift named Left or Right, counts as half a set toward a muscle's weekly volume.",
+            "Each such set works one limb of a pair; the half weight is a counting convention with no study behind it.",
+            "Count the side-tagged set at half in the weekly volume.",
+            "Counting both sides in full would double the muscle's volume, so the half weight stands.",
+            thresholds=(Threshold("unilateral_set_weight", 0.5, "convention"),),
+        ),
+    )
+}
+
+
 def applied(
     reasons: list[dict[str, Any]],
     caps: list[str] | None = None,
@@ -1165,7 +1192,9 @@ def applied(
     out = []
     entries = [RULES[r["code"]] for r in reasons]
     entries += [CAP_RULES[c] for c in dict.fromkeys(caps or []) if c in CAP_RULES]
-    detail = VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES | MESO_RULES | SESSION_RULES
+    detail = (
+        VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES | MESO_RULES | SESSION_RULES | LOAD_RULES
+    )
     entries += [detail[c] for c in dict.fromkeys(codes or []) if c in detail]
     for rule in entries:
         out.append(

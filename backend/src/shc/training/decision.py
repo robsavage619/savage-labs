@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from shc.training import rules as registry
+from shc.training.load_mechanics import is_per_hand, set_weight
 from shc.training.session_order import Movement, shorten_session
 
 RECORD_VERSION = 1
@@ -68,6 +69,7 @@ def _facts(
     as_of: str,
     meso: dict[str, Any] | None = None,
     session_day: str | None = None,
+    lifts: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     facts: list[dict[str, Any]] = []
 
@@ -87,6 +89,12 @@ def _facts(
     add("schedule", "minutes_available", minutes, minutes_source, "min")
     if session_day:
         add("schedule", "session_day", session_day, "session_rotation")
+    per_hand = [n for n in lifts or [] if is_per_hand(n)]
+    if per_hand:
+        add("load", "per_hand_lifts", per_hand, "load_mechanics")
+    sided = [n for n in lifts or [] if set_weight(n) < 1.0]
+    if sided:
+        add("load", "side_tagged_lifts", sided, "load_mechanics")
     if next_day and next_day.get("court_minutes") and next_day.get("court_priority") == "fixed":
         add("schedule", "priority_court_tomorrow", True, "confirmed_availability")
     intensity = gates.get("max_intensity")
@@ -146,6 +154,10 @@ def _codes(facts: list[dict[str, Any]]) -> list[str]:
             out += ["scoring_e1rm_estimate", "scoring_trend_bands"]
         if f["key"] == "mesocycle_plan":
             out += ["meso_block_length", "meso_rpe_ramp"]
+        if f["key"] == "per_hand_lifts":
+            out.append("load_per_hand")
+        if f["key"] == "side_tagged_lifts":
+            out.append("load_unilateral_half_set")
         if f["key"] == "session_day":
             out.append("session_rotation")
         if f["key"] == "minutes_available" and 0 < f["value"] < SESSION_WINDOW_MIN:
@@ -246,6 +258,7 @@ def build_record(
         as_of=as_of,
         meso=meso,
         session_day=session_day,
+        lifts=[m.name for m in movements or []],
     )
     reasons = _reasons(facts, minutes)
     short = None

@@ -37,6 +37,7 @@ def test_codes_land_in_facts_and_in_the_rules_that_fired() -> None:
         | set(rules.LANDMARK_RULES)
         | set(rules.MESO_RULES)
         | set(rules.SESSION_RULES)
+        | set(rules.LOAD_RULES)
     )
 
 
@@ -156,3 +157,14 @@ def test_session_rules_follow_the_day_the_window_and_the_trim() -> None:
     adopted = {x["code"] for x in dc.adopt_variant(_rec(), 1)["rules"]}
     assert {"session_window", "session_trim_order", "session_rotation"} <= adopted
     assert "session_rotation" not in {x["code"] for x in _rec(session_day=None)["rules"]}
+
+
+def test_load_rules_cite_only_the_lifts_that_carry_them() -> None:
+    def codes(*names: str) -> set[str]:
+        mv = [dc.Movement(n, "chest", "compound", 3, frozenset({"chest"})) for n in names]
+        return {x["code"] for x in _rec(movements=mv)["rules"]}
+
+    assert not codes("Bench Press (Barbell)") & set(rules.LOAD_RULES)
+    assert "load_per_hand" in codes("Incline Press (Dumbbell)")
+    assert "load_unilateral_half_set" in codes("Preacher Curl (Left)")
+    assert "load_unilateral_half_set" not in codes("Incline Press (Dumbbell)")

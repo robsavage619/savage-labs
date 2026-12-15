@@ -81,6 +81,8 @@ ENGINE_FACTS = frozenset(
         "phase",
         "minutes_available",
         "session_day",
+        "per_hand_lifts",
+        "side_tagged_lifts",
         "priority_court_tomorrow",
         "max_intensity",
         "benchmark_first",

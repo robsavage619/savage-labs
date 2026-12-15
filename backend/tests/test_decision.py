@@ -186,7 +186,9 @@ def test_record_stores_the_rules_that_fired_and_their_sources():
         owed_regions=["chest"],
     )
     fired = {r["code"] for r in rec["reasons"]}
-    assert {r["code"] for r in rec["rules"]} - set(rules.SESSION_RULES) == fired
+    assert {r["code"] for r in rec["rules"]} - set(rules.SESSION_RULES) - set(
+        rules.LOAD_RULES
+    ) == fired
     for r in (r for r in rec["rules"] if r["code"] in rules.RULES):
         rule = rules.RULES[r["code"]]
         assert r["version"] == rule.version
@@ -214,7 +216,7 @@ def test_adopted_variant_regenerates_rules_with_its_reasons():
     from shc.training import rules
 
     new = dc.adopt_variant(rec, of_revision=1)
-    assert {r["code"] for r in new["rules"]} - set(rules.SESSION_RULES) == {
+    assert {r["code"] for r in new["rules"]} - set(rules.SESSION_RULES) - set(rules.LOAD_RULES) == {
         r["code"] for r in new["reasons"]
     }
 
