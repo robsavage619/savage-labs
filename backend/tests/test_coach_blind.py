@@ -85,7 +85,6 @@ def test_a_grade_against_the_count_is_disputed_not_settled() -> None:
     assert cb.collect(key, {"p": _grade("B")}, "claude")["disputed"] == []
 
 
-@pytest.mark.xfail(strict=True, reason="finding: apply_variant_to_plan leaves the 75-min estimate")
 def test_the_candidate_plan_states_the_time_it_was_cut_to() -> None:
     cand = cb.measures(_pairs()["2026-12-15"]["candidate"])
     assert cand["estimated_min"] <= cand["minutes_available"]

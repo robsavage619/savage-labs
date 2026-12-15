@@ -420,6 +420,9 @@ def apply_variant_to_plan(
             kept.append(ex)
         block["exercises"] = kept
     out["blocks"] = [b for b in out.get("blocks") or [] if b.get("exercises")]
+    rec = out.get("recommendation")
+    if isinstance(rec, dict):
+        rec["estimated_duration_min"] = variant["minutes"]
     out["variant"] = {"minutes": variant["minutes"], "of_revision": of_revision}
     return out
 

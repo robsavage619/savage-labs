@@ -61,7 +61,7 @@ def measures(side: dict[str, Any]) -> dict[str, Any]:
 def _objective(base: dict[str, Any], cand: dict[str, Any]) -> dict[str, str]:
     """The counted winner per dimension where a count decides one; others are human-only.
 
-    Feasibility is not counted: the candidate plan keeps its original duration estimate.
+    Feasibility is left to the reviewer: an estimate on the plan says nothing about whether it fits.
     """
     out: dict[str, str] = {}
 
