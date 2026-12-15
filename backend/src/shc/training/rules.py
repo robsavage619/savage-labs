@@ -737,6 +737,14 @@ VALIDATOR_RULES: dict[str, Rule] = {
             Threshold("session_set_target", 16, "none"),
         ),
         _v(
+            "validate_reentry_set_cap",
+            "heuristic",
+            "A session in a return-from-layoff week is capped at 12 working sets; the prompt asked for 10-12 and nothing enforced it.",
+            "Applies only when the day's gates flag a re-entry week (a gap of 14 days or more); the 12 is the top of the prompt's range, with no recorded origin.",
+            "Refuse a re-entry plan over the cap.",
+            Threshold("reentry_set_cap", 12, "none"),
+        ),
+        _v(
             "validate_duration_cap",
             "heuristic",
             "A session longer than the window is over-prescribed.",

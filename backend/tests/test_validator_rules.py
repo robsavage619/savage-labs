@@ -32,7 +32,7 @@ def _raised_codes() -> list[str | None]:
 
 def test_every_raise_site_names_a_registered_rule() -> None:
     codes = _raised_codes()
-    assert len(codes) == 35
+    assert len(codes) == 36
     assert None not in codes, "a GateViolation site has no literal code"
     assert set(codes) <= set(VALIDATOR_RULES)
 
@@ -62,6 +62,13 @@ def test_a_real_intensity_refusal_carries_its_code() -> None:
 def test_a_real_set_cap_refusal_carries_its_code() -> None:
     plan = _plan(intensity="low", exercises=[_ex(f"Move {i}", None, "10") for i in range(8)])
     assert _violation(plan=plan).code == "validate_set_cap"
+
+
+def test_a_reentry_week_is_capped_at_twelve_sets_and_a_normal_week_is_not() -> None:
+    plan = _plan(intensity="low", exercises=[_ex(f"Move {i}", None, "10") for i in range(5)])
+    reentry = {**LOW_STATE, "gates": {**LOW_STATE["gates"], "reentry": True}}
+    assert _violation(plan=plan, state=reentry).code == "validate_reentry_set_cap"
+    validate_plan(plan, state=LOW_STATE)
 
 
 def test_a_real_duration_refusal_carries_its_code() -> None:

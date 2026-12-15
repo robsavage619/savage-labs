@@ -1174,8 +1174,8 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
 
         if gates.get("reentry"):
             lines.append(
-                "\n## RETURNING FROM A LAYOFF\nThis week is a re-entry, not a test. Write about "
-                "10-12 working sets a session, use the lighter NEXT PRESCRIPTION loads, and stop "
+                "\n## RETURNING FROM A LAYOFF\nThis week is a re-entry, not a test. Write "
+                f"{REENTRY_SET_CAP} working sets or fewer a session (10-12 is typical), use the lighter NEXT PRESCRIPTION loads, and stop "
                 "at the RPE shown. The budget and targets below resume next week."
             )
         lines.extend(_retrospective_lines(conn))
@@ -1491,6 +1491,9 @@ def effort_band_for(gates: dict[str, Any], meso_state: Any | None = None) -> tup
 # Working-set ceiling for a relative clinical contraindication (#21): acute
 # illness / significant anemia warrant a reduced session, not a hard stop.
 _RELATIVE_CLINICAL_CAP = 12
+
+REENTRY_SET_CAP = 12
+"""Working sets in a session during a re-entry week, the top of the prompt's 10-12."""
 
 
 def _count_working_sets(plan: dict[str, Any]) -> int:
@@ -2340,6 +2343,15 @@ def validate_plan(
             f"{SESSION_SET_TARGET}-set cap (the sets he finishes; a one-arm set "
             "counts in full). Cut maintenance work first; keep the emphasis lifts.",
             code="validate_set_cap",
+        )
+    if state is not None and state.get("gates", {}).get("reentry") and (
+        working_sets > REENTRY_SET_CAP
+    ):
+        raise GateViolation(
+            f"Plan prescribes {working_sets} working sets in a re-entry week, over the "
+            f"{REENTRY_SET_CAP}-set cap. A return from a layoff is not a test; cut to "
+            f"{REENTRY_SET_CAP} or fewer.",
+            code="validate_reentry_set_cap",
         )
     est_min = rec.get("estimated_duration_min")
     if est_min is not None and not _is_number(est_min):
