@@ -59,13 +59,22 @@ def _facts(
     opener: str | None,
     trials: list[str],
     owed_regions: list[str],
+    volume_rules: list[dict[str, Any]],
+    selection_rules: list[dict[str, Any]],
     as_of: str,
 ) -> list[dict[str, Any]]:
     facts: list[dict[str, Any]] = []
 
-    def add(kind: str, key: str, value: Any, source: str, unit: str | None = None) -> None:
+    def add(
+        kind: str,
+        key: str,
+        value: Any,
+        source: str,
+        unit: str | None = None,
+        **extra: Any,
+    ) -> None:
         f = {"id": _fid(len(facts) + 1), "kind": kind, "key": key, "value": value}
-        f |= {"source": source, "as_of": as_of} | ({"unit": unit} if unit else {})
+        f |= {"source": source, "as_of": as_of} | ({"unit": unit} if unit else {}) | extra
         facts.append(f)
 
     add("phase", "phase", phase, "athlete_profile")
@@ -84,11 +93,31 @@ def _facts(
         add("trial", "active_trial", slug, "experiments")
     if owed_regions:
         add("volume", "owed_regions", owed_regions, "weekly_prescription")
+    for v in volume_rules:
+        add(
+            "volume",
+            "volume_rule",
+            v["muscle"],
+            "weekly_prescription",
+            rule=v["rule"],
+            modifiers=v["modifiers"],
+        )
+    for sel in selection_rules:
+        add("selection", "selection_rule", sel["exercise"], "exercise_menu", rule=sel["rule"])
     return facts
 
 
 def _caps(facts: list[dict[str, Any]]) -> list[str]:
     return [f["value"] for f in facts if f["key"] == "gate_cap"]
+
+
+def _codes(facts: list[dict[str, Any]]) -> list[str]:
+    """Volume and selection rule codes the facts carry, branch first, then its adjustments."""
+    out: list[str] = []
+    for f in facts:
+        if f["key"] in ("volume_rule", "selection_rule"):
+            out += [f["rule"], *f.get("modifiers", [])]
+    return out
 
 
 def _reasons(facts: list[dict[str, Any]], minutes: int) -> list[dict[str, Any]]:
@@ -149,6 +178,8 @@ def build_record(
     benchmark: str | None = None,
     trials: list[str] | None = None,
     owed_regions: list[str] | None = None,
+    volume_rules: list[dict[str, Any]] | None = None,
+    selection_rules: list[dict[str, Any]] | None = None,
     alternative: dict[str, Any] | None = None,
     unknowns: list[str] | None = None,
     plan_status: str = "eligible",
@@ -176,10 +207,12 @@ def build_record(
         opener=opener,
         trials=trials or [],
         owed_regions=owed_regions or [],
+        volume_rules=volume_rules or [],
+        selection_rules=selection_rules or [],
         as_of=as_of,
     )
     reasons = _reasons(facts, minutes)
-    applied = registry.applied(reasons, _caps(facts))
+    applied = registry.applied(reasons, _caps(facts), _codes(facts))
     short = None
     protected: list[str] = []
     optional: list[str] = []
@@ -324,7 +357,7 @@ def adopt_variant(record: dict[str, Any], of_revision: int) -> dict[str, Any]:
         if not names_dropped(f)
     ]
     reasons = _reasons(facts, sv["minutes"])
-    applied = registry.applied(reasons, _caps(facts))
+    applied = registry.applied(reasons, _caps(facts), _codes(facts))
     new = {
         **record,
         "facts": facts,

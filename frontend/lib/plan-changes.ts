@@ -42,6 +42,7 @@ const REASON: Record<string, string> = {
 };
 const UNKNOWN: Record<string, string> = {
   gym_time: "gym time not entered, a default budget is used",
+  engine_rules: "the weekly volume and menu rule names could not be read",
   evidence_unverified: "the evidence behind a rule used here has not been reviewed, so the plain default applies",
   evidence_withdrawn: "the only evidence behind a rule used here was withdrawn, so the plain default applies",
 };

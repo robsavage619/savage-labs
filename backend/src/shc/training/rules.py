@@ -718,11 +718,17 @@ def evidence_unknowns(applied_rules: list[dict[str, Any]]) -> list[str]:
     return [f"evidence_{k}" for k in ("unverified", "withdrawn") if k in status]
 
 
-def applied(reasons: list[dict[str, Any]], caps: list[str] | None = None) -> list[dict[str, Any]]:
-    """The registry entries behind a record's reason codes and fired gate caps, frozen as is."""
+def applied(
+    reasons: list[dict[str, Any]],
+    caps: list[str] | None = None,
+    codes: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """The registry entries behind a record's reason codes, fired gate caps and volume or selection codes, frozen as is."""
     out = []
     entries = [RULES[r["code"]] for r in reasons]
     entries += [CAP_RULES[c] for c in dict.fromkeys(caps or []) if c in CAP_RULES]
+    detail = VOLUME_RULES | SELECTION_RULES
+    entries += [detail[c] for c in dict.fromkeys(codes or []) if c in detail]
     for rule in entries:
         out.append(
             {

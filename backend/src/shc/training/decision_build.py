@@ -13,7 +13,7 @@ from shc import training_availability as ta
 from shc import training_schedule as ts
 from shc.periods import pacific_today
 from shc.training.decision import build_record, fingerprint, movements_from_plan, next_day_row
-from shc.training.session_order import DEFAULT_SESSION_MIN
+from shc.training.session_order import DEFAULT_SESSION_MIN, Movement
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,35 @@ def _minutes(row: dict[str, Any] | None) -> tuple[int, str]:
 
 def _unknowns(row: dict[str, Any] | None) -> list[str]:
     return ["gym_time"] if _gym(row) is None else []
+
+
+def engine_rules(
+    conn: duckdb.DuckDBPyConnection, plan_date: date, movements: list[Movement]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Weekly-volume and menu rule codes for the muscles and lifts in the session.
+
+    A lift that is not on its muscle's menu gets no code. A failed prescription is not
+    hidden: it comes back as the ``engine_rules`` unknown.
+    """
+    from shc.api.routers.training import shared_prescription
+
+    try:
+        rx = shared_prescription(conn, planning_date=plan_date)
+    except Exception as exc:  # noqa: BLE001 — a record must still build without the codes
+        log.warning("engine rule codes unavailable: %s", exc)
+        return [], [], ["engine_rules"]
+    muscles = {m.primary for m in movements if m.primary}
+    volume = [
+        {"muscle": p.muscle, "rule": p.rule, "modifiers": list(p.modifiers)}
+        for p in rx.muscles
+        if p.muscle in muscles and p.rule
+    ]
+    selection = []
+    for m in movements:
+        for pick in rx.exercise_science.get(m.primary, []):
+            if pick["exercise"] == m.name and pick.get("rule"):
+                selection.append({"exercise": m.name, "rule": pick["rule"]})
+    return volume, selection, []
 
 
 def for_plan(
@@ -68,6 +97,7 @@ def for_plan(
         if movements
         else "unavailable"
     )
+    volume, selection, missing = engine_rules(conn, plan_date, movements)
     return build_record(
         plan_date=plan_date,
         phase=load_training_phase_state(conn)["phase"],
@@ -80,7 +110,9 @@ def for_plan(
         movements=movements,
         benchmark=benchmark,
         trials=[slug for slug, _ in ts._trial_lifts(conn)],
-        unknowns=_unknowns(row),
+        volume_rules=volume,
+        selection_rules=selection,
+        unknowns=_unknowns(row) + missing,
         plan_status=status,
         state_fp=fingerprint(
             {k: gates.get(k) for k in sorted(gates) if k not in ("reasons", "caps")}

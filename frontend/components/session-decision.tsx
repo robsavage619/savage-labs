@@ -110,7 +110,7 @@ export function sendState(p: ServedPlan, record: { pushed_at: string } | null, l
 
 // ── Decision record ──────────────────────────────────────────────────────────
 
-interface Fact { id: string; kind: string; key: string; value: unknown; unit?: string; as_of: string }
+interface Fact { id: string; kind: string; key: string; value: unknown; unit?: string; as_of: string; rule?: string; modifiers?: string[] }
 interface Decision {
   plan_date: string;
   phase: string;
@@ -142,7 +142,10 @@ export const useDecision = (date: string, revision?: number | null) =>
     staleTime: 60_000,
   });
 
-const factText = (f: Fact) => `${f.key.replace(/_/g, " ")}: ${Array.isArray(f.value) ? f.value.join(", ") : String(f.value)}${f.unit ? ` ${f.unit}` : ""}`;
+const ruleWords = (c: string) => c.replace(/^(volume|select)_/, "").replace(/_/g, " ");
+const factText = (f: Fact) =>
+  `${f.key.replace(/_/g, " ")}: ${Array.isArray(f.value) ? f.value.join(", ") : String(f.value)}${f.unit ? ` ${f.unit}` : ""}` +
+  (f.rule ? ` (${[f.rule, ...(f.modifiers ?? [])].map(ruleWords).join(", ")})` : "");
 
 type Open = null | "why" | "changed" | "short" | "proposal";
 
