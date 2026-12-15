@@ -557,6 +557,132 @@ has no volume facts to attach them to.
 """
 
 
+SELECTION_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "select_swapped_in",
+            1,
+            "heuristic",
+            "A lift that plateaued, or held its head past the rotation window, is replaced by an alternative for the same head inside the science band.",
+            "The band (never into a shortened position, at most one fatigue tier lower) and the rotation window cite vault notes in the code, unread here.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("rotate_after_weeks", 6, "convention"),),
+        ),
+        Rule(
+            "select_swap_candidate",
+            1,
+            "heuristic",
+            "The lift displaced by a swap is shown as swap-eligible with the reason, so it stays visible.",
+            "Same band and window as a swap.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("rotate_after_weeks", 6, "convention"),),
+        ),
+        Rule(
+            "select_held_no_alternative",
+            1,
+            "heuristic",
+            "A plateaued or long-held lift stays in the menu when no alternative for its head fits the science band.",
+            "Typical of a heavy compound that is the only option for its head.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("rotate_after_weeks", 6, "convention"),),
+        ),
+        Rule(
+            "select_trial_unverified",
+            1,
+            "heuristic",
+            "A head with no recently logged option leads with its best candidate, tagged as a trial to verify the equipment exists.",
+            "Availability is inferred from logging recency, not from the gym.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "select_past_rotation_window",
+            1,
+            "heuristic",
+            "A progressing lift held past the rotation window is flagged so the menu prefers an alternative above it.",
+            "The window cites a vault note in the code, unread here.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("rotate_after_weeks", 6, "convention"),),
+        ),
+        Rule(
+            "select_kept_progressing",
+            1,
+            "heuristic",
+            "A lift with a rising strength trend is kept.",
+            "The trend comes from the e1RM fit; no cutoff beyond that.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "select_stalled_swap_eligible",
+            1,
+            "heuristic",
+            "A lift whose strength trend has stalled is swap-eligible.",
+            "The stall call comes from the e1RM trend bands, which have no recorded origin.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "select_regressing_swap_eligible",
+            1,
+            "heuristic",
+            "A lift whose strength trend is falling is swap-eligible.",
+            "The regression call comes from the e1RM trend bands, which have no recorded origin.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "select_young_building_signal",
+            1,
+            "heuristic",
+            "A lift with under 3 weeks of data is kept while its signal builds.",
+            "The 3-week minimum has no recorded origin.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("min_weeks", 3, "none"),),
+        ),
+        Rule(
+            "select_stale_trend",
+            1,
+            "heuristic",
+            "A lift not trained recently has no live trend, so none is read.",
+            "The staleness window has no recorded origin.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("stale_weeks", 6, "none"),),
+        ),
+        Rule(
+            "select_untrained_verify",
+            1,
+            "heuristic",
+            "A lift with no logs is shown as untrained, to verify the equipment exists.",
+            "No trend exists to read.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "select_kept",
+            1,
+            "heuristic",
+            "A lift with no stronger call is kept as listed.",
+            "The fallback when no rank reason applies.",
+            "Show the rank reason on the menu entry; the choice of exercise is made elsewhere.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+    )
+}
+"""One entry per rank reason on an exercise-menu pick (``autoregulation.evidence_menu``).
+
+Each pick carries its code in ``rule``. The planner's validators (about 35 ``GateViolation`` sites with
+free-text messages) are not registered: they reject plans and leave no record to attach a code to.
+"""
+
+
 def content_hash(rule: Rule) -> str:
     """Short stable hash of the entry's full text; changes whenever any field changes."""
     return hashlib.sha256(json.dumps(asdict(rule), sort_keys=True).encode()).hexdigest()[:16]

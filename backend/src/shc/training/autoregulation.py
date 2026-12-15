@@ -1050,6 +1050,18 @@ def load_muscle_development(conn: duckdb.DuckDBPyConnection) -> dict[str, dict]:
     return out
 
 
+class _Notes(dict):
+    """Rank-reason text by exercise, plus the registry code of the rule behind each (``rules``)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.rules: dict[str, str] = {}
+
+    def put(self, name: str, code: str, text: str) -> None:
+        self[name] = text
+        self.rules[name] = code
+
+
 def _select_grounded(
     cands: list[tuple],
     per_muscle: int,
@@ -1060,7 +1072,7 @@ def _select_grounded(
     verified: Mapping[str, bool] | None = None,
     secondary_deficit: Mapping[str, float] | None = None,
     is_direct: Mapping[str, bool] | None = None,
-) -> tuple[list[tuple], dict[str, str]]:
+) -> tuple[list[tuple], _Notes]:
     """Pick exercises head-first, quality-ranked, and stable — swap only on plateau.
 
     Five-key ordering, most significant first:
@@ -1209,7 +1221,7 @@ def _select_grounded(
     # twice. Leading such a head with another synergist compounds exactly that.
     direct_regions = {_region(c) for c in ordered if _direct(c)}
 
-    notes: dict[str, str] = {}
+    notes = _Notes()
     picks: list[tuple] = []
     seen_regions: set[str] = set()
     for c in ordered:  # coverage pass: one per head, most-neglected head first
@@ -1232,13 +1244,19 @@ def _select_grounded(
                     continue  # never rotate a working lift out for an unproven one
                 if _in_band(c, alt):
                     pick = alt
-                    notes[alt[0]] = f"swapped in: replaces {c[0]} ({why})"
-                    notes[c[0]] = f"swap candidate: {why}"
+                    notes.put(alt[0], "select_swapped_in", f"swapped in: replaces {c[0]} ({why})")
+                    notes.put(c[0], "select_swap_candidate", f"swap candidate: {why}")
                     break
             else:
-                notes[c[0]] = f"held: {why}, no in-band alternative"
+                notes.put(
+                    c[0], "select_held_no_alternative", f"held: {why}, no in-band alternative"
+                )
         if not _verified(pick):
-            notes[pick[0]] = "TRIAL — no verified option for this head; verify equipment exists"
+            notes.put(
+                pick[0],
+                "select_trial_unverified",
+                "TRIAL — no verified option for this head; verify equipment exists",
+            )
         picks.append(pick)
         seen_regions.add(region)
     for c in ordered:  # fill remaining slots with next-best (displaced lead resurfaces here)
@@ -1434,6 +1452,23 @@ def _progress_info(
             "logged_name": logged,
         }
     return info
+
+
+_DEFAULT_RULE = {
+    "progressing": "select_kept_progressing",
+    "stalled": "select_stalled_swap_eligible",
+    "regressing": "select_regressing_swap_eligible",
+    "young": "select_young_building_signal",
+    "stale": "select_stale_trend",
+    "untrained": "select_untrained_verify",
+}
+
+
+def _default_rule(trend: str, tenure: int = 0) -> str:
+    """Registry code for the branch :func:`_default_status` took."""
+    if tenure >= _ROTATE_AFTER_WEEKS and trend in ("progressing", "young"):
+        return "select_past_rotation_window"
+    return _DEFAULT_RULE.get(trend, "select_kept")
 
 
 def _default_status(trend: str, tenure: int = 0) -> str:
@@ -1829,6 +1864,8 @@ def evidence_menu(
                 "also_credits": sorted(cross.get(c[0], []), key=lambda mc: -mc[1]),
                 "last_done": pi.get("last_done"),
                 "status": notes.get(c[0]) or _default_status(trend, pi.get("tenure", 0)),
+                "rule": (notes.rules.get(c[0]) if c[0] in notes else None)
+                or _default_rule(trend, pi.get("tenure", 0)),
             }
             if grids is not None:
                 prog = _progressibility(grids, pi.get("logged_name") or c[0])
