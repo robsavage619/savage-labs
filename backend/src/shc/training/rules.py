@@ -336,6 +336,227 @@ Kept apart from ``RULES`` because a cap is not a reason code a plan displays. No
 """
 
 
+VOLUME_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "volume_deload",
+            1,
+            "heuristic",
+            "A deload week roughly halves a muscle's sets, never below 40% of its minimum effective volume.",
+            "The 40% floor cites Renaissance Periodization in the code, unread here; the halving has no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(
+                Threshold("floor_fraction_of_mev", 0.4, "source"),
+                Threshold("halving", 0.5, "none"),
+            ),
+        ),
+        Rule(
+            "volume_regressing",
+            1,
+            "heuristic",
+            "A muscle whose strength is regressing (performance score 2 or lower) is cut toward its productive floor, or built up to it when below.",
+            "The score cutoff has no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("perf_max", 2, "none"),),
+        ),
+        Rule(
+            "volume_under_recovered",
+            1,
+            "heuristic",
+            "Soreness at or above the block level backs a muscle off one set, never below its floor, and never raises it, even toward its floor.",
+            "Soreness is a weak recovery signal; the cutoff has no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("soreness_block", 2.0, "none"),),
+        ),
+        Rule(
+            "volume_ceiling_hold",
+            1,
+            "heuristic",
+            "A muscle at its ceiling holds there; the ceiling is MAV in a cut phase and MRV otherwise.",
+            "The code cites Helms 2018 for the lower cut-phase ceiling, unread here.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "volume_leg_interference_hold",
+            1,
+            "heuristic",
+            "High conditioning load holds a lower-body muscle where it is.",
+            "The cutoff is a documented heuristic (engine invariant 7), not fitted.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("conditioning_acwr", 1.5, "convention"),),
+        ),
+        Rule(
+            "volume_maintenance_topup",
+            1,
+            "heuristic",
+            "A maintenance-tier muscle below its maintenance volume is topped up to it.",
+            "Maintenance volume of 2 sets cites a vault note in the code, unread here.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("mv_sets", 2, "source"),),
+        ),
+        Rule(
+            "volume_maintenance_hold",
+            1,
+            "heuristic",
+            "A maintenance-tier muscle at or above its maintenance volume holds where it is; it is never added to.",
+            "Maintenance volume of 2 sets cites a vault note in the code, unread here.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("mv_sets", 2, "source"),),
+        ),
+        Rule(
+            "volume_progressing_add",
+            1,
+            "heuristic",
+            "A muscle whose strength is progressing (performance score 4 or higher) adds sets toward its ceiling, two for an emphasis muscle.",
+            "The score cutoff is a documented heuristic (engine invariant 2); the step sizes have no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(
+                Threshold("perf_min", 4, "convention"),
+                Threshold("emphasis_step", 2, "none"),
+                Threshold("step", 1, "none"),
+            ),
+        ),
+        Rule(
+            "volume_stall_load_not_sets",
+            1,
+            "heuristic",
+            "A stalled muscle with sustained effort headroom holds its sets and raises load instead.",
+            "The headroom cutoff has no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("rpe_drift_mean", -0.75, "none"),),
+        ),
+        Rule(
+            "volume_stall_ramp",
+            1,
+            "heuristic",
+            "A stalled muscle without effort headroom adds a set, two for an emphasis muscle, to break the stall.",
+            "The step sizes have no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(
+                Threshold("perf", 3, "none"),
+                Threshold("emphasis_step", 2, "none"),
+                Threshold("step", 1, "none"),
+            ),
+        ),
+        Rule(
+            "volume_below_floor_ramp",
+            1,
+            "heuristic",
+            "With no performance signal, a muscle below its floor ramps up to it.",
+            "The emphasis floor (midpoint of MEV and MAV) comes from a panel review noted in the code.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "volume_in_range_hold",
+            1,
+            "heuristic",
+            "With no clear signal and the muscle in range, volume holds while data accrues.",
+            "No origin recorded.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "volume_rpe_damped",
+            1,
+            "heuristic",
+            "Sustained effort drift damps a set change toward zero, never below one set on an add.",
+            "The damper's size and floor have no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(
+                Threshold("factor_min", 0.5, "none"),
+                Threshold("min_drift", 0.8, "none"),
+            ),
+        ),
+        Rule(
+            "volume_add_capped",
+            1,
+            "heuristic",
+            "Below the confidence bar a large add is capped at one set.",
+            "The bar has no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(Threshold("large_add_confidence_bar", 0.22, "none"),),
+        ),
+        Rule(
+            "volume_add_shrunk",
+            1,
+            "heuristic",
+            "Low confidence or low past accuracy shrinks an add.",
+            "Full confidence was calibrated in the code from the confidence ramp at 10 scored weeks; the accuracy hedge has no recorded origin.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(
+                Threshold("full_confidence", 0.3, "convention"),
+                Threshold("accuracy_hedge", 0.55, "none"),
+            ),
+        ),
+        Rule(
+            "volume_progress_floor",
+            1,
+            "heuristic",
+            "A progressing muscle always keeps at least a one-set add despite low confidence.",
+            "A documented heuristic (engine invariant 2).",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(
+                Threshold("perf_min", 4, "convention"),
+                Threshold("floor_sets", 1, "convention"),
+            ),
+        ),
+        Rule(
+            "volume_emphasis_court_floor",
+            1,
+            "heuristic",
+            "An emphasis lower-body muscle is floored at its minimum effective volume even when court load would freeze it.",
+            "A documented invariant against silently under-training an emphasis muscle.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "volume_mev_initialize",
+            1,
+            "heuristic",
+            "A muscle below its minimum effective volume is initialized straight to it, ignoring the weekly step limit.",
+            "No origin recorded.",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+        ),
+        Rule(
+            "volume_step_clamped",
+            1,
+            "heuristic",
+            "The weekly change is limited to a fixed number of sets up and down.",
+            "The limits come from a panel review noted in the code (Renaissance Periodization's accumulation range).",
+            "Set the weekly target the claim names.",
+            "The branch stands; no evidence gate applies to it.",
+            thresholds=(
+                Threshold("max_weekly_add", 2, "convention"),
+                Threshold("max_weekly_cut", 4, "convention"),
+            ),
+        ),
+    )
+}
+"""One entry per branch (and per adjustment on top of it) in ``autoregulation._decide``.
+
+A prescription names its branch in ``rule`` and its adjustments in ``modifiers``. Nothing in a
+plan record cites these yet: ``decision_build`` never passes the owed regions, so the record
+has no volume facts to attach them to.
+"""
+
+
 def content_hash(rule: Rule) -> str:
     """Short stable hash of the entry's full text; changes whenever any field changes."""
     return hashlib.sha256(json.dumps(asdict(rule), sort_keys=True).encode()).hexdigest()[:16]

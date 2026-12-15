@@ -81,6 +81,7 @@ EMPHASIS_MUSCLES: frozenset[str] = frozenset({"biceps", "glutes"})
 # belt: below 5 points, stability itself is capped at a neutral 0.5). MEV is
 # separately floored below so this only governs the ramp ABOVE minimum effective
 # volume.
+_HEDGE_MODS = frozenset({"volume_add_capped", "volume_add_shrunk", "volume_progress_floor"})
 _CONFIDENCE_FULL = 0.30
 
 # A large ADD (more than one set) requires at least this confidence. Set below the
@@ -145,6 +146,10 @@ class MusclePrescription:
     # Its own number rather than a raised target: see the direct-work floor in
     # :func:`weekly_prescription`.
     direct_owed: int = 0
+    # Which branch of `_decide` set the target, and which adjustments applied on top (names in
+    # training.rules.VOLUME_RULES). Output only: nothing reads them to decide anything.
+    rule: str = ""
+    modifiers: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -650,6 +655,7 @@ def _decide(
             target_sets=target,
             delta=target - cur0,
             action="deload",
+            rule="volume_deload",
             reason="deload week — volume ~halved to clear accumulated fatigue",
             emphasis=emphasis,
             landmark_source=landmark_source,
@@ -684,11 +690,22 @@ def _decide(
     floor_label = "MV" if maintaining else "MEV"
 
     rpe_headroom_applied = False
+    mods: list[str] = []
+    rule = "volume_in_range_hold"
     if perf is not None and perf <= 2:
+        rule = "volume_regressing"
         # Regressing — target the productive floor. If already below it, ramp up
         # (more productive minimum volume is the remedy); if above, cut toward it.
         desired = max(floor, cur - 2)
-        if cur < floor:
+        if cur < floor and under_recovered:
+            # Recovery decides whether the floor is pursued this week.
+            desired = cur
+            rule = "volume_under_recovered"
+            reason = (
+                f"regressing (perf {perf}/5) but under-recovered (soreness {soreness:.1f}/3) "
+                f"→ hold below {floor_label}"
+            )
+        elif cur < floor:
             reason = (
                 f"regressing (perf {perf}/5) but below {floor_label} "
                 f"→ build to minimum productive volume"
@@ -699,13 +716,16 @@ def _decide(
         # Below floor: hold at cur — don't push toward it while under-recovered.
         # At/above floor: back off one set, floored there.
         desired = max(min(cur, floor), cur - 1)
+        rule = "volume_under_recovered"
         reason = f"under-recovered (soreness {soreness:.1f}/3) → back off a set"
     elif cur >= ceiling:
         desired = ceiling
+        rule = "volume_ceiling_hold"
         reason = f"at {ceiling_label} — volume ceiling; hold (deload candidate next block)"
     elif leg_interference:
         # Pickleball/cardio IS the leg stimulus this week — hold in place.
         desired = cur
+        rule = "volume_leg_interference_hold"
         reason = f"court/cardio load high (cond. ACWR {conditioning_acwr:.2f}) → hold leg volume"
     elif maintaining:
         # Not a growth target this mesocycle. Top up only if compound spillover
@@ -714,9 +734,11 @@ def _decide(
         # Placed AFTER every safety branch so a back-off still wins.
         if cur < floor:
             desired = floor
+            rule = "volume_maintenance_topup"
             reason = f"maintenance tier, below MV → top up to {floor} set/wk to hold size"
         else:
             desired = cur
+            rule = "volume_maintenance_hold"
             reason = (
                 f"maintenance tier — holding at {cur} set/wk "
                 f"(MV {floor}); weekly budget goes to the grow-tier muscles"
@@ -725,6 +747,7 @@ def _decide(
         # Emphasis muscles ramp +2.
         desired = cur + ramp_step
         tag = " + emphasis" if emphasized else ""
+        rule = "volume_progressing_add"
         reason = f"progressing (perf {perf}/5){tag} → add toward {ceiling_label}"
     elif perf == 3 and rpe_headroom and not emphasized:
         # Stalled AND the athlete has been running sustained under-target RPE
@@ -737,6 +760,7 @@ def _decide(
         # rpe_headroom is session-level (cross-muscle average), so letting it
         # suppress an emphasis muscle's dedicated ramp is the wrong trade.
         desired = cur
+        rule = "volume_stall_load_not_sets"
         reason = "stalled e1RM with RPE headroom → raise load, hold sets"
         rpe_headroom_applied = True
     elif perf == 3:
@@ -744,11 +768,13 @@ def _decide(
         # flagging a bring-up is to push it harder than a maintenance muscle).
         desired = cur + ramp_step
         tag = " (emphasis)" if emphasized else ""
+        rule = "volume_stall_ramp"
         reason = f"stalled e1RM{tag} → +{ramp_step} set to break the stall"
     elif cur < grow_floor:
         # No performance signal yet, but below the floor it should be training at.
         desired = grow_floor
         floor_name = "emphasis floor" if emphasis else "MEV"
+        rule = "volume_below_floor_ramp"
         reason = f"below {floor_name} → ramping up toward productive volume"
     else:
         desired = cur
@@ -764,6 +790,8 @@ def _decide(
         desired = cur + max(1, round(raw_delta * rpe_factor))
     else:
         desired = cur + round(raw_delta * rpe_factor)
+    if desired != cur + raw_delta:
+        mods.append("volume_rpe_damped")
 
     # The tree's `desired` is the volume this muscle SHOULD train at; below the
     # productive floor it was set to that floor. Confidence may throttle the
@@ -784,6 +812,7 @@ def _decide(
         if add_delta > 1 and confidence < _LARGE_ADD_CONFIDENCE_BAR:
             add_delta = 1
             hedge_note = f" [add capped: confidence {confidence:.0%} below bar for a large add]"
+            mods.append("volume_add_capped")
         scaled = round(add_delta * conf_factor)
         # A muscle that is MEASURABLY progressing (perf >= 4) has an unambiguous
         # OUTCOME signal. The confidence shrink exists to damp SPECULATIVE adds on
@@ -796,6 +825,7 @@ def _decide(
         if perf is not None and perf >= 4 and scaled < 1:
             scaled = 1
             hedge_note = " [progressing (perf ≥4) → +1 floor applied despite low confidence]"
+            mods.append("volume_progress_floor")
         elif scaled < add_delta and not hedge_note:
             hedge_note = (
                 f" [add shrunk {add_delta}→{scaled}: low confidence {confidence:.0%}"
@@ -803,6 +833,8 @@ def _decide(
                 + "]"
             )
         desired = cur + scaled
+        if hedge_note.startswith(" [add shrunk"):
+            mods.append("volume_add_shrunk")
 
     # MEV floor: a trainable muscle must climb toward its minimum effective
     # volume regardless of confidence or which branch set `desired`. The perf
@@ -846,6 +878,7 @@ def _decide(
         # below still eases the climb in over ~2–3 weeks rather than dumping it.
         if mev > desired:
             reason += " — but emphasis muscle floored at MEV (not frozen at 0 by court load)"
+            mods.append("volume_emphasis_court_floor")
         desired = max(desired, mev)
     else:
         desired = max(desired, mev_floor)
@@ -859,11 +892,14 @@ def _decide(
     target = max(0, min(ceiling, desired))
     add_ceiling = max(cur + MAX_WEEKLY_ADD, mev_floor)
     target = max(cur - MAX_WEEKLY_CUT, min(add_ceiling, target))
+    if target != max(0, min(ceiling, desired)):
+        mods.append("volume_step_clamped")
     delta = target - cur
     action = "add" if delta > 0 else "cut" if delta < 0 else "hold"
     if not maintaining and cur < mev and target == mev and not hold_below_mev:
         reason = "below MEV → initialize at minimum productive volume"
         hedge_note = ""
+        mods[:] = [m for m in mods if m not in _HEDGE_MODS] + ["volume_mev_initialize"]
 
     return MusclePrescription(
         muscle=muscle,
@@ -882,6 +918,8 @@ def _decide(
         confidence=round(confidence, 2),
         scored_weeks=scored_weeks,
         rpe_headroom=rpe_headroom_applied,
+        rule=rule,
+        modifiers=mods,
         # The EFFECTIVE tier, not the requested one: an emphasis muscle keeps
         # growing even if the table says maintain, and the output must say so
         # rather than mislabel a muscle that is in fact being ramped.
