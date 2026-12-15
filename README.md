@@ -81,10 +81,10 @@ The Lab is a handful of roles with separate jobs, and the separation carries the
 | **Specialists** (hypertrophy, recovery, conditioning, metabolic) | A brief rebuilt from the database each run: current beliefs, every past question, the forecasts that missed worst | Each explores its own field freely, keeps an agenda, and proposes questions as declarative specs, so a new study needs no new code |
 | **Methodologist** | The spec, its power estimate and the data. Never the proposer's reasoning | Approves or rejects, in writing, with a design it would accept |
 | **Runner** | Approved specs | Re-tests each one nightly and rebuilds its posterior from scratch, so no day is counted twice |
-| **Forecaster** | Only data available before each monthly cut-off | Predicts the next month of mornings and is scored against a zero baseline: no change from the outcome's own baseline |
+| **Forecaster** | Only data available before each monthly cut-off | Predicts the next month of mornings and is scored against the better of two baselines: no change from the outcome's own baseline, and shrunk persistence |
 
 - **Beliefs start wide and narrow on evidence.** Each prior is taken from the research vault, cited, and deliberately loose. The subject's own results tighten it.
-- **Studies are sized before they run.** Power comes from the outcome's own spread and day-to-day carryover. A server-computed value score (uncertainty, decision relevance, feasibility, novelty) orders the queue, so no agent can argue its own question to the top.
+- **Studies are sized before they run.** Power comes from the outcome's own spread and day-to-day carryover. A server-computed value score (uncertainty, decision relevance, feasibility, novelty) orders the queue, so no agent can argue its own question to the top. A favorable verdict rests on two planned looks, not nightly peeking.
 - **Beliefs are ablated.** Each one is removed and the forecast re-scored. A belief that makes the forecast worse is marked for demotion, however good its p-value looked.
 - **The notebook is append-only.** Proposals, reviews, results and belief changes are never edited, and the specialists read it first.
 
@@ -94,7 +94,7 @@ A devil's advocate role exists to challenge a decisive result before it is belie
 
 ### The plan remembers what changed and why
 
-Each posted plan is stored as a revision with the reason it differs from the last one. Training availability is a record of its own: a weekday the subject usually trains is marked tentative until a gym time is known. The coach asks a question only when the answer would change the plan, under a weekly budget so it cannot nag. After a session, the Hevy log is matched to the plan and each lift is classed as done, partly done, swapped or skipped, with set counts per lift and a note only where stored data can verify it, such as a machine change. A cut review ranks lifts by whether strength held while weight fell, and says "unknown" when there is no basis to say. Walking speed and heart rate after court days feed the recovery and body views.
+Each posted plan is stored as a revision with the reason it differs from the last one. Training availability is a record of its own: a weekday the subject usually trains is marked tentative until a gym time is known. The coach asks a question only when the answer would change the plan, under one shared budget of a single optional ask a day, so it cannot nag. After a session, the Hevy log is matched to the plan and each lift is classed as done, partly done, swapped or skipped, with set counts per lift and a note only where stored data can verify it, such as a machine change. A cut review ranks lifts by whether strength held while weight fell, and says "unknown" when there is no basis to say. Walking speed and heart rate after court days feed the recovery and body views.
 
 ### Experiments that cannot move the engine by accident
 
@@ -219,7 +219,7 @@ Exercise selection ranked and rotated correctly, then emitted a name the logging
 The honest state of the system. Full list in [evaluation.md](docs/evaluation.md).
 
 - **Readiness has no demonstrated predictive validity** at n = 54, and it still gates training. This is the weakest load-bearing assumption in the engine.
-- **The lab barely predicts a single morning.** Forecast skill is +0.1% over 177 held-out mornings. Day-level HRV is mostly noise, so weekly questions are where the research team intends to earn skill.
+- **The lab does not predict a single morning.** Over 176 held-out mornings the forecast predicts no change, so its error equals the baseline's and no skill is reported. Day-level HRV is mostly noise, so weekly questions are where the research team intends to earn skill.
 - **ACWR is a monitoring frame, not an injury model.** Acute and chronic windows are uncoupled, but the evidence for ACWR thresholds predicting injury is contested ([Zouhal et al. 2021](https://doi.org/10.3389/fphys.2021.669687)), and the gates are only as good as that evidence.
 - **HRV is confounded** by personal factors and still carries 0.40 of the readiness composite.
 - **Two e1RM sources disagree** for the same lift, cause not yet understood.
@@ -260,4 +260,4 @@ Migrations apply on API start. The backend makes no model calls, so every metric
 
 <br />
 
-<div align="center"><sub>Built by Rob Savage · 778 commits since April 2026</sub></div>
+<div align="center"><sub>Built by Rob Savage · 824 commits since April 2026</sub></div>
