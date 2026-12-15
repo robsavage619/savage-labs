@@ -12,7 +12,7 @@ import asyncio
 import copy
 import re
 import socket
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import duckdb
@@ -24,6 +24,7 @@ from shc import training_availability as ta
 from shc.api.deps import require_admin_key
 from shc.api.routers import dashboard, decisions
 from shc.db import schema
+from shc.training import decision as decisions_mod
 from shc.training import rules as registry
 from shc.training.objective import pacific_today
 
@@ -76,9 +77,12 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class Replay:
-    def __init__(self, conn: duckdb.DuckDBPyConnection, client: TestClient) -> None:
+    def __init__(
+        self, conn: duckdb.DuckDBPyConnection, client: TestClient, seed: Any = None
+    ) -> None:
         self.conn = conn
         self.client = client
+        self.seed = seed
 
     def context(self) -> dict[str, Any]:
         r = self.client.get("/api/workout/context")
@@ -118,7 +122,7 @@ def replay(conn: duckdb.DuckDBPyConnection, seed: Any, monkeypatch: pytest.Monke
     app.include_router(dashboard.router, prefix="/api")
     app.include_router(decisions.router, prefix="/api")
     app.dependency_overrides[require_admin_key] = lambda: None
-    return Replay(conn, TestClient(app))
+    return Replay(conn, TestClient(app), seed)
 
 
 def test_recorded_plan_runs_context_to_stored_decision(replay: Replay) -> None:
@@ -211,3 +215,63 @@ def test_same_seed_and_plan_replay_to_the_same_record(
     replay.conn.execute("DELETE FROM workout_plans")
     two = replay.post(_plan_for(out["context"]), out["plan_date"]).json()["decision"]
     assert one == two
+
+
+def _record_with_court(replay: Replay, court: dict[str, Any] | None) -> dict[str, Any]:
+    out = replay.context()
+    if court is not None:
+        tomorrow = (date.fromisoformat(out["plan_date"]) + timedelta(days=1)).isoformat()
+        ta.update(replay.conn, [{"date": tomorrow, "expected_version": 0, **court}])
+    posted = replay.post(_plan_for(out["context"]), out["plan_date"])
+    assert posted.status_code == 200, posted.text
+    return posted.json()["decision"]
+
+
+def _codes(record: dict[str, Any]) -> set[str]:
+    return {r["code"] for r in record["reasons"]}
+
+
+@pytest.mark.parametrize(
+    ("court", "protected"),
+    [
+        ({"court_minutes": 120, "court_priority": "fixed"}, True),
+        ({"court_minutes": 120, "court_priority": "flexible"}, False),
+        (None, False),
+    ],
+    ids=["fixed", "flexible", "missing"],
+)
+def test_court_exposure_changes_the_reason_not_the_claim(
+    replay: Replay, court: dict[str, Any] | None, protected: bool
+) -> None:
+    record = _record_with_court(replay, court)
+    assert ("protect_court_slot" in _codes(record)) is protected
+    assert not [f for f in record["facts"] if "court" in f["key"] and "intensity" in f["key"]]
+    screen = replay.client.get(f"/api/training/decisions/{record['plan_date']}").json()
+    text = screen["first_screen"]["text"].lower()
+    assert not any(w in text for w in decisions_mod.INTENSITY_WORDS)
+
+
+@pytest.mark.parametrize(
+    "kgs",
+    [[90, 95, 100, 105, 110, 115], [115, 110, 105, 100, 95, 90], [100] * 6],
+    ids=["rising", "falling", "flat"],
+)
+def test_trend_shape_never_moves_the_anchor_off_the_last_logged_load(
+    replay: Replay, kgs: list[int]
+) -> None:
+    today = pacific_today()
+    replay.conn.execute("DELETE FROM workout_sets")
+    replay.conn.execute("DELETE FROM workouts")
+    seed = replay.seed
+    for i, kg in enumerate(kgs):
+        seed.workout(today - timedelta(days=(6 - i) * 7 - 1), "Leg Press (Machine)", [(kg, 8)] * 3)
+    ctx = replay.context()["context"]
+    line = next(
+        row
+        for row in ctx.split("\n")
+        if row.startswith("- Leg Press (Machine): **") and "[last" in row
+    )
+    prescribed = re.search(r"\*\*([\d.]+) lb × \d+\*\*", line)
+    last = re.search(r"\[last [\d-]+: ([\d.]+) lb", line)
+    assert prescribed and last and prescribed.group(1) == last.group(1)
+    assert last.group(1) == f"{kgs[-1] * 2.20462:.1f}"
