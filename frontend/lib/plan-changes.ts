@@ -32,7 +32,7 @@ export interface PlanChangeRow {
 }
 
 const REASON: Record<string, string> = {
-  protect_court_slot: "A fixed court commitment is next, so lower-body work stays away from it.",
+  protect_court_slot: "A fixed court commitment is next, so lower-body work next to it is a tradeoff the schedule weighs.",
   hold_benchmark: "The benchmark lift stays first so it can be compared with last time.",
   gate_limit: "The recovery gate caps the intensity.",
   time_window: "The time window is short, so the session is sized to fit.",

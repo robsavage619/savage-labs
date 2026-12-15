@@ -57,6 +57,7 @@ import duckdb
 
 from shc import (
     block_experiment,
+    coach_case_adjacency,
     coach_case_court,
     coach_case_few_measure,
     coach_case_plateau,
@@ -105,6 +106,8 @@ ENGINE_FACTS = frozenset(
         "cut_decision",
         "proposal",
         "revalidated",
+        "adjacency",
+        "reserve_slot",
     }
 )
 """Fact names the engine and this producer emit (``decision._facts`` plus the ones above)."""
@@ -123,24 +126,16 @@ PRODUCER_REASON_CODES = frozenset(
         "repeat_substitution",
         "missing_trend",
         "stale_state",
+        "adjacency_tradeoff",
+        "reserve_future_opportunity",
     }
 )
 """Codes this producer derives from engine results (an unplaceable schedule, services down,
 stimulus counted without a matched plan link, a decision unchanged by a stored note, a reply
 rejected for an unresolved reference, a day class read off anchor-muscle exposure)."""
 
-SPEC_ONLY_REASON_CODES = frozenset(
-    {
-        "adjacency_tradeoff",
-        "reserve_future_opportunity",
-    }
-)
-SPEC_ONLY_FACTS = frozenset(
-    {
-        "baseline",
-        "adjacency",
-    }
-)
+SPEC_ONLY_REASON_CODES: frozenset[str] = frozenset()
+SPEC_ONLY_FACTS = frozenset({"baseline"})
 SPEC_ONLY_LABELS = frozenset(
     {
         "waist_trend",
@@ -327,6 +322,9 @@ def _base(fx: Fixture, conn: duckdb.DuckDBPyConnection | None) -> Decision:
         out["unplaced_volume_shown"] = bool(sched["unplaceable"])
         if sched["unplaceable"]:
             codes.append("recomputed_essentials")
+        coach_case_adjacency.apply(sched, today, facts, codes)
+        if "adjacency" in facts:
+            out["claims"] = []  # a court day is read as a schedule fact, never as a medical claim
     if conn is not None and block_experiment.SLUG in (inp.get("trials") or []):
         scored = block_experiment.score(conn, today)
         engine["trial_score"] = {"verdict": scored["verdict"], "reason": scored["reason"]}

@@ -96,12 +96,12 @@ RULES: dict[str, Rule] = {
         ),
         Rule(
             "protect_court_slot",
-            2,
+            3,
             "heuristic",
-            "A fixed court commitment tomorrow keeps lower-body work away from it.",
+            "A fixed court commitment tomorrow makes lower-body work next to it a stated tradeoff.",
             "The source covers same-session spacing only (nothing at 24 hours or more); "
             "next-day transfer is unsupported and court intensity is unknown.",
-            "Reorder or drop lower-body work next to a fixed match.",
+            "State the tradeoff and any later slot this week; the scheduler may still place legs before the match.",
             "Schedule as planned and say court intensity is unknown.",
             sources=(_SCHUMANN,),
             reviewed_on="2026-12-14",

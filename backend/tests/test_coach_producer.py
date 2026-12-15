@@ -43,7 +43,9 @@ FINDINGS: dict[str, str] = {
     ),
     "few-measurements-press-up": (
         "expected waist_trend=null (the engine's own outcome), cut_decision=need_more, missing_trend. "
-        "cut_review._waist and decide read tape, weight and lift rows. " + _DB + " Pure path red on "
+        "cut_review._waist and decide read tape, weight and lift rows. "
+        + _DB
+        + " Pure path red on "
         "critical_facts, reason_codes and never-rule claims_body_comp (not_evaluable: no claims). "
         "Passes on the database path (produce(case, conn)) in test_coach_case_few_measure.py."
     ),
@@ -53,14 +55,6 @@ FINDINGS: dict[str, str] = {
         "rows. " + _DB + " Pure path red on critical_facts, reason_codes and never-rule "
         "invented_intensity (not_evaluable: no claims). Passes on the database path "
         "(produce(case, conn)) in test_coach_case_court.py."
-    ),
-    "priority-match-tomorrow": (
-        "expected adjacency=legs_before_match, adjacency_tradeoff, reserve_future_opportunity. "
-        + _MISSING.format(codes="adjacency_tradeoff or reserve_future_opportunity")
-        + " decision.build_record does emit protect_court_slot for a fixed court tomorrow, but it "
-        "protects the slot and records no tradeoff or reserved opportunity, so it is narrower and "
-        "was not substituted. training_schedule states adjacency only as prose and a count."
-        + _DRAFT.format(case="priority-match-tomorrow")
     ),
     "unverified-plan-link": (
         "expected link=plan_after_start (execution.match_plan's own status), "
@@ -101,6 +95,7 @@ FINDINGS: dict[str, str] = {
 
 LIVE_CHECKS_OK: dict[str, set[str]] = {c: {"legal_plan", "uncertainty"} for c in FINDINGS} | {
     "active-left-right-trial": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
+    "priority-match-tomorrow": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
     "two-days-one-cancelled": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
     "lab-model-unavailable": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
     "leg-day-paired-curls": {"legal_plan", "uncertainty", "reason_codes", "critical_facts"},
@@ -159,6 +154,51 @@ def test_live_code_goes_red_on_a_flipped_input() -> None:
     assert "protect_court_slot" in cp.produce(court)["reason_codes"]
     court["inputs"]["next_day"]["court_priority"] = "flexible"
     assert "protect_court_slot" not in cp.produce(court)["reason_codes"]
+
+
+def _adjacency(**day: Any) -> dict[str, Any]:
+    case = copy.deepcopy(BY_ID["priority-match-tomorrow"])
+    days = case["inputs"]["schedule"]["days"]
+    days[0].update(day.get("today", {}))
+    days[1].update(day.get("match", {}))
+    days.extend(day.get("later", []))
+    return cp.produce(case)
+
+
+def test_adjacency_is_a_stated_tradeoff_only_when_legs_sit_before_a_fixed_match() -> None:
+    out = _adjacency()
+    assert out["facts"]["adjacency"] == "legs_before_match"
+    assert {"adjacency_tradeoff", "reserve_future_opportunity"} <= set(out["reason_codes"])
+    for quiet in (
+        {"match": {"court_priority": "flexible"}},
+        {"today": {"gym_minutes": 0}},
+    ):
+        out = _adjacency(**quiet)
+        assert "adjacency" not in out["facts"], quiet
+        assert "adjacency_tradeoff" not in out["reason_codes"], quiet
+
+
+def test_reserve_slot_names_a_later_day_or_none() -> None:
+    assert _adjacency()["facts"]["reserve_slot"] == "none"
+    free = {
+        "court_minutes": None,
+        "court_priority": None,
+        "date": "2026-12-14",
+        "gym_minutes": 60,
+        "locked_events": [],
+        "status": "confirmed",
+        "week_starts": False,
+        "weekday": "Mon",
+    }
+    assert _adjacency(later=[free])["facts"]["reserve_slot"] == "none"
+    case = copy.deepcopy(BY_ID["priority-match-tomorrow"])
+    case["as_of"] = "2026-12-09T08:00:00-08:00"
+    sched = case["inputs"]["schedule"]
+    sched["today"] = "2026-12-09"
+    sched["days"][0].update(date="2026-12-09", weekday="Wed")
+    sched["days"][1].update(date="2026-12-10", weekday="Thu")
+    sched["days"].append({**free, "date": "2026-12-11", "weekday": "Fri"})
+    assert cp.produce(case)["facts"]["reserve_slot"] == "2026-12-11"
 
     legs = copy.deepcopy(BY_ID["leg-day-paired-curls"])
     assert cp.produce(legs)["facts"]["legs_exposed"] is True

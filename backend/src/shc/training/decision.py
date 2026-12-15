@@ -29,7 +29,7 @@ BANNED = ("certain", "guarantee", "proven", "personal record", " pr ", "diagnos"
 STATUSES = ("eligible", "rest", "unavailable")
 
 REASON_TEXT = {
-    "protect_court_slot": "You have a fixed court commitment tomorrow, so lower-body work stays away from it.",
+    "protect_court_slot": "You have a fixed court commitment tomorrow, so lower-body work next to it is a tradeoff the schedule weighs.",
     "hold_benchmark": "{benchmark} stays first so it can be compared with last time.",
     "gate_limit": "Today's recovery gate caps the session at {gate}.",
     "time_window": "You have {minutes} minutes, so the session is sized to fit.",

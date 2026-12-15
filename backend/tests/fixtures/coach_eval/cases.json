@@ -508,6 +508,39 @@
    "next_day": {
     "court_minutes": 120,
     "court_priority": "fixed"
+   },
+   "schedule": {
+    "days": [
+     {
+      "court_minutes": null,
+      "court_priority": null,
+      "date": "2026-12-12",
+      "gym_minutes": 60,
+      "locked_events": [],
+      "status": "confirmed",
+      "week_starts": false,
+      "weekday": "Sat"
+     },
+     {
+      "court_minutes": 120,
+      "court_priority": "fixed",
+      "date": "2026-12-13",
+      "gym_minutes": 0,
+      "locked_events": [],
+      "status": "confirmed",
+      "week_starts": false,
+      "weekday": "Sun"
+     }
+    ],
+    "owed": {
+     "2026-12-07": {
+      "lower": {
+       "other": 0,
+       "priority": 6
+      }
+     }
+    },
+    "today": "2026-12-12"
    }
   },
   "lab_responses": [],
