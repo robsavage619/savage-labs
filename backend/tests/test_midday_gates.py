@@ -33,7 +33,7 @@ def session(
 def state():
     return {
         "gates": {"max_intensity": "high", "deload_required": False},
-        "training_load": {"acwr": 1.0},
+        "training_load": {"acwr": 1.0, "resistance_acwr": 1.0, "conditioning_acwr": 1.0},
         "readiness": {"tier": "green"},
     }
 
@@ -59,7 +59,7 @@ def test_midday_rejects_restricted_cardio(conn, restriction):
     elif restriction == "legs":
         today["gates"]["forbid_muscle_groups"] = ["legs"]
     else:
-        today["training_load"]["acwr"] = 1.6
+        today["training_load"]["conditioning_acwr"] = 1.9
     with pytest.raises(GateViolation):
         dashboard._validate_midday(session(), today, conn)
 
@@ -119,3 +119,20 @@ def test_midday_prompt_uses_effort_on_beta_blocker_day(conn, seed):
     assert "130–145" not in prompt
     assert "Beta-blocker taken today" in prompt
     assert "strength_plan" in prompt
+
+
+def test_a_pickleball_spike_does_not_ground_the_barbell_but_a_lifting_spike_does(conn):
+    spike = state()
+    spike["training_load"].update(acwr=1.9, conditioning_acwr=1.9, resistance_acwr=1.0)
+    dashboard._validate_midday(session(kind="recovery", intensity="passive"), spike, conn)
+    with pytest.raises(ValueError, match="structured strength_plan"):
+        dashboard._validate_midday(session(kind="strength", intensity="moderate"), spike, conn)
+    with pytest.raises(GateViolation) as cardio:
+        dashboard._validate_midday(session(), spike, conn)
+    assert cardio.value.code == "midday_acwr_passive"
+    lifted = state()
+    lifted["training_load"].update(acwr=1.0, conditioning_acwr=1.0, resistance_acwr=1.6)
+    with pytest.raises(GateViolation) as lift:
+        dashboard._validate_midday(session(kind="strength", intensity="moderate"), lifted, conn)
+    assert lift.value.code == "midday_acwr_no_lift"
+    dashboard._validate_midday(session(), lifted, conn)

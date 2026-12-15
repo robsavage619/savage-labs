@@ -26,9 +26,11 @@ from shc.db.schema import get_read_conn, write_ctx
 from shc.metrics import (
     MEANINGFUL_DOSE_SETS,
     MUSCLE_TO_GROUP,
+    RES_ACWR_MOD,
     compute_daily_state,
     daily_steps,
     muscle_group,
+    personalized_cond_thresholds,
     polarized_zone_distribution,
     vo2max_series,
 )
@@ -2344,8 +2346,10 @@ def validate_plan(
             "counts in full). Cut maintenance work first; keep the emphasis lifts.",
             code="validate_set_cap",
         )
-    if state is not None and state.get("gates", {}).get("reentry") and (
-        working_sets > REENTRY_SET_CAP
+    if (
+        state is not None
+        and state.get("gates", {}).get("reentry")
+        and (working_sets > REENTRY_SET_CAP)
     ):
         raise GateViolation(
             f"Plan prescribes {working_sets} working sets in a re-entry week, over the "
@@ -3095,7 +3099,7 @@ def build_midday_context(conn) -> str:
         lines.append(f"- Muscle groups trained: {groups_str}")
         lines.append(f"- Exercises: {exercises_preview}")
         lines.append(
-            "→ This is a 2-a-day. A second lift is on the table if recovery is GREEN and ACWR ≤ 1.3 "
+            "→ This is a 2-a-day. A second lift is on the table if recovery is GREEN and resistance ACWR ≤ 1.5 "
             "— target a DIFFERENT muscle group. Otherwise use recovery modalities."
         )
     elif cardio_row:
@@ -3111,13 +3115,18 @@ def build_midday_context(conn) -> str:
         lines.append(f"- WHOOP recovery: {rec['score']:.0f} ({tier})")
     if rec["hrv_sigma"] is not None:
         lines.append(f"- HRV: {rec['hrv_ms']:.1f}ms ({rec['hrv_sigma']:+.2f}σ vs 28d baseline)")
-    if load["acwr"] is not None:
-        zone = "SAFE" if 0.8 <= load["acwr"] <= 1.3 else ("⚠ HIGH" if load["acwr"] > 1.3 else "LOW")
-        lines.append(f"- ACWR: {load['acwr']} ({zone})")
-        if load["acwr"] > 1.5:
-            lines.append("  → ACWR > 1.5: NO additional workout load. Recovery only.")
-        elif load["acwr"] > 1.3:
-            lines.append("  → ACWR > 1.3: Keep midday session light — active recovery or Z2 only.")
+    res_acwr, cond_acwr = load.get("resistance_acwr"), load.get("conditioning_acwr")
+    if res_acwr is not None:
+        lines.append(f"- Resistance ACWR (lifting): {res_acwr}")
+        if res_acwr > RES_ACWR_MOD:
+            lines.append(f"  → Resistance ACWR > {RES_ACWR_MOD:g}: NO midday lifting.")
+    if cond_acwr is not None:
+        lines.append(f"- Conditioning ACWR (cardio, court): {cond_acwr}")
+        cond_forbid = personalized_cond_thresholds(conn)[1]
+        if cond_acwr > cond_forbid:
+            lines.append(
+                f"  → Conditioning ACWR > {cond_forbid:g}: NO midday cardio or court work."
+            )
 
     chk_parts: list[str] = []
     if chk.get("soreness_overall") is not None:

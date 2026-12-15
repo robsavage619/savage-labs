@@ -5723,11 +5723,22 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
         raise GateViolation("Training activities require workout or mixed session_type", code="midday_session_type")
     if gates["deload_required"] and ("strength" in kinds or order[body.intensity] > 1):
         raise GateViolation("Midday deload sessions must be low intensity without extra lifting", code="midday_deload")
-    acwr = state["training_load"].get("acwr")
-    if acwr is not None and acwr > 1.5 and (active or body.intensity != "passive"):
-        raise GateViolation("ACWR > 1.5: midday must be passive recovery", code="midday_acwr_passive")
-    if acwr is not None and acwr > 1.3 and ("strength" in kinds or order[body.intensity] > 1):
-        raise GateViolation("ACWR > 1.3: midday must be low intensity without lifting", code="midday_acwr_no_lift")
+    from shc.metrics import RES_ACWR_MOD, personalized_cond_thresholds
+
+    load = state["training_load"]
+    res_acwr = load.get("resistance_acwr")
+    cond_acwr = load.get("conditioning_acwr")
+    _, cond_forbid = personalized_cond_thresholds(conn)
+    if cond_acwr is not None and cond_acwr > cond_forbid and kinds - {"recovery", "strength"}:
+        raise GateViolation(
+            f"Conditioning ACWR > {cond_forbid:g}: no midday cardio or court work",
+            code="midday_acwr_passive",
+        )
+    if res_acwr is not None and res_acwr > RES_ACWR_MOD and "strength" in kinds:
+        raise GateViolation(
+            f"Resistance ACWR > {RES_ACWR_MOD:g}: no midday lifting",
+            code="midday_acwr_no_lift",
+        )
     if "cardio" in kinds and (
         "legs" in gates.get("forbid_muscle_groups", [])
         or set(gates.get("forbid_muscles", [])) & {"quads", "hamstrings", "glutes", "calves"}
@@ -5749,8 +5760,11 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
     ).fetchall()
     if any(row[1] for row in recent):
         raise GateViolation("Allow at least four hours between lifting sessions", code="midday_spacing")
-    if acwr is None or acwr > 1.3 or state["readiness"]["tier"] != "green":
-        raise GateViolation("Midday lifting requires verified green readiness and ACWR ≤ 1.3", code="midday_readiness_acwr")
+    if res_acwr is None or res_acwr > RES_ACWR_MOD or state["readiness"]["tier"] != "green":
+        raise GateViolation(
+            f"Midday lifting requires verified green readiness and resistance ACWR ≤ {RES_ACWR_MOD:g}",
+            code="midday_readiness_acwr",
+        )
     plan = body.strength_plan
     morning_groups = {_mg(row[0]) for row in recent}
     if any(
