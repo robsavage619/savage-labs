@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn
 from shc.metrics import compute_daily_state
-from shc.training import decision, decision_build
+from shc.training import decision, decision_build, shadow_log
 from shc.training.objective import pacific_today
 
 router = APIRouter(tags=["training"])
@@ -36,6 +36,16 @@ def get_preview(start: date | None = Query(None, alias="date")) -> dict:
     conn = get_read_conn()
     try:
         return decision_build.preview(conn, start)
+    finally:
+        conn.close()
+
+
+@router.get("/training/shadow-report")
+def get_shadow_report() -> dict:
+    """Scheduler shadow comparison against the release-checklist minimums; read-only."""
+    conn = get_read_conn()
+    try:
+        return shadow_log.report(conn)
     finally:
         conn.close()
 

@@ -89,6 +89,16 @@ async def _run_shadow() -> None:
     log.info("shadow coach: issued=%s outcomes_appended=%d", issued, appended)
 
 
+async def _run_schedule_shadow(arm: str) -> None:
+    """Freeze the scheduler's day proposal in the morning and the accepted plan at night."""
+    from shc.db.schema import write_ctx
+    from shc.training import shadow_log
+
+    async with write_ctx() as conn:
+        out = shadow_log.capture(conn, arm)
+    log.info("schedule shadow %s: %s", arm, out)
+
+
 async def _run_conference() -> None:
     """Monday 07:00 Pacific: store last week's conference edition once."""
     from shc import research_conference
@@ -478,6 +488,18 @@ def register_jobs(scheduler: AsyncIOScheduler) -> None:
             minute=0,
             timezone="America/Los_Angeles",
             id="shadow_coach",
+            replace_existing=True,
+            misfire_grace_time=3600,
+        )
+    for arm, hour, minute in (("candidate", 4, 30), ("baseline", 23, 30)):
+        scheduler.add_job(
+            _run_schedule_shadow,
+            "cron",
+            args=[arm],
+            hour=hour,
+            minute=minute,
+            timezone="America/Los_Angeles",
+            id=f"schedule_shadow_{arm}",
             replace_existing=True,
             misfire_grace_time=3600,
         )
