@@ -359,6 +359,8 @@ class AutoRegGates:
     # soreness) still write forbid_muscle_groups directly.
     forbid_muscles: list[str] = field(default_factory=list)
     z2_only: bool = False  # possible illness: easy aerobic work only
+    # Codes of the caps that fired, beside the free-text reasons: lets a decision record say which.
+    caps: list[str] = field(default_factory=list)
     # Back from a long break: the block's effort ramp and calendar don't apply yet.
     reentry: bool = False
     deload_required: bool = False
@@ -1822,6 +1824,7 @@ def _gates(
     # Hard rest gates.
     if whoop_stale:
         g.max_intensity = "moderate"
+        g.caps.append("whoop_stale_cap")
         reasons.append(
             "WHOOP not synced >2d — intensity capped MODERATE; HRV/skin-temp/SpO₂ safety caps are BLIND "
             "(verify recovery manually)"
@@ -1829,6 +1832,7 @@ def _gates(
     else:
         if rec.hrv_sigma is not None and rec.hrv_sigma < -1.5:
             g.max_intensity = "low"
+            g.caps.append("hrv_red_cap")
             reasons.append(f"HRV {rec.hrv_sigma:+.2f}σ → red — cap intensity LOW")
         if rec.skin_temp_delta is not None and rec.skin_temp_delta >= 0.9:
             # skin_temp_delta is already °F. Below fever range it is a note, not a cap:
@@ -1840,6 +1844,7 @@ def _gates(
             if rec.skin_temp_delta >= _SKIN_TEMP_FEVER_DELTA:
                 g.max_intensity = "low"
                 g.z2_only = True
+                g.caps.append("skin_temp_fever_cap")
                 reasons.append(
                     f"Skin-temp Δ+{rec.skin_temp_delta:.1f}°F above baseline "
                     "(fever-range spike) — possible illness, Z2 only"
@@ -1852,6 +1857,7 @@ def _gates(
         if rec.spo2_pct is not None and rec.spo2_pct < 92.0:
             # Clinical threshold for sleep-disordered breathing / hypoxia overnight.
             g.max_intensity = "low" if g.max_intensity == "high" else g.max_intensity
+            g.caps.append("spo2_cap")
             reasons.append(f"Overnight SpO₂ {rec.spo2_pct:.1f}% < 92% — cap intensity LOW")
     # Chronic sub-95% burden is a screening finding, not a training decision: it says
     # "get a sleep study", not "lift lighter", so it never touches max_intensity. Read
@@ -1885,6 +1891,7 @@ def _gates(
         if rec.respiratory_rate_delta >= 1.0 and _illness_gate_corroborated(rec):
             if g.max_intensity == "high":
                 g.max_intensity = "moderate"
+            g.caps.append("rr_sentinel_cap")
             reasons.append(
                 f"Resp rate +{rec.respiratory_rate_delta:.1f} bpm vs baseline — "
                 "corroborated early-warning illness signal, cap MODERATE"
@@ -1933,6 +1940,7 @@ def _gates(
     if len(sleep_flags) >= 2:
         if g.max_intensity == "high":
             g.max_intensity = "moderate"
+        g.caps.append("sleep_fragmented_cap")
         reasons.append(
             "Fragmented night — " + "; ".join(sleep_flags) + " (≥2 sleep markers) → cap MODERATE"
         )
@@ -1962,6 +1970,7 @@ def _gates(
 
     if chk.illness_flag:
         g.max_intensity = "rest"
+        g.caps.append("illness_flag_rest")
         reasons.append("Illness flag set — rest day")
     # ACWR gates — modality-split (Gabbett thresholds applied per arm).
     # Lifting intensity is governed by the RESISTANCE arm (Hevy). A CONDITIONING
@@ -1990,6 +1999,7 @@ def _gates(
         # SpO₂) may push below LOW to rest.
         if g.max_intensity in ("high", "moderate"):
             g.max_intensity = "low"
+        g.caps.append("resistance_acwr_rest_cap")
         reasons.append(
             f"Resistance ACWR {res} > {res_rest} — high lifting fatigue, cap LOW "
             "(reduced load, not rest — resting would worsen the ratio)"
@@ -1997,10 +2007,12 @@ def _gates(
     elif res is not None and res > res_low:
         if g.max_intensity in ("high", "moderate"):
             g.max_intensity = "low"
+        g.caps.append("resistance_acwr_low_cap")
         reasons.append(f"Resistance ACWR {res} > {res_low} — elevated lifting fatigue, cap LOW")
     elif res is not None and res > res_mod:
         if g.max_intensity == "high":
             g.max_intensity = "moderate"
+        g.caps.append("resistance_acwr_moderate_cap")
         reasons.append(f"Resistance ACWR {res} > {res_mod} — accumulating fatigue, cap MODERATE")
 
     # When WHOOP hasn't synced for >2 days, conditioning_acwr trends toward zero as
@@ -2042,6 +2054,7 @@ def _gates(
     if readiness.tier == "yellow" and g.max_intensity == "high":
         if _yellow_is_deviation(readiness, rec):
             g.max_intensity = "moderate"
+            g.caps.append("readiness_yellow_cap")
             reasons.append("Readiness yellow — cap intensity MODERATE")
         else:
             reasons.append(
@@ -2049,6 +2062,7 @@ def _gates(
             )
     if readiness.tier == "red" and g.max_intensity in ("high", "moderate"):
         g.max_intensity = "low"
+        g.caps.append("readiness_red_cap")
         reasons.append("Readiness red — cap intensity LOW")
 
     # Per-muscle recovery (2026-07-23 remediation — replaces the group-level
@@ -2135,12 +2149,14 @@ def _gates(
                 )
             elif acute and g.max_intensity == "high":
                 g.max_intensity = "moderate"
+                g.caps.append("soreness_subjective_cap")
                 reasons.append(
                     f"{grp.title()} acute soreness ({', '.join(acute)}), subjective only — "
                     "cap MODERATE, not forbidden"
                 )
             elif len(moderate) >= 2 and g.max_intensity == "high":
                 g.max_intensity = "moderate"
+                g.caps.append("soreness_moderate_cap")
                 reasons.append(
                     f"{grp.title()} moderate soreness in {len(moderate)} muscles — cap MODERATE"
                 )
@@ -2185,6 +2201,7 @@ def _gates(
     # Travel — keep it moderate at most.
     if chk.travel_flag and g.max_intensity == "high":
         g.max_intensity = "moderate"
+        g.caps.append("travel_cap")
         reasons.append("Travel day — cap intensity MODERATE")
 
     # β-blocker dosing — shift HR zones, scale kcal.
@@ -2567,6 +2584,7 @@ def compute_daily_state(conn, planning_date: date | None = None) -> dict[str, An
     )
     if recovery_missing and gates.max_intensity == "high":
         gates.max_intensity = "moderate"
+        gates.caps.append("recovery_missing_cap")
         gates.reasons.insert(
             0,
             "Recovery data unavailable — cap intensity MODERATE until recovery is verified manually",

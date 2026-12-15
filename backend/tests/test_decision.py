@@ -252,3 +252,15 @@ def test_a_verified_source_opens_the_gate_and_a_withdrawn_one_closes_it(monkeypa
         assert (unknown in rec["unknowns"]) is (unknown is not None)
         ids = next(r for r in rec["rules"] if r["code"] == "hold_benchmark")["source_ids"]
         assert (src.id in ids) is (status != "withdrawn")
+
+
+def test_record_names_the_gate_caps_that_fired_and_ignores_unknown_ones() -> None:
+    rec = _rec(gates={"max_intensity": "low", "caps": ["hrv_red_cap", "not_a_cap"]})
+    caps = [f for f in rec["facts"] if f["key"] == "gate_cap"]
+    assert [f["value"] for f in caps] == ["hrv_red_cap"]
+    gate = next(r for r in rec["reasons"] if r["code"] == "gate_limit")
+    assert set(f["id"] for f in caps) <= set(gate["fact_ids"])
+    cited = {r["code"] for r in rec["rules"]}
+    assert "hrv_red_cap" in cited and "gate_limit" in cited
+    assert "not_a_cap" not in cited
+    assert "gate_cap" not in {f["key"] for f in _rec()["facts"]}

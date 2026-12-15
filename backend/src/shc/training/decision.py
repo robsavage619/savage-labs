@@ -75,6 +75,9 @@ def _facts(
     intensity = gates.get("max_intensity")
     if intensity and intensity != "high":
         add("gate", "max_intensity", intensity, "daily_state_gates")
+    for cap in gates.get("caps") or []:
+        if cap in registry.CAP_RULES:
+            add("gate", "gate_cap", cap, "daily_state_gates")
     if benchmark and opener and benchmark == opener:
         add("benchmark", "benchmark_first", benchmark, "weekly_prescription")
     for slug in trials:
@@ -82,6 +85,10 @@ def _facts(
     if owed_regions:
         add("volume", "owed_regions", owed_regions, "weekly_prescription")
     return facts
+
+
+def _caps(facts: list[dict[str, Any]]) -> list[str]:
+    return [f["value"] for f in facts if f["key"] == "gate_cap"]
 
 
 def _reasons(facts: list[dict[str, Any]], minutes: int) -> list[dict[str, Any]]:
@@ -102,7 +109,8 @@ def _reasons(facts: list[dict[str, Any]], minutes: int) -> list[dict[str, Any]]:
     )
     for code, key in rules:
         if ids(key):
-            out.append({"code": code, "fact_ids": ids(key)})
+            fact_ids = ids(key) + (ids("gate_cap") if code == "gate_limit" else [])
+            out.append({"code": code, "fact_ids": fact_ids})
     if 0 < minutes < registry.TIME_WINDOW_MIN:
         out.append({"code": "time_window", "fact_ids": ids("minutes_available")})
     if by_key.get("phase", [{}])[0].get("value") == "cut":
@@ -171,7 +179,7 @@ def build_record(
         as_of=as_of,
     )
     reasons = _reasons(facts, minutes)
-    applied = registry.applied(reasons)
+    applied = registry.applied(reasons, _caps(facts))
     short = None
     protected: list[str] = []
     optional: list[str] = []
@@ -316,7 +324,7 @@ def adopt_variant(record: dict[str, Any], of_revision: int) -> dict[str, Any]:
         if not names_dropped(f)
     ]
     reasons = _reasons(facts, sv["minutes"])
-    applied = registry.applied(reasons)
+    applied = registry.applied(reasons, _caps(facts))
     new = {
         **record,
         "facts": facts,

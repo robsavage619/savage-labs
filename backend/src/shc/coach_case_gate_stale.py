@@ -34,7 +34,9 @@ def _record(fx: dict[str, Any], side: dict[str, Any], revision: int | None) -> d
         minutes_source=source,
         gates=gates,
         as_of=today.isoformat(),
-        state_fp=dec.fingerprint({k: gates.get(k) for k in sorted(gates) if k != "reasons"}),
+        state_fp=dec.fingerprint(
+            {k: gates.get(k) for k in sorted(gates) if k not in ("reasons", "caps")}
+        ),
         schedule_fp=dec.fingerprint(row),
         revision=revision,
     )

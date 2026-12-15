@@ -147,6 +147,195 @@ RULES: dict[str, Rule] = {
 }
 
 
+CAP_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "whoop_stale_cap",
+            1,
+            "heuristic",
+            "WHOOP recovery older than two days caps intensity at moderate while the HRV, skin-temperature and SpO2 caps cannot see.",
+            "A data-freshness guard; it says nothing about recovery itself.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("stale_days", 2, "none"),),
+        ),
+        Rule(
+            "hrv_red_cap",
+            1,
+            "heuristic",
+            "HRV more than 1.5 standard deviations below baseline caps intensity at low.",
+            "A personal-baseline deviation with no recorded origin for the cutoff.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("hrv_sigma", -1.5, "none"),),
+        ),
+        Rule(
+            "skin_temp_fever_cap",
+            1,
+            "heuristic",
+            "A skin-temperature rise of 2.0 F or more above baseline caps intensity at low and limits the day to easy aerobic work.",
+            "Smaller rises are a note only; the code's own replay found they did not predict sick days.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("fever_delta_f", 2.0, "none"),),
+        ),
+        Rule(
+            "spo2_cap",
+            1,
+            "gate",
+            "Overnight SpO2 below 92% caps intensity at low.",
+            "The code calls 92% a clinical threshold; no source is recorded.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("spo2_pct", 92.0, "none"),),
+        ),
+        Rule(
+            "rr_sentinel_cap",
+            1,
+            "heuristic",
+            "A respiratory-rate rise of 1.0 breath per minute or more, corroborated by another recovery signal, caps intensity at moderate.",
+            "The code cites Bourdillon for the cutoffs; that paper has not been read for this registry. A lone or smaller rise is a note.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(
+                Threshold("cap_bpm", 1.0, "source"),
+                Threshold("note_bpm", 0.5, "source"),
+            ),
+        ),
+        Rule(
+            "sleep_fragmented_cap",
+            1,
+            "heuristic",
+            "Two or more fragmented-sleep markers cap intensity at moderate; one marker is a note.",
+            "Single markers can be off at baseline, so one alone is not acted on. The cycle floor cites Vitale 2019 in the code, unread here.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(
+                Threshold("markers_needed", 2, "convention"),
+                Threshold("cycles_floor", 4.0, "source"),
+                Threshold("disturbances", 12.0, "none"),
+                Threshold("efficiency_pct", 75.0, "none"),
+                Threshold("performance_pct", 60.0, "none"),
+            ),
+        ),
+        Rule(
+            "illness_flag_rest",
+            1,
+            "gate",
+            "A self-reported illness flag makes the day a rest day.",
+            "Self-report: the athlete sets the flag.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+        ),
+        Rule(
+            "resistance_acwr_rest_cap",
+            1,
+            "heuristic",
+            "Resistance ACWR above 2.0 caps intensity at low, never rest.",
+            "A fixed fatigue heuristic (Gabbett bands used as priors), not a validated injury-risk gate; never personalized.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("acwr", 2.0, "convention"),),
+        ),
+        Rule(
+            "resistance_acwr_low_cap",
+            1,
+            "heuristic",
+            "Resistance ACWR above 1.8 caps intensity at low.",
+            "A fixed fatigue heuristic, not a validated injury-risk gate; never personalized.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("acwr", 1.8, "convention"),),
+        ),
+        Rule(
+            "resistance_acwr_moderate_cap",
+            1,
+            "heuristic",
+            "Resistance ACWR above 1.5 caps intensity at moderate.",
+            "A fixed fatigue heuristic, not a validated injury-risk gate; never personalized.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("acwr", 1.5, "convention"),),
+        ),
+        Rule(
+            "readiness_yellow_cap",
+            1,
+            "heuristic",
+            "A yellow readiness tier caps intensity at moderate only when it reflects a real negative deviation.",
+            "The score floor and HRV step are reasoned in a code comment; the tier floors have no recorded origin.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(
+                Threshold("score_floor", 50.0, "convention"),
+                Threshold("hrv_sigma", -1.0, "convention"),
+                Threshold("green_floor", 67.0, "none"),
+                Threshold("yellow_floor", 34.0, "none"),
+            ),
+        ),
+        Rule(
+            "readiness_red_cap",
+            1,
+            "heuristic",
+            "A red readiness tier caps intensity at low.",
+            "The tier floor has no recorded origin.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(Threshold("yellow_floor", 34.0, "none"),),
+        ),
+        Rule(
+            "soreness_subjective_cap",
+            1,
+            "heuristic",
+            "Acute soreness in a muscle group with no objective under-recovery caps intensity at moderate and does not forbid the group.",
+            "Soreness is the weakest recovery signal; the code cites Damas 2016 for that, unread here.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(
+                Threshold("acute_severity", 3, "source"),
+                Threshold("corroborating_hrv_sigma", -1.0, "none"),
+            ),
+        ),
+        Rule(
+            "soreness_moderate_cap",
+            1,
+            "heuristic",
+            "Moderate soreness in two or more muscles of a group caps intensity at moderate.",
+            "Soreness is the weakest recovery signal; the code cites Damas 2016 for the severity bands, unread here.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+            thresholds=(
+                Threshold("moderate_severity", 2, "source"),
+                Threshold("muscles_needed", 2, "convention"),
+            ),
+        ),
+        Rule(
+            "travel_cap",
+            1,
+            "heuristic",
+            "A travel day caps intensity at moderate.",
+            "No origin recorded for the cap.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+        ),
+        Rule(
+            "recovery_missing_cap",
+            1,
+            "heuristic",
+            "No recovery data at all caps intensity at moderate until it is verified manually.",
+            "A missing-data guard; no origin recorded.",
+            "Cap intensity at the level the claim names.",
+            "The cap stands; nothing relaxes it.",
+        ),
+    )
+}
+"""One entry per cap in ``metrics._gates``, cited by a record through its ``gate_cap`` facts.
+
+Kept apart from ``RULES`` because a cap is not a reason code a plan displays. None is
+``population_evidence``: a safety cap must never switch off for want of a verified paper.
+"""
+
+
 def content_hash(rule: Rule) -> str:
     """Short stable hash of the entry's full text; changes whenever any field changes."""
     return hashlib.sha256(json.dumps(asdict(rule), sort_keys=True).encode()).hexdigest()[:16]
@@ -182,11 +371,12 @@ def evidence_unknowns(applied_rules: list[dict[str, Any]]) -> list[str]:
     return [f"evidence_{k}" for k in ("unverified", "withdrawn") if k in status]
 
 
-def applied(reasons: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The registry entries behind a record's reason codes, frozen at their current text."""
+def applied(reasons: list[dict[str, Any]], caps: list[str] | None = None) -> list[dict[str, Any]]:
+    """The registry entries behind a record's reason codes and fired gate caps, frozen as is."""
     out = []
-    for r in reasons:
-        rule = RULES[r["code"]]
+    entries = [RULES[r["code"]] for r in reasons]
+    entries += [CAP_RULES[c] for c in dict.fromkeys(caps or []) if c in CAP_RULES]
+    for rule in entries:
         out.append(
             {
                 "code": rule.code,

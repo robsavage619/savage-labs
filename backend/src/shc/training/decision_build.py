@@ -82,7 +82,9 @@ def for_plan(
         trials=[slug for slug, _ in ts._trial_lifts(conn)],
         unknowns=_unknowns(row),
         plan_status=status,
-        state_fp=fingerprint({k: gates.get(k) for k in sorted(gates) if k != "reasons"}),
+        state_fp=fingerprint(
+            {k: gates.get(k) for k in sorted(gates) if k not in ("reasons", "caps")}
+        ),
         schedule_fp=fingerprint(row),
         previous=prior[1] if prior else None,
         revision=prior[0] + 1 if prior else 1,
@@ -207,6 +209,8 @@ def preplan(
         trials=[slug for slug, _ in ts._trial_lifts(conn)],
         unknowns=_unknowns(row),
         plan_status="eligible" if sched and minutes > 0 else "unavailable",
-        state_fp=fingerprint({k: gates.get(k) for k in sorted(gates) if k != "reasons"}),
+        state_fp=fingerprint(
+            {k: gates.get(k) for k in sorted(gates) if k not in ("reasons", "caps")}
+        ),
         schedule_fp=fingerprint(row),
     )
