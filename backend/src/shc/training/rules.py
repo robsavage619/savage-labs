@@ -1052,6 +1052,66 @@ LANDMARK_RULES: dict[str, Rule] = {
 }
 
 
+MESO_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        Rule(
+            "scoring_e1rm_estimate",
+            1,
+            "heuristic",
+            "A lift's strength is estimated from its logged sets with the Epley formula, reps capped and reps in reserve credited, and a point far from the median is dropped.",
+            "Epley overestimates at higher reps; the cap and the outlier cutoff have no recorded origin. The estimate is a model of strength, not a measurement of it.",
+            "Score the muscle's progress from this estimate.",
+            "The estimate stands; a lift with too few clean points is not scored.",
+            thresholds=(
+                Threshold("epley_rep_cap", 12, "none"),
+                Threshold("max_rir_credit", 3, "none"),
+                Threshold("median_deviation", 0.35, "none"),
+            ),
+        ),
+        Rule(
+            "scoring_trend_bands",
+            1,
+            "heuristic",
+            "A muscle's progress score from 1 to 5 comes from the fitted weekly trend of its lifts' estimated strength, over a window that grows with the history.",
+            "The score names Israetel's 1-5 scale; the band edges and the window lengths are not cited. Three completed weeks are the minimum.",
+            "Score the muscle and let the weekly volume rule read the score.",
+            "The score stands; a muscle with too few weeks is not scored and its volume rule falls back.",
+            thresholds=(
+                Threshold("progressing_pct_per_week", 0.5, "none"),
+                Threshold("regressing_pct_per_week", -0.5, "none"),
+                Threshold("strongly_regressing_pct_per_week", -1.0, "none"),
+                Threshold("min_weeks", 3, "none"),
+            ),
+        ),
+        Rule(
+            "meso_block_length",
+            1,
+            "heuristic",
+            "A training block runs seven accumulation weeks before its deload week.",
+            "Raised from five weeks on 2026-07-28 at Rob's request; no study backs the length.",
+            "Place the session inside the block's week count.",
+            "The length stands; nothing relaxes it.",
+            thresholds=(Threshold("planned_weeks", 7, "convention"),),
+        ),
+        Rule(
+            "meso_rpe_ramp",
+            1,
+            "heuristic",
+            "The target effort band rises week by week across a block and drops in its deload week; the day's recovery gates cap it when lower.",
+            "A reps-in-reserve periodization heuristic with no citation.",
+            "Set the effort band the block's week names.",
+            "The band stands; the day's gate cap always wins when lower.",
+            thresholds=(
+                Threshold("start_band_low", 7.0, "none"),
+                Threshold("end_band_high", 9.5, "none"),
+                Threshold("deload_band", 6.0, "none"),
+            ),
+        ),
+    )
+}
+
+
 def applied(
     reasons: list[dict[str, Any]],
     caps: list[str] | None = None,
@@ -1061,7 +1121,7 @@ def applied(
     out = []
     entries = [RULES[r["code"]] for r in reasons]
     entries += [CAP_RULES[c] for c in dict.fromkeys(caps or []) if c in CAP_RULES]
-    detail = VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES
+    detail = VOLUME_RULES | SELECTION_RULES | LANDMARK_RULES | MESO_RULES
     entries += [detail[c] for c in dict.fromkeys(codes or []) if c in detail]
     for rule in entries:
         out.append(

@@ -60,6 +60,7 @@ def engine_rules(
             "rule": p.rule,
             "modifiers": list(p.modifiers),
             "landmarks": p.landmark_source,
+            "scored": p.scored_weeks > 0,
         }
         for p in rx.muscles
         if p.muscle in muscles and p.rule
@@ -117,6 +118,15 @@ def for_plan(
         trials=[slug for slug, _ in ts._trial_lifts(conn)],
         volume_rules=volume,
         selection_rules=selection,
+        meso=(
+            {
+                "planned_weeks": meso.planned_weeks,
+                "week": meso.week_number,
+                "deload": meso.is_deload_week,
+            }
+            if meso
+            else None
+        ),
         unknowns=_unknowns(row) + missing,
         plan_status=status,
         state_fp=fingerprint(

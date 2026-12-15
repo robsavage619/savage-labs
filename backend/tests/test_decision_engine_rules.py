@@ -35,6 +35,7 @@ def test_codes_land_in_facts_and_in_the_rules_that_fired() -> None:
         | set(rules.VOLUME_RULES)
         | set(rules.SELECTION_RULES)
         | set(rules.LANDMARK_RULES)
+        | set(rules.MESO_RULES)
     )
 
 
@@ -68,12 +69,14 @@ def _rx() -> SimpleNamespace:
             rule="volume_progressing_add",
             modifiers=["volume_rpe_damped"],
             landmark_source="personal",
+            scored_weeks=8,
         ),
         SimpleNamespace(
             muscle="quads",
             rule="volume_in_range_hold",
             modifiers=[],
             landmark_source="population",
+            scored_weeks=0,
         ),
     ]
     menu = {"chest": [{"exercise": "Incline Press", "rule": "select_kept_progressing"}]}
@@ -88,6 +91,7 @@ def test_engine_rules_keeps_only_the_session_muscles_and_menu_lifts(conn, monkey
     assert [v["muscle"] for v in vol] == ["chest"]
     assert vol[0]["modifiers"] == ["volume_rpe_damped"]
     assert vol[0]["landmarks"] == "personal"
+    assert vol[0]["scored"] is True
     assert sel == [{"exercise": "Incline Press", "rule": "select_kept_progressing"}]
     assert missing == []
 
@@ -127,3 +131,17 @@ def test_each_landmark_source_cites_its_own_rule() -> None:
     assert not any(
         c.startswith("landmarks_") for c in {x["code"] for x in _rec(volume_rules=VOL)["rules"]}
     )
+
+
+def test_scoring_rules_cite_only_a_scored_muscle_and_block_rules_only_in_a_block() -> None:
+    scored = [{"muscle": "chest", "rule": "volume_in_range_hold", "modifiers": [], "scored": True}]
+    unscored = [{"muscle": "chest", "rule": "volume_in_range_hold", "modifiers": []}]
+    fired = {x["code"] for x in _rec(volume_rules=scored)["rules"]}
+    assert {"scoring_e1rm_estimate", "scoring_trend_bands"} <= fired
+    assert not {"scoring_e1rm_estimate", "meso_block_length"} & {
+        x["code"] for x in _rec(volume_rules=unscored)["rules"]
+    }
+    block = _rec(meso={"planned_weeks": 7, "week": 3, "deload": False})
+    assert {"meso_block_length", "meso_rpe_ramp"} <= {x["code"] for x in block["rules"]}
+    fact = next(f for f in block["facts"] if f["key"] == "mesocycle_plan")
+    assert (fact["value"], fact["week"], fact["deload"]) == (7, 3, False)

@@ -65,6 +65,7 @@ def _facts(
     volume_rules: list[dict[str, Any]],
     selection_rules: list[dict[str, Any]],
     as_of: str,
+    meso: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     facts: list[dict[str, Any]] = []
 
@@ -97,6 +98,11 @@ def _facts(
     if owed_regions:
         add("volume", "owed_regions", owed_regions, "weekly_prescription")
     for v in volume_rules:
+        extra: dict[str, Any] = {}
+        if v.get("landmarks"):
+            extra["landmarks"] = v["landmarks"]
+        if v.get("scored"):
+            extra["scored"] = True
         add(
             "volume",
             "volume_rule",
@@ -104,10 +110,19 @@ def _facts(
             "weekly_prescription",
             rule=v["rule"],
             modifiers=v["modifiers"],
-            **({"landmarks": v["landmarks"]} if v.get("landmarks") else {}),
+            **extra,
         )
     for sel in selection_rules:
         add("selection", "selection_rule", sel["exercise"], "exercise_menu", rule=sel["rule"])
+    if meso:
+        add(
+            "block",
+            "mesocycle_plan",
+            meso["planned_weeks"],
+            "mesocycle",
+            week=meso["week"],
+            deload=meso["deload"],
+        )
     return facts
 
 
@@ -123,6 +138,10 @@ def _codes(facts: list[dict[str, Any]]) -> list[str]:
             out += [f["rule"], *f.get("modifiers", [])]
         if f.get("landmarks"):
             out.append(f"landmarks_{f['landmarks']}")
+        if f.get("scored"):
+            out += ["scoring_e1rm_estimate", "scoring_trend_bands"]
+        if f["key"] == "mesocycle_plan":
+            out += ["meso_block_length", "meso_rpe_ramp"]
     return out
 
 
@@ -194,6 +213,7 @@ def build_record(
     revision: int | None = None,
     question_id: str | None = None,
     previous: dict[str, Any] | None = None,
+    meso: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compose the compact decision object; everything in it is data, never model output.
 
@@ -216,6 +236,7 @@ def build_record(
         volume_rules=volume_rules or [],
         selection_rules=selection_rules or [],
         as_of=as_of,
+        meso=meso,
     )
     reasons = _reasons(facts, minutes)
     applied = registry.applied(reasons, _caps(facts), _codes(facts))

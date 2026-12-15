@@ -160,6 +160,7 @@ def _registry_view(record: dict[str, Any]) -> list[dict[str, Any]]:
         | registry.VOLUME_RULES
         | registry.SELECTION_RULES
         | registry.LANDMARK_RULES
+        | registry.MESO_RULES
     )
     return [
         {
@@ -286,3 +287,11 @@ def test_the_stored_decision_cites_where_the_landmarks_came_from(replay: Replay)
     record = replay.post(_plan_for(out["context"]), out["plan_date"]).json()["decision"]
     cited = {r["code"] for r in record["rules"]}
     assert cited & {"landmarks_population", "landmarks_personal", "landmarks_personal_floored"}
+
+
+def test_the_stored_decision_cites_the_block_and_the_scoring(replay: Replay) -> None:
+    out = replay.context()
+    record = replay.post(_plan_for(out["context"]), out["plan_date"]).json()["decision"]
+    cited = {r["code"] for r in record["rules"]}
+    mesos = [f for f in record["facts"] if f["key"] == "mesocycle_plan"]
+    assert bool(mesos) == ({"meso_block_length", "meso_rpe_ramp"} <= cited)
