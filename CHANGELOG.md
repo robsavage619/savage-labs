@@ -4,6 +4,30 @@ All notable changes to this project. Dates are commit dates (Pacific time).
 
 ---
 
+## 2026-12-14 to 12-15 (every rule that changes a plan now has a name, and the coach cases stopped failing)
+
+The coach evaluation started the month with twelve cases that all failed on purpose, each one a strict expected failure naming what the engine lacked. This week they pass, and the engine can say which rule produced a decision.
+
+### A registry of the rules behind a plan
+
+Each accepted plan stores the rules it fired: version, content hash and source ids, so a later edit cannot rewrite what an old revision said. The registry now covers the weekly volume decision, the exercise menu, every intensity cap, the volume landmarks, the e1RM scoring and block length, and all 35 planner and midday validators. A 409 now ends with `[rule: validate_set_cap]` or whichever code applies, and the message text is unchanged. A source scan fails if a validator raises without a registered code.
+
+Every threshold records where it came from. Most say "no origin recorded", and that is the point of writing it down. Only the benchmark-first rule is backed by a source whose full text has been read.
+
+### The coach cases
+
+The pure-path expected failures were retired for the cases the database path now covers. A seeded replay drives the real context, plan, validation, save and decision routes on an isolated in-memory database, with a socket guard so it cannot reach Hevy. It covers a fixed, flexible and missing match tomorrow, and rising, falling and flat load history. Five prohibited behaviors each have an injected example that must fail: a missing citation, a swapped outcome, a withdrawn prior, a changed gate, and an invented court intensity. Two gaps showed up and are closed: draft copy could claim an unsourced outcome or a court intensity.
+
+### A blind comparison, and a bug it found
+
+A harness pairs a stored plan with its shortened variant under hidden labels, counts protected work in code, and refuses a grade from a model. Its test caught a leak: the baseline's own text said "use the shorter plan", which named it. It also exposed that an accepted 30-minute variant was stored with the full session's 75-minute estimate. That is fixed. The comparison covers one pair and one reviewer, so it checks the harness and shows nothing general about the variant.
+
+### Still open
+
+Ranking keys, session design and order, and load mechanics are not in the registry. The weekly scheduler stays in shadow until it has 14 days and six eligible sessions.
+
+---
+
 ## 2026-09-19 (one movement identity: 27% of my training history was logged twice)
 
 I asked whether the exercise-recognition layer still needed work, expecting a naming cleanup. What I found was that the same physical session existed twice in the database, same day, same reps, same weight to five decimals, under two different names:

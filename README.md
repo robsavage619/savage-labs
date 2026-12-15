@@ -209,8 +209,8 @@ Exercise selection ranked and rotated correctly, then emitted a name the logging
 | `validate_plan()` | Schema plus deterministic gates. Rejects; never adjusts |
 | Reconciliation | Recomputes from raw rows instead of re-running the code it audits |
 | Migrations | 140, with view and data-integrity tests on the ones that change semantics |
-| Suite | 1,950 tests, 27.6k test lines against 55k lines of backend source |
-| Coach evaluation | Twelve recorded cases run through the live engine code. All twelve still fail against it, each a strict expected failure that names what is missing, so a fix shows up as a flip, not silence |
+| Suite | 2,209 tests, 30.3k test lines against 57.5k lines of backend source |
+| Coach evaluation | Twelve recorded cases run through the live engine code, plus a seeded replay of the real context, plan, validation and decision routes on an isolated database. Five prohibited behaviors each have an injected example that must fail, and every planner and midday validator is named in the rule registry |
 | Self-evaluation | Calibration and predictive validity, measured and published |
 | Research machinery | Planted-effect tests: the spec runner must recover a synthetic effect inside its interval, noise must never read as supported, and no estimate may see data after its own date |
 
@@ -224,7 +224,7 @@ The honest state of the system. Full list in [evaluation.md](docs/evaluation.md)
 - **HRV is confounded** by personal factors and still carries 0.40 of the readiness composite.
 - **Two e1RM sources disagree** for the same lift, cause not yet understood.
 - **The newest layers have almost no live data.** Plan revisions, availability, coach questions and execution classes only started recording this month, so their output is untested on real weeks. Their tests use synthetic cases.
-- **The coach evaluation fails against the real engine.** All twelve cases disagree with it: some expect outputs the engine never produces, and some need database inputs a pure check cannot compute. The harness also cannot judge what the model-written plan says.
+- **The coach evaluation checks the engine, not the model.** The twelve cases pass against the live code, but the harness cannot judge what the model-written plan says. The blind plan comparison covers one pair and one reviewer, and several rule groups (ranking keys, session design and order, load mechanics) are not yet in the rule registry.
 - **The deload trigger is not personalized** and can return population defaults that look like fitted values.
 
 ---
