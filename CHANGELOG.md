@@ -28,6 +28,103 @@ Ranking keys, session design and order, and load mechanics are not in the regist
 
 ---
 
+## 2026-12-01 to 12-13 (a coach that remembers the plan, a bigger Lab, and a phone button)
+
+### The coach
+
+Posted plans are now stored as revisions with the reason each differs from the last, and a shared phase objective and planning date thread through them. The engine keeps a decision record for each plan, previews the sessions a revision changes, and orders the session. A seven-day schedule decision runs in shadow mode. It writes records and moves nothing.
+
+After a Hevy sync the engine derives execution features: per-lift sets done against the plan, with context labels only where stored data can verify them. A coach question goes out at most once a day, and the optional pre-lift question and a 30-minute variant are opt-in. Push delivery, decision deltas and feedback are recorded. An offline evaluation harness with a rubric and release checks came in the same stretch, and on 12-13 its cases began running through live engine code, with each disagreement recorded as a strict expected failure.
+
+### Validator and engine fixes
+
+- A plan over the 16 working sets Rob actually finishes is rejected, and each one-arm set counts in full toward that cap.
+- The e1RM ceiling check now inverts the formula correctly. Rest labels, warmups, hinge detection and non-finite values were closed in the same pass.
+- A block that refits landmarks keeps the maintenance dose.
+- Quads' weekly direct sets went to the shoulders (training goal change of 12-03).
+- One flag that excludes a set from e1RM no longer blanks the weekly rollup.
+- Apple gait speed, length and distance are stored in SI, and mislabeled rows were repaired.
+- Hevy rep ranges are pushed as `rep_range`, and templates page at 100.
+
+### The Lab
+
+New panels, each behind its own route: a Shadow Coach prediction contest, a weekly schedule preview that prices what a schedule costs, a two-period comparison of one metric, a Research Director with a weekly note, a Scientific Adversary, a pickleball lab, an evidence graph, a weekly conference, a digital twin that compares schedules, and a quarterly journal. A data audit panel and `GET /research/coverage` report eligible sessions, feature coverage by unique date, e1RM freshness and court data. Migrations 0132 to 0135 back four of these. Selflab refuses unknown outcome directions, and an abandoned study cannot re-emit its prior.
+
+### Phone and shell
+
+One button on the phone generates a new plan and daily report on the host. A fixed-load heart-rate test records from the app. A brand pass added the tab monogram, installed shortcuts and shared charts. A liquid-glass tab bar was tried four ways on 12-05 and reverted. A Stride task app was built through five milestones and rendered inside the shell on 12-12, then removed the same day.
+
+---
+
+## 2026-11-22 to 11-27 (the Lab learns to be careful, and Rob Model arrives)
+
+### Research statistics
+
+- Favorable verdicts rest on two planned looks instead of nightly peeking, and a question is supported only by its stated size on days after registration.
+- Newey-West variance replaces the lag-1 design effect.
+- The forecast is scored against the better of zero and shrunk persistence.
+- A study that can never answer is refused at registration. Retrospective questions that cannot confirm in time are retired.
+- The hard-coded Lab catalogue, the strength forecast target and the belief-learned indicator were removed.
+
+### The left-against-right biceps experiment
+
+A tape form for each arm, per-session arm assignment, adherence read from the Hevy session note, a placebo-replay gate and one study per lift. A single-arm curl counts as half a bilateral set, and the left-right gap uses one e1RM basis for both arms. Abduction no longer counts as direct glute work.
+
+### New registries and lanes
+
+- Rob Model: a parameter registry read from what the engine fits, updated only by planned-look experiments or held-out fits.
+- A health marker registry with cited targets, trends and a next re-test date, plus a weekly re-test reminder and a body weight marker with a 90% trend range.
+- Three Lab lanes with an approved queue, one study per lane and a lane board, and a profile tab showing what the Lab knows. A ridge prediction layer is scored with rolling origin and ablation.
+- Hevy notes tag sick, no-wraps and pain sets, which stay out of e1RM.
+- Reconciliation runs nightly and alerts the phone on a failure.
+
+---
+
+## 2026-11-11 to 11-17 (the app moves to the iMac)
+
+### Hosting
+
+On 11-11 SHC moved to an always-on Mac, reachable as a home-screen app over the tailnet. The laptop's `:8000` tunnels to it, and `dev-restart.sh` refuses to run locally so the data cannot fork. The host trusts the tailnet identity header, not the client address. `deploy/imac.sh` ships the committed revision.
+
+### DUPR
+
+A two-factor login handled inside the app: submit the emailed code, never store the challenge token, renew from a refresh token, and never let a good code trigger another password login.
+
+### Product
+
+- A bottom tab bar on phones, a per-source freshness chip with a refresh button, and one chip for failed queries.
+- Places found from OwnTracks, with stress read against them. A recovery verdict, stress day strip and weekly card judged against Rob's own noise floor.
+- A cut phase: it caps volume at MAV, retargets the planner goal, measures weight-loss rate and cardio, and flags a falling step count. `GET/POST /training/phase` sets build or cut.
+- Weekly VO2 max comes from WHOOP's private trends endpoint. Tape progress charts per site.
+- Progress photos and a 3D body fit were built and removed within two days (11-13 to 11-14).
+- The LDL-C equation is identified per draw instead of assuming Friedewald.
+- A joint-pain prompt follows each lifting session. A sub-fever skin temperature is a note, not an illness cap.
+- 11-17: a devil's advocate agent challenges decisive Lab results blind, with its objections committed first.
+
+---
+
+## 2026-11-01 to 11-10 (the overhaul)
+
+### Engine
+
+Plans are made to Rob's weekly direct-set budget. Session design is enforced, not only weekly volume: fixed anchor reps, distinct A and B anchors, and a split chosen from real training frequency. Layoff re-entry closes the feedback loop. Hinge days now read as lower and rest the legs 48 hours. A monthly scorecard and several load and validator gaps landed 11-01, along with fixes for LAN exposure and data-loss paths and for overstated quality labels.
+
+### The Lab becomes a research team
+
+Feature store, specs, beliefs and a notebook. Trials are sized by power and corrected for day-to-day carryover. A forecaster is scored on mornings it never saw. An analyst and methodologist review blind, specialists study the subject's goals, and trials run hands-free. HRV links are no longer reported from a handful of days.
+
+### Frontend
+
+Today, Training, Recovery, Lab and Body were each prototyped at a `-next` route, then replaced the old page on 11-09 and 11-10 on one visual kit: a morning brief for Today and a ledger of change for Body. Apple Health now arrives as a daily Shortcut export through an iCloud inbox.
+
+---
+
+## 2026-09-20 to 10-16 (smaller engine fixes)
+
+Gym equipment the gym lacks is excluded from menus and plans. Pre-switch Seated Dumbbell Curl logs read as combined totals. Volume ramps week over week, capacity is measured on normal weeks, and direct work is its own number. Fixed-path and single-joint lifts get a last-set rep-out late in a block. Untrained muscles stay out of the deload regression count. Routine-status and plain-text context endpoints serve the unattended coach routine, and a Hevy warmup flag refreshes on upsert, so a source-side correction unquarantines the set.
+
+---
+
 ## 2026-09-19 (one movement identity: 27% of my training history was logged twice)
 
 I asked whether the exercise-recognition layer still needed work, expecting a naming cleanup. What I found was that the same physical session existed twice in the database, same day, same reps, same weight to five decimals, under two different names:

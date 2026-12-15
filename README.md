@@ -16,7 +16,7 @@ fused every morning into one decision: train or not, how hard, and on what.
 [![DuckDB](https://img.shields.io/badge/DuckDB-090b17?style=flat-square&logo=duckdb&logoColor=e7be57&labelColor=090b17&color=e7be57)](https://duckdb.org/)
 [![Next.js](https://img.shields.io/badge/Next.js_16-090b17?style=flat-square&logo=next.js&logoColor=eef0fb&labelColor=090b17&color=eef0fb)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React_19-090b17?style=flat-square&logo=react&logoColor=5feaff&labelColor=090b17&color=5feaff)](https://react.dev/)
-[![Tests](https://img.shields.io/badge/tests-1%2C950-090b17?style=flat-square&labelColor=090b17&color=5fd39a)](backend/tests)
+[![Tests](https://img.shields.io/badge/tests-2%2C211-090b17?style=flat-square&labelColor=090b17&color=5fd39a)](backend/tests)
 [![License](https://img.shields.io/badge/License-MIT-090b17?style=flat-square&labelColor=090b17&color=abb3d1)](LICENSE)
 
 **[Methods](#methods)** &nbsp;·&nbsp; **[Architecture](#architecture)** &nbsp;·&nbsp; **[Field notes](#field-notes)** &nbsp;·&nbsp; **[Evaluation](#how-it-is-verified)** &nbsp;·&nbsp; **[Limitations](#what-it-cannot-do-yet)** &nbsp;·&nbsp; **[Docs](#documentation)**
@@ -54,7 +54,7 @@ fused every morning into one decision: train or not, how hard, and on what.
 </tr>
 </table>
 
-<img src="images/diagrams/numbers.svg" width="100%" alt="1,950 tests, 27 engine invariants, 140 migrations, 225 endpoints, 55k lines of backend" />
+<img src="images/diagrams/numbers.svg" width="100%" alt="2,211 tests, 27 engine invariants, 140 migrations, 225 endpoints, 57k lines of backend" />
 
 ---
 
@@ -209,7 +209,7 @@ Exercise selection ranked and rotated correctly, then emitted a name the logging
 | `validate_plan()` | Schema plus deterministic gates. Rejects; never adjusts |
 | Reconciliation | Recomputes from raw rows instead of re-running the code it audits |
 | Migrations | 140, with view and data-integrity tests on the ones that change semantics |
-| Suite | 2,209 tests, 30.3k test lines against 57.5k lines of backend source |
+| Suite | 2,211 tests, 30.3k test lines against 57.5k lines of backend source |
 | Coach evaluation | Twelve recorded cases run through the live engine code, plus a seeded replay of the real context, plan, validation and decision routes on an isolated database. Five prohibited behaviors each have an injected example that must fail, and every planner and midday validator is named in the rule registry |
 | Self-evaluation | Calibration and predictive validity, measured and published |
 | Research machinery | Planted-effect tests: the spec runner must recover a synthetic effect inside its interval, noise must never read as supported, and no estimate may see data after its own date |
