@@ -4017,7 +4017,9 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
             log.exception("decision record failed for %s", plan_date)
             decision_error = f"{type(exc).__name__}: {exc}"
     except GateViolation as exc:
-        raise HTTPException(status_code=409, detail=f"Auto-regulation gate: {exc}") from exc
+        raise HTTPException(
+            status_code=409, detail=f"Auto-regulation gate: {exc}{_rule_tag(exc)}"
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
@@ -4405,6 +4407,12 @@ def _resnap_within_asked(conn: Any, plan: dict) -> list[str]:
     return changed
 
 
+def _rule_tag(exc: Exception) -> str:
+    """The registry rule that rejected a plan, appended to the refusal text."""
+    code = getattr(exc, "code", "")
+    return f" [rule: {code}]" if code else ""
+
+
 def _final_plan_refusal(exc: Exception, snapped: list) -> HTTPException:
     """409/422 for a plan that passed as proposed but fails as it would be delivered."""
     moved = ", ".join(f"{s.exercise} {s.original_lbs:g}->{s.weight_lbs:g}" for s in snapped)
@@ -4414,6 +4422,7 @@ def _final_plan_refusal(exc: Exception, snapped: list) -> HTTPException:
         detail=(
             f"Final plan failed validation after loadable snap and rep-outs: {exc}"
             + (f" (snapped: {moved})" if moved else "")
+            + _rule_tag(exc)
         ),
     )
 
@@ -5707,26 +5716,26 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
     kinds = {a.kind for a in body.activities}
     active = bool(kinds - {"recovery"})
     if order[body.intensity] > order[gates["max_intensity"]]:
-        raise GateViolation("Midday intensity exceeds today's DailyState gate")
+        raise GateViolation("Midday intensity exceeds today's DailyState gate", code="midday_intensity_gate")
     if active and (body.intensity == "passive" or gates["max_intensity"] == "rest"):
-        raise GateViolation("Active exercise cannot be prescribed as passive recovery")
+        raise GateViolation("Active exercise cannot be prescribed as passive recovery", code="midday_active_as_passive")
     if kinds & {"strength", "cardio"} and body.session_type == "recovery":
-        raise GateViolation("Training activities require workout or mixed session_type")
+        raise GateViolation("Training activities require workout or mixed session_type", code="midday_session_type")
     if gates["deload_required"] and ("strength" in kinds or order[body.intensity] > 1):
-        raise GateViolation("Midday deload sessions must be low intensity without extra lifting")
+        raise GateViolation("Midday deload sessions must be low intensity without extra lifting", code="midday_deload")
     acwr = state["training_load"].get("acwr")
     if acwr is not None and acwr > 1.5 and (active or body.intensity != "passive"):
-        raise GateViolation("ACWR > 1.5: midday must be passive recovery")
+        raise GateViolation("ACWR > 1.5: midday must be passive recovery", code="midday_acwr_passive")
     if acwr is not None and acwr > 1.3 and ("strength" in kinds or order[body.intensity] > 1):
-        raise GateViolation("ACWR > 1.3: midday must be low intensity without lifting")
+        raise GateViolation("ACWR > 1.3: midday must be low intensity without lifting", code="midday_acwr_no_lift")
     if "cardio" in kinds and (
         "legs" in gates.get("forbid_muscle_groups", [])
         or set(gates.get("forbid_muscles", [])) & {"quads", "hamstrings", "glutes", "calves"}
     ):
-        raise GateViolation("Lower-body recovery gate blocks midday cardio")
+        raise GateViolation("Lower-body recovery gate blocks midday cardio", code="midday_lower_body_gate")
     clinical_cap, clinical_reason = _clinical_volume_cap(conn)
     if (clinical_cap == 0 and active) or (clinical_cap is not None and body.intensity == "high"):
-        raise GateViolation(f"Midday clinical restriction: {clinical_reason}")
+        raise GateViolation(f"Midday clinical restriction: {clinical_reason}", code="midday_clinical")
     if "strength" not in kinds:
         if body.strength_plan is not None:
             raise ValueError("strength_plan requires a strength activity")
@@ -5739,9 +5748,9 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
         "WHERE w.started_at::DATE = current_date AND NOT ws.is_warmup"
     ).fetchall()
     if any(row[1] for row in recent):
-        raise GateViolation("Allow at least four hours between lifting sessions")
+        raise GateViolation("Allow at least four hours between lifting sessions", code="midday_spacing")
     if acwr is None or acwr > 1.3 or state["readiness"]["tier"] != "green":
-        raise GateViolation("Midday lifting requires verified green readiness and ACWR ≤ 1.3")
+        raise GateViolation("Midday lifting requires verified green readiness and ACWR ≤ 1.3", code="midday_readiness_acwr")
     plan = body.strength_plan
     morning_groups = {_mg(row[0]) for row in recent}
     if any(
@@ -5749,12 +5758,12 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
         for block in plan.get("blocks", [])
         for ex in block.get("exercises", [])
     ):
-        raise GateViolation("Midday lifting must target different groups from today's earlier lift")
+        raise GateViolation("Midday lifting must target different groups from today's earlier lift", code="midday_different_groups")
     if plan.get("recommendation", {}).get("intensity") != body.intensity:
         raise ValueError("strength_plan intensity must match the midday session")
     sets = sum(ex.get("sets", 0) for b in plan.get("blocks", []) for ex in b.get("exercises", []))
     if sets > 10:
-        raise GateViolation("Midday lifting is capped at 10 working sets")
+        raise GateViolation("Midday lifting is capped at 10 working sets", code="midday_set_cap")
     validate_plan(
         plan,
         state=state,
@@ -5803,7 +5812,7 @@ async def submit_midday_session(body: MiddaySessionSubmission) -> dict:
         try:
             _validate_midday(body, compute_daily_state(conn), conn)
         except GateViolation as exc:
-            raise HTTPException(409, str(exc)) from exc
+            raise HTTPException(409, f"{exc}{_rule_tag(exc)}") from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         conn.execute(

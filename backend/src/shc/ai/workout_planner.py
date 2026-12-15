@@ -1422,7 +1422,14 @@ BAD:  "Legs are the least urgent gap (quads 7/12, glutes 9/11) and the
 
 
 class GateViolation(ValueError):
-    """Raised when a plan violates a hard auto-regulation gate."""
+    """Raised when a plan violates a hard auto-regulation gate.
+
+    ``code`` names the registry rule (``rules.VALIDATOR_RULES``) that rejected the plan.
+    """
+
+    def __init__(self, message: str, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 # Session-budget ceilings (#17). The set cap is mesocycle.SESSION_SET_TARGET, the
@@ -2294,7 +2301,8 @@ def validate_plan(
                     f"Exercise(s) {unwritable} are not in the Hevy catalog — Rob cannot "
                     "log them, so they would be invisible to e1RM, plateau detection and "
                     "volume crediting. Use a name exactly as it appears in AVAILABLE HEVY "
-                    "EXERCISES."
+                    "EXERCISES.",
+                    code="validate_hevy_catalog",
                 )
 
     # ── #25: every exercise must be one Rob's gym can actually run ────────────
@@ -2317,7 +2325,8 @@ def validate_plan(
             detail = "; ".join(f"{n} ({absent[n]})" if absent[n] else n for n in named)
             raise GateViolation(
                 f"Exercise(s) not available at Rob's gym: {detail}. Pick a movement "
-                "from THIS WEEK'S PRESCRIPTION menu instead (see equipment_unavailable)."
+                "from THIS WEEK'S PRESCRIPTION menu instead (see equipment_unavailable).",
+                code="validate_equipment_available",
             )
 
     # ── #26: no dumbbell or cable load past what one hand can hold ────────────
@@ -2332,7 +2341,8 @@ def validate_plan(
             ):
                 raise GateViolation(
                     f"{ex['name']!r} at {w_lbs} lb per hand is over Rob's {MAX_PER_HAND_LB:g} lb "
-                    "one-hand maximum. Prescribe the weight in one hand."
+                    "one-hand maximum. Prescribe the weight in one hand.",
+                    code="validate_per_hand_max",
                 )
 
     # A 'rest' label exempts a plan from target_rpe, #23 and #26, so the label
@@ -2348,7 +2358,8 @@ def validate_plan(
                     raise GateViolation(
                         f"{ex['name']!r} is loaded or hard work in a plan labelled 'rest'. "
                         "A rest plan carries no load and no RPE "
-                        f"{_STIMULATING_RPE:g}+ effort; label the plan's real intensity."
+                        f"{_STIMULATING_RPE:g}+ effort; label the plan's real intensity.",
+                        code="validate_rest_label",
                     )
 
     # ── Session budget (#17): working-set cap + ~1h duration ──────────────────
@@ -2362,7 +2373,8 @@ def validate_plan(
         raise GateViolation(
             f"Plan prescribes {working_sets} working sets, over the "
             f"{SESSION_SET_TARGET}-set cap (the sets he finishes; a one-arm set "
-            "counts in full). Cut maintenance work first; keep the emphasis lifts."
+            "counts in full). Cut maintenance work first; keep the emphasis lifts.",
+            code="validate_set_cap",
         )
     est_min = rec.get("estimated_duration_min")
     if est_min is not None and not _is_number(est_min):
@@ -2370,7 +2382,8 @@ def validate_plan(
     if est_min is not None and est_min > MAX_SESSION_MIN:
         raise GateViolation(
             f"estimated_duration_min={est_min} exceeds the "
-            f"{MAX_SESSION_MIN}-min session window (~1h). Cut blocks or sets."
+            f"{MAX_SESSION_MIN}-min session window (~1h). Cut blocks or sets.",
+            code="validate_duration_cap",
         )
 
     # Auto-regulation gate enforcement.
@@ -2393,7 +2406,8 @@ def validate_plan(
             raise GateViolation(
                 f"Plan intensity {rec['intensity']!r} exceeds gate {max_allowed!r}"
                 + (f" (override to {effective_max!r} insufficient)" if override_reason else "")
-                + f". Reasons: {'; '.join(gates.get('reasons', [])) or 'see DailyState.gates'}"
+                + f". Reasons: {'; '.join(gates.get('reasons', [])) or 'see DailyState.gates'}",
+                code="validate_intensity_gate",
             )
 
         # A session-level target_rpe is required on every non-rest, non-deload
@@ -2452,7 +2466,8 @@ def validate_plan(
                     if g in forbid and g not in overridden:
                         raise GateViolation(
                             f"Exercise {name!r} targets {g}, which is "
-                            f"forbidden today (gate: {sorted(forbid)})."
+                            f"forbidden today (gate: {sorted(forbid)}).",
+                            code="validate_forbidden_group",
                         )
                     if forbid_muscles and conn is not None:
                         hit = (
@@ -2463,14 +2478,16 @@ def validate_plan(
                                 f"Exercise {name!r} directly targets "
                                 f"{sorted(hit)}, which "
                                 f"{'is' if len(hit) == 1 else 'are'} rest-gated today: "
-                                f"{'; '.join(gates.get('reasons', [])) or 'see DailyState.gates'}"
+                                f"{'; '.join(gates.get('reasons', [])) or 'see DailyState.gates'}",
+                                code="validate_rest_gated_muscle",
                             )
                     if hinge_blocked and _is_hinge(name):
                         raise GateViolation(
                             f"Exercise {name!r} is a hip-hinge pattern, forbidden "
                             "today because the posterior chain is rest-gated (pull group "
                             "or hamstrings/glutes/lower_back individually) — hip hinges "
-                            "(deadlift / RDL / good morning / hip thrust) stay blocked."
+                            "(deadlift / RDL / good morning / hip thrust) stay blocked.",
+                            code="validate_hinge_gate",
                         )
         # Applies with or without a load, so a null weight can't dodge the day's cap.
         day_rpe_cap = rpe_cap_for(gates)
@@ -2480,7 +2497,8 @@ def validate_plan(
                 if rpe_t is not None and rpe_t > day_rpe_cap:
                     raise GateViolation(
                         f"{ex['name']!r} targets RPE {rpe_t}, above today's effort cap of "
-                        f"RPE {day_rpe_cap}."
+                        f"RPE {day_rpe_cap}.",
+                        code="validate_rpe_cap",
                     )
                 # Possible illness: easy aerobic work only, unless Rob confirms otherwise.
                 if gates.get("z2_only") and not override_reason:
@@ -2488,7 +2506,8 @@ def validate_plan(
                         raise GateViolation(
                             f"{ex['name']!r} is loaded or hard, but today's signals allow Z2 only "
                             "(possible illness). Prescribe easy aerobic work, or pass "
-                            "override_reason if Rob confirmed he is well."
+                            "override_reason if Rob confirmed he is well.",
+                            code="validate_z2_only",
                         )
         if gates.get("deload_required"):
             # Deload weeks must use moderate-or-lower intensity AND target_rpe <= the deload cap.
@@ -2509,7 +2528,8 @@ def validate_plan(
             if order.index(rec["intensity"]) > order.index("moderate") or target_rpe > 7:
                 raise GateViolation(
                     f"Deload required ({gates.get('deload_reason')}) but plan is "
-                    f"{rec['intensity']} @ RPE {target_rpe} — must be ≤moderate @ RPE ≤7 (each exercise ≤{_DELOAD_RPE_CAP:g})."
+                    f"{rec['intensity']} @ RPE {target_rpe} — must be ≤moderate @ RPE ≤7 (each exercise ≤{_DELOAD_RPE_CAP:g}).",
+                    code="validate_deload",
                 )
 
         # Per-exercise load ceiling: prescribed e1RM demand must not exceed
@@ -2571,7 +2591,8 @@ def validate_plan(
                             f"effort ceiling: at RPE {rpe_cap_for(gates)} (today's "
                             f"{gates.get('max_intensity')} cap) {reps} reps implies at most "
                             f"~{ceil_lbs}lb. Drop the weight or cut the reps — this is a "
-                            "harder set than today allows."
+                            "harder set than today allows.",
+                            code="validate_effort_ceiling",
                         )
 
         # Load–RPE coherence (2026-07-23 remediation): the ceiling check above
@@ -2674,7 +2695,8 @@ def validate_plan(
                             f"(>{_COHERENCE_TOLERANCE_RPE} RPE off). For a real RPE {rpe_t} "
                             f"at {reps} reps use ~{implied_lb:g}lb, "
                             f"or raise the reps, or relabel rpe_target to "
-                            f"{implied_rpe:.1f}."
+                            f"{implied_rpe:.1f}.",
+                            code="validate_rpe_coherence",
                         )
 
         # ── Data-backed checks (#18, #21, #22) — require a live connection ────
@@ -2690,19 +2712,22 @@ def validate_plan(
                     if rec.get("intensity") != "rest":
                         raise GateViolation(
                             f"Clinical contraindication: {cap_reason}. Plan intensity "
-                            f"{rec.get('intensity')!r} is not permitted — prescribe rest/recovery only."
+                            f"{rec.get('intensity')!r} is not permitted — prescribe rest/recovery only.",
+                            code="validate_clinical_absolute",
                         )
                 else:
                     # Relative contraindication: reduced volume, no high intensity.
                     if rec.get("intensity") == "high":
                         raise GateViolation(
                             f"Clinical relative contraindication: {cap_reason}. "
-                            "High-intensity work is not permitted today."
+                            "High-intensity work is not permitted today.",
+                            code="validate_clinical_no_high",
                         )
                     if cap_sets is not None and _count_working_sets(plan) > cap_sets:
                         raise GateViolation(
                             f"Clinical relative contraindication: {cap_reason}. Plan has "
-                            f"{_count_working_sets(plan)} working sets, over the cap of {cap_sets}."
+                            f"{_count_working_sets(plan)} working sets, over the cap of {cap_sets}.",
+                            code="validate_clinical_set_cap",
                         )
 
             # Sports-science rep-range adherence: for a curated exercise, the
@@ -2753,7 +2778,8 @@ def validate_plan(
                         raise GateViolation(
                             f"{ex.get('name')!r} prescribed {reps} reps, outside its "
                             f"evidence-based {lo}–{hi} window ({direction}). Match the rep "
-                            "range the exercise is selected for, or pick a better-fit movement."
+                            "range the exercise is selected for, or pick a better-fit movement.",
+                            code="validate_rep_window",
                         )
 
             # #18 + #22 reuse the weekly engine prescription.
@@ -2805,7 +2831,8 @@ def validate_plan(
                             f"Planned {effective_got:.1f} DIRECT sets for {m.muscle} exceeds the "
                             f"engine's {m.action.upper()} target of {m.target_sets} "
                             f"(reason: {m.reason}). The weekly volume was held/dampened — "
-                            "do not inflate it in a single session."
+                            "do not inflate it in a single session.",
+                            code="validate_muscle_target_cap",
                         )
 
                 # #18: validate the session against the engine's recommended split.
@@ -2836,7 +2863,8 @@ def validate_plan(
                             "recommended split did not program "
                             f"{'them' if len(off_split) > 1 else 'it'} this week "
                             f"(split covers: {sorted(allowed_muscles)}). Build the session "
-                            "from the prescribed split."
+                            "from the prescribed split.",
+                            code="validate_off_split",
                         )
 
                 # #23: the LOWER bound — #22's symmetric partner. Every other
@@ -2904,7 +2932,8 @@ def validate_plan(
                             f"but gives {m.muscle} ZERO. A stated priority is not "
                             "skippable by omission: program at least one direct set, or "
                             "pass an explicit override_reason to record the decision to "
-                            "skip it."
+                            "skip it.",
+                            code="validate_emphasis_absence",
                         )
 
     # #26: session design. The weekly engine sets the dose; this sets the session.
@@ -2923,7 +2952,7 @@ def validate_plan(
         if sched is not None:
             problem = check_session(conn, plan, sched, _rep_bounds, override_reason)
             if problem:
-                raise GateViolation(problem)
+                raise GateViolation(problem, code="validate_session_design")
     return True
 
 

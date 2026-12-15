@@ -676,10 +676,304 @@ SELECTION_RULES: dict[str, Rule] = {
         ),
     )
 }
-"""One entry per rank reason on an exercise-menu pick (``autoregulation.evidence_menu``).
+"""One entry per rank reason on an exercise-menu pick (``autoregulation.evidence_menu``)."""
 
-Each pick carries its code in ``rule``. The planner's validators (about 35 ``GateViolation`` sites with
-free-text messages) are not registered: they reject plans and leave no record to attach a code to.
+_STANDS = "The rejection stands; the plan is refused and nothing is stored."
+_OVERRIDE = "The rejection stands unless the named override is supplied; the override is audited."
+
+
+def _v(
+    code: str,
+    basis: Basis,
+    claim: str,
+    applicability: str,
+    action: str,
+    *thresholds: Threshold,
+    fallback: str = _STANDS,
+) -> Rule:
+    return Rule(code, 1, basis, claim, applicability, action, fallback, thresholds=thresholds)
+
+
+_conv = "convention"
+VALIDATOR_RULES: dict[str, Rule] = {
+    r.code: r
+    for r in (
+        _v(
+            "validate_hevy_catalog",
+            "gate",
+            "A plan may only name exercises that exist in Rob's Hevy catalog, so every set can be logged and read by e1RM, plateau and volume signals.",
+            "A data-integrity guard; it says nothing about the exercise's merit.",
+            "Refuse a plan naming an exercise outside the catalog.",
+        ),
+        _v(
+            "validate_equipment_available",
+            "gate",
+            "A plan may not name equipment recorded as unavailable at Rob's gym.",
+            "Driven by the equipment_unavailable table; a missing row means the machine is assumed present.",
+            "Refuse a plan naming an unavailable movement.",
+        ),
+        _v(
+            "validate_per_hand_max",
+            "gate",
+            "A dumbbell or cable load above what one hand can hold is a logging error, not a prescription.",
+            "Applies to per-hand lifts only; bilateral lifts are exempt.",
+            "Refuse a per-hand weight over the maximum.",
+            Threshold("max_per_hand_lb", 105.0, _conv),
+        ),
+        _v(
+            "validate_rest_label",
+            "gate",
+            "A plan labelled rest carries no load and no stimulating effort, so the label cannot hide a real session.",
+            "Exempts rest plans from the RPE and ceiling checks, so the label must be earned.",
+            "Refuse a rest plan with a load or an effort at or above the stimulating RPE.",
+            Threshold("stimulating_rpe", 6.0, "none"),
+        ),
+        _v(
+            "validate_set_cap",
+            "heuristic",
+            "A session is capped at the working sets Rob finishes; prose-only limits ran 20 sets against a 16 target.",
+            "Counts every working set, a one-arm set in full, warm-ups excluded; applies to rest plans too.",
+            "Refuse a plan over the cap.",
+            Threshold("session_set_target", 16, "none"),
+        ),
+        _v(
+            "validate_duration_cap",
+            "heuristic",
+            "A session longer than the window is over-prescribed.",
+            "Reads the plan's own estimated duration; it does not check the sets add up to it.",
+            "Refuse a plan estimated over the window.",
+            Threshold("max_session_min", 75, _conv),
+        ),
+        _v(
+            "validate_intensity_gate",
+            "gate",
+            "A plan's intensity may not exceed the day's DailyState gate.",
+            "An override_reason raises the ceiling one tier only; the load ceiling stays on the true gate.",
+            "Refuse a plan above the gate, after any one-tier override.",
+            fallback=_OVERRIDE,
+        ),
+        _v(
+            "validate_forbidden_group",
+            "gate",
+            "An exercise in a rest-gated muscle group may not be programmed that day.",
+            "Uses the exercise's mapped group; a group named in override_muscle_groups is exempt.",
+            "Refuse an exercise whose group is gated.",
+            fallback=_OVERRIDE,
+        ),
+        _v(
+            "validate_rest_gated_muscle",
+            "gate",
+            "An exercise whose primary muscle is rest-gated may not be programmed that day.",
+            "Reads primary muscles from exercise_muscle; secondary credit does not trigger it.",
+            "Refuse an exercise that directly trains a gated muscle.",
+            fallback=_OVERRIDE,
+        ),
+        _v(
+            "validate_hinge_gate",
+            "gate",
+            "A hip-hinge pattern is blocked while the posterior chain is rest-gated, whatever the lift is called.",
+            "Classified by movement pattern, so a machine variant is blocked too.",
+            "Refuse a hinge exercise on a gated day.",
+        ),
+        _v(
+            "validate_rpe_cap",
+            "gate",
+            "No exercise may target an effort above the day's cap, with or without a load.",
+            "The cap is derived from the day's intensity gate.",
+            "Refuse an exercise whose target RPE exceeds the cap.",
+        ),
+        _v(
+            "validate_z2_only",
+            "gate",
+            "On a possible-illness day only easy aerobic work is allowed.",
+            "Set by the skin-temperature signal; override_reason lifts it when Rob confirms he is well.",
+            "Refuse a loaded or hard exercise on a Z2-only day.",
+            Threshold("z2_only_max_rpe", 5.0, "none"),
+            fallback=_OVERRIDE,
+        ),
+        _v(
+            "validate_deload",
+            "heuristic",
+            "A required deload week caps the plan at moderate intensity and an RPE ceiling.",
+            "Fires on the e1RM-regression deload flag, which overrides a higher readiness-driven gate.",
+            "Refuse a deload-week plan above moderate or above the RPE ceiling.",
+            Threshold("deload_plan_max_rpe", 7.0, "none"),
+            Threshold("deload_exercise_rpe_cap", 6.0, "none"),
+        ),
+        _v(
+            "validate_effort_ceiling",
+            "heuristic",
+            "A load may not exceed the weight the day's effort cap implies for the prescribed reps against the current e1RM.",
+            "Reps are capped at 12 in the formula, so the ceiling is flat on high-rep lifts; the e1RM is a model estimate.",
+            "Refuse a load above the ceiling.",
+            Threshold("tolerance_ratio", 1.03, _conv),
+            Threshold("rep_cap", 12, "none"),
+        ),
+        _v(
+            "validate_rpe_coherence",
+            "heuristic",
+            "A set's weight must imply an effort close to its labelled RPE, so the label cannot hide a trivially light set.",
+            "One-directional: only a load too light for its label is rejected. Skipped on deload days and when no weight is given.",
+            "Refuse a set whose weight implies an RPE more than the tolerance below its label.",
+            Threshold("tolerance_rpe", 1.5, _conv),
+        ),
+        _v(
+            "validate_clinical_absolute",
+            "gate",
+            "An absolute clinical contraindication permits rest or recovery only.",
+            "Read from the clinical profile and recent labs; the cap text names the cause.",
+            "Refuse any non-rest plan.",
+        ),
+        _v(
+            "validate_clinical_no_high",
+            "gate",
+            "A relative clinical contraindication forbids high intensity.",
+            "Read from the clinical profile and recent labs.",
+            "Refuse a high-intensity plan.",
+        ),
+        _v(
+            "validate_clinical_set_cap",
+            "gate",
+            "A relative clinical contraindication caps total working sets.",
+            "Read from the clinical profile and recent labs.",
+            "Refuse a plan over the clinical set cap.",
+        ),
+        _v(
+            "validate_rep_window",
+            "heuristic",
+            "Reps for a curated exercise must sit inside its evidence-based window, with a small tolerance.",
+            "The window comes from exercise_science; the tolerance has no recorded origin.",
+            "Refuse reps more than 2 below or 3 above the window.",
+            Threshold("low_tolerance_reps", 2, "none"),
+            Threshold("high_tolerance_reps", 3, "none"),
+        ),
+        _v(
+            "validate_muscle_target_cap",
+            "heuristic",
+            "Direct sets for a muscle may not exceed the weekly target the engine set, plus one.",
+            "Counts primary-role sets only; synergist spillover is not counted. The target comes from performance and recovery.",
+            "Refuse a plan whose direct sets exceed target plus the margin.",
+            Threshold("margin_sets", 1.0, "none"),
+        ),
+        _v(
+            "validate_off_split",
+            "heuristic",
+            "A session may not load, with two or more direct sets, a muscle the recommended split did not program this week.",
+            "Direct sets only; applies when the engine's split is available.",
+            "Refuse a session that loads an unprogrammed muscle.",
+            Threshold("off_split_sets", 2.0, "none"),
+        ),
+        _v(
+            "validate_emphasis_absence",
+            "heuristic",
+            "A session for a region may not skip an ungated emphasis muscle that has an ADD prescription.",
+            "Needs a meaningful dose for the region and no override_reason.",
+            "Refuse a session that gives an emphasis muscle no direct set.",
+            Threshold("meaningful_dose_sets", 4, "none"),
+            fallback=_OVERRIDE,
+        ),
+        _v(
+            "validate_session_design",
+            "heuristic",
+            "The session must follow the designed day, its anchor lift, rep bounds and order.",
+            "Delegated to session_design.check_session, whose individual problems are not registered here.",
+            "Refuse a session that departs from the design.",
+        ),
+        _v(
+            "midday_intensity_gate",
+            "gate",
+            "A midday session's intensity may not exceed the day's DailyState gate.",
+            "Midday sessions only.",
+            "Refuse a midday session above the gate.",
+        ),
+        _v(
+            "midday_active_as_passive",
+            "gate",
+            "Active exercise may not be labelled passive recovery.",
+            "Midday sessions only.",
+            "Refuse active work labelled passive or on a rest-gated day.",
+        ),
+        _v(
+            "midday_session_type",
+            "gate",
+            "Strength or cardio activities need a workout or mixed session type.",
+            "Midday sessions only.",
+            "Refuse training activities typed as recovery.",
+        ),
+        _v(
+            "midday_deload",
+            "gate",
+            "On a deload day a midday session stays low intensity with no extra lifting.",
+            "Midday sessions only.",
+            "Refuse extra lifting or intensity above low.",
+        ),
+        _v(
+            "midday_acwr_passive",
+            "heuristic",
+            "Above the high ACWR cutoff a midday session must be passive recovery.",
+            "Uses the pooled ACWR, which mixes lifting and conditioning load.",
+            "Refuse active midday work.",
+            Threshold("acwr", 1.5, "none"),
+        ),
+        _v(
+            "midday_acwr_no_lift",
+            "heuristic",
+            "Above the moderate ACWR cutoff a midday session is low intensity with no lifting.",
+            "Uses the pooled ACWR.",
+            "Refuse midday lifting or intensity above low.",
+            Threshold("acwr", 1.3, "none"),
+        ),
+        _v(
+            "midday_lower_body_gate",
+            "gate",
+            "A rest-gated lower body blocks midday cardio.",
+            "Midday sessions only.",
+            "Refuse midday cardio on a lower-body-gated day.",
+        ),
+        _v(
+            "midday_clinical",
+            "gate",
+            "A clinical restriction blocks midday activity or high intensity.",
+            "Read from the clinical profile.",
+            "Refuse a midday session the clinical cap forbids.",
+        ),
+        _v(
+            "midday_spacing",
+            "heuristic",
+            "Midday lifting needs a gap after an earlier lifting session.",
+            "Looks at sets logged today.",
+            "Refuse midday lifting within the gap.",
+            Threshold("min_gap_hours", 4, "none"),
+        ),
+        _v(
+            "midday_readiness_acwr",
+            "heuristic",
+            "Midday lifting needs green readiness and a known ACWR at or below the cutoff.",
+            "A missing ACWR counts as not verified.",
+            "Refuse midday lifting without both.",
+            Threshold("acwr", 1.3, "none"),
+        ),
+        _v(
+            "midday_different_groups",
+            "heuristic",
+            "Midday lifting must target different muscle groups from the earlier lift.",
+            "Midday sessions only.",
+            "Refuse an exercise that repeats a morning group.",
+        ),
+        _v(
+            "midday_set_cap",
+            "heuristic",
+            "Midday lifting is capped at a small number of working sets.",
+            "Midday sessions only.",
+            "Refuse a midday strength plan over the cap.",
+            Threshold("max_sets", 10, "none"),
+        ),
+    )
+}
+"""One entry per ``GateViolation`` code the planner and midday validators raise.
+
+A refusal cites its code in the 409 text. A rejected plan stores no record, so these entries are
+reached by that code and by the source scan in ``test_validator_rules``, not by a decision record.
 """
 
 
