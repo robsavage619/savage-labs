@@ -72,3 +72,12 @@ def test_a_session_on_an_unusable_day_is_a_hard_failure(conn) -> None:
     )
     r = shadow_log.report(conn, NOW)
     assert r["hard_failures"] and r["meets_minimum"] is False
+
+
+def test_a_date_without_a_candidate_row_counts_for_nothing(conn) -> None:
+    _accept(conn, TODAY, "Upper-A")
+    assert shadow_log.capture(conn, "baseline", NOW) == "logged"
+    r = shadow_log.report(conn, NOW)
+    assert r["first_captured"] is None and r["days_elapsed"] == 0
+    assert r["eligible_sessions"] == 0 and r["disagreements"] == []
+    assert r["schedule_change_seen"] is False

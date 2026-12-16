@@ -84,6 +84,8 @@ def report(conn: duckdb.DuckDBPyConnection, now: datetime | None = None) -> dict
     by_date: dict[date, dict[str, Any]] = {}
     for d, arm, rev, js, why in rows:
         by_date.setdefault(d, {})[arm] = (rev, json.loads(js), why)
+    # A day with no frozen proposal compares nothing, so it counts toward nothing.
+    by_date = {d: arms for d, arms in by_date.items() if "candidate" in arms}
     out: dict[str, Any] = {
         "shadow": True,
         "read_only": True,
@@ -105,20 +107,17 @@ def report(conn: duckdb.DuckDBPyConnection, now: datetime | None = None) -> dict
     out["first_captured"] = str(first)
     out["days_elapsed"] = (today - first).days + 1
     for d, arms in sorted(by_date.items()):
-        cand, base = arms.get("candidate"), arms.get("baseline")
-        if cand:
-            day = cand[1]["day"]
-            sess = day.get("session")
-            if sess and (day.get("slot") in _UNUSABLE or day.get("locked_events")):
-                out["hard_failures"].append(
-                    {"date": str(d), "why": "session on an unusable or locked day"}
-                )
-            out["unplaced_volume"] += [
-                {"date": str(d), **u}
-                for u in cand[1]["unplaceable"]
-                if u not in out["unplaced_volume"]
-            ]
-            out["protected_set_alerts"] += len(cand[1]["protocol_alerts"])
+        cand, base = arms["candidate"], arms.get("baseline")
+        day = cand[1]["day"]
+        sess = day.get("session")
+        if sess and (day.get("slot") in _UNUSABLE or day.get("locked_events")):
+            out["hard_failures"].append(
+                {"date": str(d), "why": "session on an unusable or locked day"}
+            )
+        out["unplaced_volume"] += [
+            {"date": str(d), **u} for u in cand[1]["unplaceable"] if u not in out["unplaced_volume"]
+        ]
+        out["protected_set_alerts"] += len(cand[1]["protocol_alerts"])
         if base and base[1].get("session_day"):
             out["eligible_sessions"] += 1
             if base[0] and base[0] > 1:
