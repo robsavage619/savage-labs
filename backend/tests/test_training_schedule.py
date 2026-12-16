@@ -222,3 +222,34 @@ def test_the_decision_is_deterministic_and_writes_nothing(conn) -> None:
     before = conn.execute("SELECT COUNT(*) FROM workout_plans").fetchone()
     ts.with_schedule(conn, ta.week(conn, MON, datetime(2026, 12, 7, 18, tzinfo=UTC)))
     assert conn.execute("SELECT COUNT(*) FROM workout_plans").fetchone() == before
+
+
+def test_three_days_that_cannot_hold_three_sessions_get_two_not_none() -> None:
+    wed = MON + timedelta(days=2)
+    owed = {"upper": {"priority": 20, "other": 17}, "lower": {"priority": 12, "other": 13}}
+    out = decide(
+        _inputs(
+            wed,
+            {},
+            owed=owed,
+            observed_weekdays=frozenset({4, 5}),
+            last_trained=(wed - timedelta(days=1), frozenset({"lower"})),
+        )
+    )
+    week = [(d, k) for d, k in _sessions(out) if d <= "2026-12-13"]
+    assert week == [(str(wed), "Upper-A"), ("2026-12-11", "Lower-A"), ("2026-12-12", "Upper-B")]
+    extra = next(r for r in out["days"] if r["date"] == "2026-12-12")
+    assert extra["session"]["optional"] and "optional extra slot" in extra["reasons"][-1]
+
+
+def test_a_day_with_owed_sets_never_says_the_week_is_covered() -> None:
+    out = decide(
+        _inputs(
+            MON,
+            {0: {"gym": 60}},
+            last_trained=(MON - timedelta(days=1), frozenset({"lower", "upper"})),
+        )
+    )
+    reason = out["days"][0]["reasons"][-1]
+    assert out["days"][0]["session"] is None
+    assert reason == "no session placed, sets still owed: no legal assignment"

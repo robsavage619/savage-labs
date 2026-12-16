@@ -85,7 +85,13 @@ def report(conn: duckdb.DuckDBPyConnection, now: datetime | None = None) -> dict
     for d, arm, rev, js, why in rows:
         by_date.setdefault(d, {})[arm] = (rev, json.loads(js), why)
     # A day with no frozen proposal compares nothing, so it counts toward nothing.
-    by_date = {d: arms for d, arms in by_date.items() if "candidate" in arms}
+    # Nor does a proposal from an older scheduler: the comparison must be of one version.
+    by_date = {
+        d: arms
+        for d, arms in by_date.items()
+        if "candidate" in arms
+        and arms["candidate"][1].get("schedule_version") == ts.SCHEDULE_VERSION
+    }
     out: dict[str, Any] = {
         "shadow": True,
         "read_only": True,

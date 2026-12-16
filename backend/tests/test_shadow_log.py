@@ -7,6 +7,7 @@ import pytest
 
 from shc import training_availability as ta
 from shc.training import shadow_log
+from shc.training_schedule import SCHEDULE_VERSION
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)  # Monday, Pacific
 TODAY = date(2026, 12, 14)
@@ -65,6 +66,7 @@ def test_a_session_on_an_unusable_day_is_a_hard_failure(conn) -> None:
                     "day": {"session": {"session_day": "Upper-A"}, "slot": "unavailable"},
                     "unplaceable": [],
                     "protocol_alerts": [],
+                    "schedule_version": SCHEDULE_VERSION,
                 }
             ),
             NOW,
@@ -81,3 +83,23 @@ def test_a_date_without_a_candidate_row_counts_for_nothing(conn) -> None:
     assert r["first_captured"] is None and r["days_elapsed"] == 0
     assert r["eligible_sessions"] == 0 and r["disagreements"] == []
     assert r["schedule_change_seen"] is False
+
+
+def test_rows_from_an_older_scheduler_do_not_count(conn) -> None:
+    conn.execute(
+        "INSERT INTO plan_decision_log (plan_date, arm, decision_json, cutoff_at) VALUES "
+        "(?, 'candidate', ?, ?)",
+        [
+            TODAY,
+            json.dumps(
+                {
+                    "day": {"session": None, "slot": "likely"},
+                    "unplaceable": [],
+                    "protocol_alerts": [],
+                    "schedule_version": SCHEDULE_VERSION - 1,
+                }
+            ),
+            NOW,
+        ],
+    )
+    assert shadow_log.report(conn, NOW)["first_captured"] is None

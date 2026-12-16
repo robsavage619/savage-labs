@@ -39,7 +39,7 @@ from shc.training.session_order import DEFAULT_SESSION_MIN, session_sets
 
 log = logging.getLogger(__name__)
 
-SCHEDULE_VERSION = 1
+SCHEDULE_VERSION = 2
 MIN_USEFUL_MIN = 20
 """Below this a gym window holds no validated session; the day is reported, not filled."""
 SHORT_SESSION_MIN = 45
@@ -254,34 +254,39 @@ def _side(
         return {"sessions": [], "optional": None, "rank": None, "why": "no usable slot"}
     if not owed_regions:
         return {"sessions": [], "optional": None, "rank": None, "why": "week target already met"}
-    n = min(FOUNDATIONAL, len(usable))
     # Confirmed slots first: take every confirmed one before a likely one fills the count.
     pool = sorted(usable, key=lambda s: (s["kind"] != "confirmed", s["date"]))
     best: tuple[Any, ...] | None = None
     best_sessions: list[dict[str, Any]] = []
-    for combo in itertools.combinations(sorted(pool, key=lambda s: s["date"]), n):
-        if n >= 3 and sum(s["kind"] == "confirmed" for s in combo) < min(
-            n, sum(s["kind"] == "confirmed" for s in usable)
-        ):
-            continue
-        for tmpl in _templates(n, owed_regions):
-            for perm in set(itertools.permutations(tmpl)):
-                sessions: list[dict[str, Any]] = []
-                prev: tuple[date, set[str]] | None = (
-                    (inp.last_trained[0], set(inp.last_trained[1])) if inp.last_trained else None
-                )
-                ok = True
-                for slot, (key, region, focus) in zip(combo, perm, strict=True):
-                    if _legal(slot, region, inp, prev) is not None:
-                        ok = False
-                        break
-                    sessions.append({**slot, "key": key, "region": region, "focus": focus})
-                    prev = (slot["date"], set(_TOUCHES[region]))
-                if not ok:
-                    continue
-                rank = _rank(sessions, owed, inp, days)
-                if best is None or rank < best:
-                    best, best_sessions = rank, sessions
+    # Fewer sessions beat none: step down when the spacing rule rejects every layout at ``n``.
+    for n in range(min(FOUNDATIONAL, len(usable)), 0, -1):
+        for combo in itertools.combinations(sorted(pool, key=lambda s: s["date"]), n):
+            if sum(s["kind"] == "confirmed" for s in combo) < min(
+                n, sum(s["kind"] == "confirmed" for s in usable)
+            ):
+                continue
+            for tmpl in _templates(n, owed_regions):
+                for perm in set(itertools.permutations(tmpl)):
+                    sessions: list[dict[str, Any]] = []
+                    prev: tuple[date, set[str]] | None = (
+                        (inp.last_trained[0], set(inp.last_trained[1]))
+                        if inp.last_trained
+                        else None
+                    )
+                    ok = True
+                    for slot, (key, region, focus) in zip(combo, perm, strict=True):
+                        if _legal(slot, region, inp, prev) is not None:
+                            ok = False
+                            break
+                        sessions.append({**slot, "key": key, "region": region, "focus": focus})
+                        prev = (slot["date"], set(_TOUCHES[region]))
+                    if not ok:
+                        continue
+                    rank = _rank(sessions, owed, inp, days)
+                    if best is None or rank < best:
+                        best, best_sessions = rank, sessions
+        if best is not None:
+            break
     if best is None:
         return {"sessions": [], "optional": None, "rank": None, "why": "no legal assignment"}
     optional = None
@@ -381,7 +386,7 @@ def decide(inp: Inputs) -> dict[str, Any]:
                 "variant_validated": not short,
             }
             reasons.append(
-                "optional fourth slot: three foundational sessions leave an owed region short"
+                "optional extra slot: the foundational sessions leave an owed region short"
                 if is_opt
                 else f"{sess['key']}: best feasible coverage for this week's remaining volume"
             )
@@ -390,7 +395,13 @@ def decide(inp: Inputs) -> dict[str, Any]:
             if short:
                 reasons.append("short window: shortened variant, not yet separately validated")
         elif slot["usable"]:
-            reasons.append("slot kept free: this week's volume is covered without it")
+            left = _capacity(picked[wk]["sessions"], inp.owed.get(wk, {}))
+            if left["priority"] + left["other"] == 0:
+                reasons.append("slot kept free: this week's volume is covered without it")
+            elif picked[wk]["sessions"]:
+                reasons.append("slot kept free: the placed sessions leave sets owed this week")
+            else:
+                reasons.append(f"no session placed, sets still owed: {picked[wk]['why']}")
         row["reasons"] = reasons
         out_days.append(row)
     unplaceable: list[dict[str, Any]] = []
