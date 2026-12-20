@@ -765,7 +765,13 @@ export interface WorkoutPlan {
   generated_at: string;
   execution?: PlanExecution;
   source: "claude" | "claude_code" | "fallback" | string;
-  readiness_tier: "green" | "yellow" | "red";
+  readiness_tier: "green" | "yellow" | "red" | "unavailable";
+  /** Fallback plans only: not validated, never delivered to Hevy. */
+  validated?: boolean;
+  provisional?: boolean;
+  /** A plan carried forward from an earlier date, not written for today. */
+  historical?: boolean;
+  gate_caps?: string[];
   /** Set by the POST handler from `gates.deload_required` — the structured
    *  "a deload actually fired today" signal, not narrative text. */
   deload_prescribed?: boolean;

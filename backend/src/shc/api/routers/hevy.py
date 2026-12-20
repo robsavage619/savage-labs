@@ -22,9 +22,7 @@ async def hevy_status() -> dict:
         sync_row = conn.execute(
             "SELECT last_sync_at, cursor FROM oauth_state WHERE source = 'hevy'"
         ).fetchone()
-        template_count = conn.execute(
-            "SELECT COUNT(*) FROM hevy_exercise_templates"
-        ).fetchone()[0]
+        template_count = conn.execute("SELECT COUNT(*) FROM hevy_exercise_templates").fetchone()[0]
         routine_rows = conn.execute(
             "SELECT date, routine_id, title, pushed_at FROM hevy_routines ORDER BY date DESC LIMIT 10"
         ).fetchall()
@@ -86,6 +84,11 @@ async def hevy_push_routine(regen: bool = Query(default=False)) -> dict:
 
     if not plan.get("blocks"):
         raise HTTPException(status_code=422, detail="Generated plan has no blocks")
+    if plan.get("source") == "fallback" or plan.get("validated") is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Provisional fallback plan is not validated and is not sent to Hevy",
+        )
 
     from shc.db.schema import write_ctx
     from shc.training.execution import latest_delivery, set_delivery

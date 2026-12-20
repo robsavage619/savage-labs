@@ -635,7 +635,13 @@ async def post_tape(body: TapeSubmission) -> dict:
                     (source, metric, ts, value_num, unit, external_id, content_hash)
                 VALUES ('manual', ?, ?, ?, 'cm', ?, ?)
                 """,
-                [metric, today, inches * 2.54, f"tape:{metric}:{today}", f"{metric}:{today}:{inches}"],
+                [
+                    metric,
+                    today,
+                    inches * 2.54,
+                    f"tape:{metric}:{today}",
+                    f"{metric}:{today}:{inches}",
+                ],
             )
     return {"date": today.isoformat(), "saved": sorted(values)}
 
@@ -2411,6 +2417,7 @@ def _ldl_method(tc: float, hdl: float, tg: float | None, ldl: float | None) -> s
         return "Sampson"
     return None
 
+
 # Non-HDL-C target runs 30 mg/dL above the LDL target for the same risk tier.
 _NON_HDL_TARGET = 130.0
 
@@ -2871,11 +2878,7 @@ def window_shift(
     """
 
     def mean(stop: date) -> float | None:
-        vals = [
-            series[d]
-            for d in (stop - timedelta(days=i) for i in range(window))
-            if d in series
-        ]
+        vals = [series[d] for d in (stop - timedelta(days=i) for i in range(window)) if d in series]
         return round(sum(vals) / len(vals), 1) if vals else None
 
     return mean(end), mean(end - timedelta(days=lag))
@@ -3349,9 +3352,12 @@ def _sleep_regularity_index(conn, today: date) -> dict:
         "value": sri,
         "n_nights": len(nights),
         "interpretation": (
-            "tight" if sri is not None and sri >= 80
-            else "moderate" if sri is not None and sri >= 60
-            else "scattered" if sri is not None
+            "tight"
+            if sri is not None and sri >= 80
+            else "moderate"
+            if sri is not None and sri >= 60
+            else "scattered"
+            if sri is not None
             else None
         ),
         "ref": "Phillips 2017 - Scientific Reports",
@@ -3368,16 +3374,21 @@ def _ln_rmssd_trend(conn, today: date) -> dict:
     daily-vs-baseline) essentially never tripped.
     """
     rows = conn.execute(
-        "SELECT date, hrv FROM recovery WHERE date >= $s AND hrv IS NOT NULL "
-        "ORDER BY date",
+        "SELECT date, hrv FROM recovery WHERE date >= $s AND hrv IS NOT NULL ORDER BY date",
         {"s": (today - timedelta(days=28)).isoformat()},
     ).fetchall()
     vals = [math.log(float(v)) for _d, v in rows if v and float(v) > 0]
     if len(vals) < 8:
         return {
-            "today": None, "baseline_7d": None, "delta": None, "swc": None,
-            "within_noise": None, "cv_pct_7d": None, "n_days": len(vals),
-            "ref": "Buchheit 2014 - Front Physiol", "peer_reviewed": True,
+            "today": None,
+            "baseline_7d": None,
+            "delta": None,
+            "swc": None,
+            "within_noise": None,
+            "cv_pct_7d": None,
+            "n_days": len(vals),
+            "ref": "Buchheit 2014 - Front Physiol",
+            "peer_reviewed": True,
         }
 
     today_ln = vals[-1]
@@ -3541,9 +3552,12 @@ def _allostatic_load(conn) -> dict:
             if v is not None
         },
         "interpretation": (
-            "low" if score is not None and score < 3
-            else "moderate" if score is not None and score < 6
-            else "elevated" if score is not None
+            "low"
+            if score is not None and score < 3
+            else "moderate"
+            if score is not None and score < 6
+            else "elevated"
+            if score is not None
             else None
         ),
         "scope": "cardiometabolic subset - no neuroendocrine or immune markers available",
@@ -3756,7 +3770,8 @@ async def training_monotony(weeks: int = 12) -> dict:
 async def oauth_status() -> list[dict]:
     conn = get_read_conn()
     try:
-        rows = conn.execute("SELECT source, last_sync_at, needs_reauth, last_error FROM oauth_state"
+        rows = conn.execute(
+            "SELECT source, last_sync_at, needs_reauth, last_error FROM oauth_state"
         ).fetchall()
     finally:
         conn.close()
@@ -4117,6 +4132,7 @@ async def submit_workout_plan(body: WorkoutPlanSubmission) -> dict:
                 )
 
     from shc.training.execution import plan_status
+
     return {
         "status": "ok" if delivery != "delivery_failed" else "saved_delivery_failed",
         "date": plan_date_iso,
@@ -4533,6 +4549,7 @@ async def workout_next(regen: bool = Query(default=False)) -> dict:
         if latest:
             plan_dict, plan_date = latest
             plan_dict["_carried_from"] = plan_date
+            plan_dict["historical"] = True
             return _with_execution(plan_dict, plan_date)
 
     # No stored plan at all — return a stub that prompts the user to generate via chat
@@ -4563,6 +4580,7 @@ async def workout_next(regen: bool = Query(default=False)) -> dict:
             "SELECT date, composite_load FROM v_daily_load WHERE date >= $s ORDER BY date",
             {"s": (date.today() - timedelta(days=28)).isoformat()},
         ).fetchall()
+        state = compute_daily_state(conn, planning_date=pacific_today())
     finally:
         conn.close()
 
@@ -4594,10 +4612,12 @@ async def workout_next(regen: bool = Query(default=False)) -> dict:
         g: (date.today() - date.fromisoformat(last)).days for g, last in group_last_day.items()
     }
 
-    return _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today)
+    return _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today, state)
 
 
-def _select_exercises_for_focus(focus_group: str, n: int) -> list[tuple[str, float]]:
+def _select_exercises_for_focus(
+    focus_group: str, n: int, barred_muscles: frozenset[str] = frozenset()
+) -> list[tuple[str, float]]:
     """Pick `n` real exercises from working_weights for the given muscle group,
     prioritizing recently-performed compound movements. Returns (name, weight_kg).
     """
@@ -4615,13 +4635,25 @@ def _select_exercises_for_focus(focus_group: str, n: int) -> list[tuple[str, flo
             ORDER BY last_day DESC, sessions DESC
             """
         ).fetchall()
+        barred_names = (
+            {
+                r[0]
+                for r in conn.execute(
+                    "SELECT DISTINCT exercise_name FROM exercise_muscle "
+                    "WHERE role = 'primary' AND muscle = ANY($m)",
+                    {"m": sorted(barred_muscles)},
+                ).fetchall()
+            }
+            if barred_muscles
+            else set()
+        )
     finally:
         conn.close()
 
     picked: list[tuple[str, float]] = []
     seen_keys: set[str] = set()
     for ex, wkg, _last, _n in rows:
-        if _muscle_group(ex) != focus_group:
+        if _muscle_group(ex) != focus_group or ex in barred_names:
             continue
         # de-dup near-identical movement variants ("Bicep Curl (Cable)" vs "Cable Bicep Curl")
         key = "".join(c for c in ex.lower() if c.isalpha())[:14]
@@ -4656,24 +4688,72 @@ def _walking_asymmetry_28d() -> float | None:
     return round(float(row[0]), 1) if row and row[0] is not None else None
 
 
-def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -> dict:
-    tier = "green"
-    if rec_score is not None:
-        if rec_score < 34:
-            tier = "red"
-        elif rec_score < 67:
-            tier = "yellow"
-    most_rested = max(days_since.items(), key=lambda x: x[1]) if days_since else ("legs", 3)
-    focus_group = most_rested[0]
-    focus_map = {
-        "legs": "Lower Body — Strength",
-        "push": "Upper Body Push",
-        "pull": "Upper Body Pull",
-        "other": "Full Body",
-        "core": "Full Body",
+_INTENSITY_RANK = {"rest": 0, "low": 1, "moderate": 2, "high": 3}
+_FALLBACK_FOCUS_MAP = {
+    "legs": "Lower Body — Strength",
+    "push": "Upper Body Push",
+    "pull": "Upper Body Pull",
+    "other": "Full Body",
+    "core": "Full Body",
+}
+
+
+def _rest_fallback(today: str, readiness_tier: str, state: dict) -> dict:
+    gates = state.get("gates") or {}
+    return {
+        "generated_at": today,
+        "source": "fallback",
+        "validated": False,
+        "provisional": True,
+        "readiness_tier": readiness_tier,
+        "readiness_summary": "Today's gates allow no loaded training.",
+        "gate_caps": list(gates.get("caps") or []),
+        "recommendation": {
+            "intensity": "rest",
+            "focus": "Rest",
+            "summary": "Rest today — your recovery gates allow no loaded training.",
+            "rationale": "; ".join(gates.get("reasons") or []) or "Rest gate active.",
+            "estimated_duration_min": 0,
+            "target_rpe": 0,
+        },
+        "warmup": [],
+        "blocks": [],
+        "cooldown": "",
+        "clinical_notes": [],
+        "vault_insights": [],
     }
-    focus = focus_map.get(focus_group, "Full Body")
-    intensity = "high" if tier == "green" else ("moderate" if tier == "yellow" else "low")
+
+
+def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today, state: dict) -> dict:
+    """Stand-in plan when no stored plan exists, bounded by DailyState.
+
+    Readiness tier and every gate come from ``state`` (``compute_daily_state``),
+    never from a second derivation here. Missing recovery reads as
+    ``"unavailable"``, not green. The result is flagged ``provisional`` and
+    ``validated: False``; it is not eligible for Hevy delivery.
+    """
+    gates = state.get("gates") or {}
+    state_tier = (state.get("readiness") or {}).get("tier")
+    readiness_tier = state_tier or "unavailable"
+    cap = gates.get("max_intensity") or "moderate"
+    from_tier = {"green": "high", "yellow": "moderate", "red": "low"}.get(state_tier, "moderate")
+    intensity = min(from_tier, cap, key=_INTENSITY_RANK.__getitem__)
+    if gates.get("deload_required") or gates.get("reentry"):
+        intensity = min(intensity, "low", key=_INTENSITY_RANK.__getitem__)
+    if intensity == "rest":
+        return _rest_fallback(today, readiness_tier, state)
+    tier = {"high": "green", "moderate": "yellow", "low": "red"}[intensity]
+
+    forbidden = set(gates.get("forbid_muscle_groups") or [])
+    allowed = {g: d for g, d in days_since.items() if g not in forbidden}
+    if allowed:
+        most_rested = max(allowed.items(), key=lambda x: x[1])
+    else:
+        fresh = [g for g in ("legs", "push", "pull") if g not in forbidden]
+        most_rested = (fresh[0], 3) if fresh and not days_since else ("", 0)
+    focus_group = most_rested[0]
+    strength_ok = bool(focus_group) and not gates.get("z2_only")
+    focus = _FALLBACK_FOCUS_MAP.get(focus_group, "Full Body") if strength_ok else "Conditioning"
     rpe = 8.0 if tier == "green" else (6.5 if tier == "yellow" else 5.0)
 
     # Per-tier prescription: red = strict deload, yellow = moderate, green = working set %.
@@ -4681,8 +4761,11 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
     sets, reps_str = (4, "5") if tier == "green" else ((3, "8") if tier == "yellow" else (2, "10"))
     accessory_sets = sets - 1 if sets > 2 else sets
 
-    primary = _select_exercises_for_focus(focus_group, 2)
-    accessories = _select_exercises_for_focus(focus_group, 5)[2:5]  # different from primary
+    barred = frozenset(gates.get("forbid_muscles") or [])
+    primary = _select_exercises_for_focus(focus_group, 2, barred) if strength_ok else []
+    accessories = (
+        _select_exercises_for_focus(focus_group, 5, barred)[2:5] if strength_ok else []
+    )  # different from primary
 
     def to_exercise(name: str, wkg: float, ssets: int, sreps: str, srpe: float, note: str) -> dict:
         scaled_lbs = round(wkg * weight_pct * 2.20462 / 5) * 5  # round to nearest 5 lbs
@@ -4732,7 +4815,7 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
                 ],
             }
         )
-    if not blocks:
+    if not blocks and strength_ok:
         # Cold-start guard: no working weights yet for this group.
         blocks = [
             {
@@ -4760,7 +4843,10 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
         if asymmetry_pct is not None
         else "Low-impact bias (no gait-asymmetry signal on file)."
     )
-    if tier == "green":
+    # Swings and sled pushes load the hinge and legs; keep them off gated days.
+    hard_finisher_ok = tier == "green" and not ({"legs", "pull"} & forbidden)
+    easy_bike_ok = tier != "red" and "legs" not in forbidden
+    if hard_finisher_ok:
         blocks.append(
             {
                 "label": "Metabolic Finisher",
@@ -4784,7 +4870,7 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
                 ],
             }
         )
-    elif tier == "yellow":
+    elif easy_bike_ok:
         blocks.append(
             {
                 "label": "Conditioning · Z2/Z3",
@@ -4819,8 +4905,10 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
 
     rationale = (
         f"{focus_group.capitalize()} last trained {most_rested[1]} days ago — most recovered."
-        if days_since
+        if days_since and strength_ok
         else "No recent training history — full body recommended."
+        if strength_ok
+        else "Strength work is gated today — conditioning only."
     )
     if tier == "red":
         rationale += (
@@ -4832,7 +4920,9 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
     # The one plain sentence the dashboard shows. `rationale` above stays the
     # technical record; this is what a tired person reads at 6am, so it carries
     # no jargon and no numbers that need a lookup to mean anything.
-    if not days_since:
+    if not strength_ok:
+        summary = "Easy conditioning only today — your gates rule out loaded strength work."
+    elif not days_since:
         summary = "Full body today — there is no recent training history to work around."
     elif tier == "red":
         summary = (
@@ -4853,7 +4943,10 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
     return {
         "generated_at": today,
         "source": "fallback",
-        "readiness_tier": tier,
+        "validated": False,
+        "provisional": True,
+        "readiness_tier": readiness_tier,
+        "gate_caps": list(gates.get("caps") or []),
         "readiness_summary": (
             (f"Recovery score {rec_score:.0f}." if rec_score else "No recovery data.")
             + (f" HRV {hrv_sigma:+.1f}σ from baseline." if hrv_sigma else "")
@@ -4870,12 +4963,18 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today) -
         "warmup": [
             {"name": "Joint circles (neck → ankles)", "duration_sec": 120},
             {"name": "Bodyweight squats", "sets": 2, "reps": 15, "notes": "Focus on depth"},
-            {
-                "name": f"{focus_group.capitalize()}-specific activation",
-                "sets": 2,
-                "reps": 12,
-                "notes": "50% of working weight",
-            },
+            *(
+                [
+                    {
+                        "name": f"{focus_group.capitalize()}-specific activation",
+                        "sets": 2,
+                        "reps": 12,
+                        "notes": "50% of working weight",
+                    }
+                ]
+                if strength_ok
+                else []
+            ),
         ],
         "blocks": blocks,
         "cooldown": "5 min mobility — target trained muscle groups",
@@ -5716,13 +5815,23 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
     kinds = {a.kind for a in body.activities}
     active = bool(kinds - {"recovery"})
     if order[body.intensity] > order[gates["max_intensity"]]:
-        raise GateViolation("Midday intensity exceeds today's DailyState gate", code="midday_intensity_gate")
+        raise GateViolation(
+            "Midday intensity exceeds today's DailyState gate", code="midday_intensity_gate"
+        )
     if active and (body.intensity == "passive" or gates["max_intensity"] == "rest"):
-        raise GateViolation("Active exercise cannot be prescribed as passive recovery", code="midday_active_as_passive")
+        raise GateViolation(
+            "Active exercise cannot be prescribed as passive recovery",
+            code="midday_active_as_passive",
+        )
     if kinds & {"strength", "cardio"} and body.session_type == "recovery":
-        raise GateViolation("Training activities require workout or mixed session_type", code="midday_session_type")
+        raise GateViolation(
+            "Training activities require workout or mixed session_type", code="midday_session_type"
+        )
     if gates["deload_required"] and ("strength" in kinds or order[body.intensity] > 1):
-        raise GateViolation("Midday deload sessions must be low intensity without extra lifting", code="midday_deload")
+        raise GateViolation(
+            "Midday deload sessions must be low intensity without extra lifting",
+            code="midday_deload",
+        )
     from shc.metrics import RES_ACWR_MOD, personalized_cond_thresholds
 
     load = state["training_load"]
@@ -5743,10 +5852,14 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
         "legs" in gates.get("forbid_muscle_groups", [])
         or set(gates.get("forbid_muscles", [])) & {"quads", "hamstrings", "glutes", "calves"}
     ):
-        raise GateViolation("Lower-body recovery gate blocks midday cardio", code="midday_lower_body_gate")
+        raise GateViolation(
+            "Lower-body recovery gate blocks midday cardio", code="midday_lower_body_gate"
+        )
     clinical_cap, clinical_reason = _clinical_volume_cap(conn)
     if (clinical_cap == 0 and active) or (clinical_cap is not None and body.intensity == "high"):
-        raise GateViolation(f"Midday clinical restriction: {clinical_reason}", code="midday_clinical")
+        raise GateViolation(
+            f"Midday clinical restriction: {clinical_reason}", code="midday_clinical"
+        )
     if "strength" not in kinds:
         if body.strength_plan is not None:
             raise ValueError("strength_plan requires a strength activity")
@@ -5759,7 +5872,9 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
         "WHERE w.started_at::DATE = current_date AND NOT ws.is_warmup"
     ).fetchall()
     if any(row[1] for row in recent):
-        raise GateViolation("Allow at least four hours between lifting sessions", code="midday_spacing")
+        raise GateViolation(
+            "Allow at least four hours between lifting sessions", code="midday_spacing"
+        )
     if res_acwr is None or res_acwr > RES_ACWR_MOD or state["readiness"]["tier"] != "green":
         raise GateViolation(
             f"Midday lifting requires verified green readiness and resistance ACWR ≤ {RES_ACWR_MOD:g}",
@@ -5772,7 +5887,10 @@ def _validate_midday(body: MiddaySessionSubmission, state: dict, conn: Any) -> N
         for block in plan.get("blocks", [])
         for ex in block.get("exercises", [])
     ):
-        raise GateViolation("Midday lifting must target different groups from today's earlier lift", code="midday_different_groups")
+        raise GateViolation(
+            "Midday lifting must target different groups from today's earlier lift",
+            code="midday_different_groups",
+        )
     if plan.get("recommendation", {}).get("intensity") != body.intensity:
         raise ValueError("strength_plan intensity must match the midday session")
     sets = sum(ex.get("sets", 0) for b in plan.get("blocks", []) for ex in b.get("exercises", []))
