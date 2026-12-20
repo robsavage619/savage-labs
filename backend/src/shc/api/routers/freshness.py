@@ -31,6 +31,27 @@ _SOURCES = [
 ]
 
 
+def _explain_dupr(
+    conn: duckdb.DuckDBPyConnection, entry: dict[str, Any], last: datetime | None
+) -> None:
+    """Say why DUPR is not ok: waiting on a verification code, failing, or just stale.
+
+    The last-sync time is left alone; only the state and a reason are added.
+    """
+    row = conn.execute(
+        "SELECT needs_reauth, last_error, last_error_at FROM oauth_state WHERE source = 'dupr'"
+    ).fetchone()
+    if entry["state"] == "ok" or not row:
+        return
+    needs_reauth, error, error_at = row
+    if needs_reauth:
+        entry["state"] = "paused"
+        entry["reason"] = "Logins are paused until you verify the emailed code (sync chip)."
+    elif error and error_at and (last is None or error_at > last):
+        entry["state"] = "failing"
+        entry["reason"] = f"The last scheduled sync failed: {error}"
+
+
 def freshness(conn: duckdb.DuckDBPyConnection, now: datetime | None = None) -> list[dict[str, Any]]:
     """Per-source age of the newest data and whether it is overdue."""
     now = now or datetime.now(UTC)
@@ -43,16 +64,17 @@ def freshness(conn: duckdb.DuckDBPyConnection, now: datetime | None = None) -> l
         else:
             age = (now - last).total_seconds() / 3600
             state = "stale" if age > stale_h else "ok"
-        out.append(
-            {
-                "key": key,
-                "label": label,
-                "last_at": last.isoformat() if last else None,
-                "age_h": round(age, 1) if age is not None else None,
-                "stale_after_h": stale_h,
-                "state": state,
-            }
-        )
+        entry: dict[str, Any] = {
+            "key": key,
+            "label": label,
+            "last_at": last.isoformat() if last else None,
+            "age_h": round(age, 1) if age is not None else None,
+            "stale_after_h": stale_h,
+            "state": state,
+        }
+        if key == "dupr":
+            _explain_dupr(conn, entry, last)
+        out.append(entry)
     notes = vault_note_count()
     out.append(
         {

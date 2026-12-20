@@ -17,8 +17,10 @@ async def _dupr_sync_safe() -> None:
         await dupr.sync_rating()
     except RuntimeError as exc:
         log.info("skipping DUPR sync: %s", exc)
-    except Exception:
+        await dupr.record_failure(str(exc))
+    except Exception as exc:
         log.exception("DUPR sync failed")
+        await dupr.record_failure(f"{type(exc).__name__}: {exc}")
 
 
 async def _recompute_scores() -> None:
@@ -422,9 +424,9 @@ async def _check_reauth_alerts() -> None:
         due = conn.execute(
             "SELECT source, last_sync_at, reauth_alerted_at FROM oauth_state "
             "WHERE needs_reauth = TRUE "
-            # DUPR syncing is disabled (see _dupr_sync_safe / sync_all) while
-            # logins are paused pending re-verification at dupr.gg — alerting
-            # on a source we've deliberately stopped syncing is just noise.
+            # DUPR's daily job still runs, but a needs_reauth login is paused until
+            # Rob verifies by emailed code (sync chip) — a Slack-style nag on top of
+            # the in-app prompt is just noise.
             "  AND source != 'dupr' "
             "  AND (reauth_alerted_at IS NULL OR reauth_alerted_at < ?)",
             [cutoff],

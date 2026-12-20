@@ -26,7 +26,7 @@ def test_each_source_is_judged_against_its_own_cadence(conn: duckdb.DuckDBPyConn
     )
     states = {s["key"]: s["state"] for s in freshness(conn, NOW)}
     assert states["whoop"] == "ok"
-    assert states["dupr"] == "stale"  # the old LiveBadge took the newest of all, hiding this
+    assert states["dupr"] == "paused"  # waiting on a code, and still not hidden behind WHOOP
     assert states["stress"] == "never"
 
 
@@ -75,3 +75,44 @@ def test_the_vault_row_counts_notes_without_building_the_index(
     monkeypatch.setattr(vault, "_get_index", _no_build)
     row = next(s for s in freshness(conn, NOW) if s["key"] == "vault")
     assert row["state"] == "ok" and row["notes"] == 2
+
+
+def _dupr(conn: duckdb.DuckDBPyConnection, age_days: int) -> None:
+    conn.execute(
+        "INSERT INTO dupr_snapshots (date, doubles, synced_at) VALUES (?, 3.6, ?)",
+        [(NOW - timedelta(days=age_days)).date(), NOW - timedelta(days=age_days)],
+    )
+
+
+def _dupr_row(conn: duckdb.DuckDBPyConnection) -> dict:
+    return next(s for s in freshness(conn, NOW) if s["key"] == "dupr")
+
+
+def test_dupr_stale_with_no_error_is_plain_stale(conn: duckdb.DuckDBPyConnection) -> None:
+    _dupr(conn, 12)
+    row = _dupr_row(conn)
+    assert row["state"] == "stale" and "reason" not in row
+
+
+def test_dupr_failed_scheduled_sync_is_failing_with_the_error(
+    conn: duckdb.DuckDBPyConnection,
+) -> None:
+    _dupr(conn, 12)
+    conn.execute(
+        "INSERT INTO oauth_state (source, last_error, last_error_at) VALUES ('dupr', 'HTTPStatusError: 503', ?)",
+        [NOW - timedelta(hours=6)],
+    )
+    row = _dupr_row(conn)
+    assert row["state"] == "failing" and "503" in row["reason"]
+    assert row["last_at"] is not None  # the real last snapshot time is preserved
+
+
+def test_dupr_error_older_than_the_last_snapshot_is_ignored(
+    conn: duckdb.DuckDBPyConnection,
+) -> None:
+    _dupr(conn, 1)
+    conn.execute(
+        "INSERT INTO oauth_state (source, last_error, last_error_at) VALUES ('dupr', 'old', ?)",
+        [NOW - timedelta(days=5)],
+    )
+    assert _dupr_row(conn)["state"] == "ok"

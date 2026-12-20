@@ -131,9 +131,12 @@ export function useHealth(): Health {
 
     const sources = new Map<string, SourceRow>();
     for (const f of fresh.data ?? []) {
-      const state = f.state === "ok" ? "fresh" : f.state === "stale" ? "overdue" : "unknown";
+      const state =
+        f.state === "ok" ? "fresh" : f.state === "stale" ? "overdue" : f.state === "paused" || f.state === "failing" ? "failing" : "unknown";
       const detail =
-        state === "fresh" ? "on time" : f.age_h != null ? `nothing for ${hours(f.age_h)}, expected every ${hours(f.stale_after_h)}` : "no sync recorded";
+        state === "fresh"
+          ? "on time"
+          : f.reason ?? (f.age_h != null ? `nothing for ${hours(f.age_h)}, expected every ${hours(f.stale_after_h)}` : "no sync recorded");
       sources.set(f.key, { key: f.key, label: f.label, state, detail });
     }
     for (const o of oauth.data ?? []) {

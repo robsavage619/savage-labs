@@ -322,6 +322,17 @@ async def _get_profile(client: httpx.AsyncClient, token: str) -> httpx.Response:
     )
 
 
+async def record_failure(error: str) -> None:
+    """Note a failed scheduled sync without touching the last-sync stamp or reauth flag."""
+    async with write_ctx() as conn:
+        conn.execute(
+            "INSERT INTO oauth_state (source, last_error, last_error_at) "
+            "VALUES ('dupr', $err, $ts) ON CONFLICT (source) DO UPDATE SET "
+            "last_error = EXCLUDED.last_error, last_error_at = EXCLUDED.last_error_at",
+            {"err": error[:300], "ts": datetime.now(UTC).isoformat()},
+        )
+
+
 async def _mark_state(*, needs_reauth: bool, error: str | None = None) -> None:
     async with write_ctx() as conn:
         conn.execute(
