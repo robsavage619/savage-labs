@@ -53,7 +53,21 @@ def _phase(week: date) -> str:
     return "deload" if week == DELOAD_WEEK else "dose"
 
 
-def _set_counts(conn: duckdb.DuckDBPyConnection) -> dict[tuple[date, str], int]:
+def _week_status(week: date, today: date) -> str:
+    """completed once its Sunday has passed, in_progress during it, else future."""
+    if week > today:
+        return "future"
+    return "completed" if week + timedelta(days=7) <= today else "in_progress"
+
+
+def _until(today: date) -> date:
+    """Last day whose sets may be read: nothing after `today`, nothing past the block."""
+    return min(today, LAST_WEEK + timedelta(days=6))
+
+
+def _set_counts(
+    conn: duckdb.DuckDBPyConnection, until: date = LAST_WEEK + timedelta(days=6)
+) -> dict[tuple[date, str], int]:
     rows = conn.execute(
         """
         SELECT date_trunc('week', day_d)::DATE, exercise, COUNT(*)
@@ -62,13 +76,15 @@ def _set_counts(conn: duckdb.DuckDBPyConnection) -> dict[tuple[date, str], int]:
           AND day_d BETWEEN ? AND ?
         GROUP BY 1, 2
         """,
-        [EXERCISE["left"], EXERCISE["right"], PLACEBO_WEEK, LAST_WEEK + timedelta(days=6)],
+        [EXERCISE["left"], EXERCISE["right"], PLACEBO_WEEK, until],
     ).fetchall()
     arm_of = {v: k for k, v in EXERCISE.items()}
     return {(wk, arm_of[ex]): int(n) for wk, ex, n in rows}
 
 
-def _test_set_e1rm(conn: duckdb.DuckDBPyConnection) -> dict[date, dict[str, float]]:
+def _test_set_e1rm(
+    conn: duckdb.DuckDBPyConnection, until: date = LAST_WEEK + timedelta(days=6)
+) -> dict[date, dict[str, float]]:
     """Per day and arm, e1RM of the first non-warmup set (lowest set_idx).
 
     The RIR adjustment is used for a day only when BOTH arms' test sets carry an RPE;
@@ -90,7 +106,7 @@ def _test_set_e1rm(conn: duckdb.DuckDBPyConnection) -> dict[date, dict[str, floa
         )
         WHERE rn = 1 AND weight_kg > 0 AND reps > 0
         """,
-        [EXERCISE["left"], EXERCISE["right"], PLACEBO_WEEK, LAST_WEEK + timedelta(days=6)],
+        [EXERCISE["left"], EXERCISE["right"], PLACEBO_WEEK, until],
     ).fetchall()
     arm_of = {v: k for k, v in EXERCISE.items()}
     seen: dict[date, dict[str, tuple[float, float, bool]]] = {}
@@ -131,8 +147,9 @@ def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[st
         Weekly table, placebo SD, change, delivery check, verdict and reason.
     """
     today = today or date.today()
-    counts = _set_counts(conn)
-    gaps = _gaps(_test_set_e1rm(conn))
+    until = _until(today)
+    counts = _set_counts(conn, until)
+    gaps = _gaps(_test_set_e1rm(conn, until))
 
     def week_of(d: date) -> date:
         return d - timedelta(days=d.weekday())
@@ -145,6 +162,7 @@ def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[st
         {
             "week": w.isoformat(),
             "phase": _phase(w),
+            "status": _week_status(w, today),
             "left_sets": counts.get((w, "left"), 0),
             "right_sets": counts.get((w, "right"), 0),
             "sessions_with_both_arms": len(by_week.get(w, [])),
@@ -160,21 +178,35 @@ def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[st
     change = None if placebo_mean is None or final_mean is None else final_mean - placebo_mean
 
     dose = [w for w in _weeks() if _phase(w) == "dose"]
+    status = {w: _week_status(w, today) for w in dose}
+    done = [w for w in dose if status[w] == "completed"]
+    closed = today >= LAST_WEEK + timedelta(days=7)
+    # Averages cover completed dose weeks only: a week that has not happened is
+    # unobserved, not zero. Once the block closes every dose week is complete, so
+    # the protocol's delivery check below is unchanged.
     avg = {
-        arm: statistics.fmean(counts.get((w, arm), 0) for w in dose) for arm in ("left", "right")
+        arm: (statistics.fmean(counts.get((w, arm), 0) for w in done) if done else None)
+        for arm in ("left", "right")
     }
     low = "left" if HIGH_ARM == "right" else "right"
-    delivered = avg[HIGH_ARM] >= HIGH_SETS_MIN and (
-        LOW_SETS_RANGE[0] <= avg[low] <= LOW_SETS_RANGE[1]
-    )
+    delivered: bool | None = None
+    if closed:
+        high_avg, low_avg = avg[HIGH_ARM] or 0.0, avg[low] or 0.0
+        delivered = high_avg >= HIGH_SETS_MIN and LOW_SETS_RANGE[0] <= low_avg <= LOW_SETS_RANGE[1]
+
+    def sets_for(arm: str) -> list[int | None]:
+        return [None if status[w] == "future" else counts.get((w, arm), 0) for w in dose]
+
     delivery = {
         "delivered": delivered,
         "high_arm": HIGH_ARM,
         "avg_left_sets": _r(avg["left"]),
         "avg_right_sets": _r(avg["right"]),
+        "completed_dose_weeks": len(done),
         "dose_weeks": [w.isoformat() for w in dose],
-        "weekly_left": [counts.get((w, "left"), 0) for w in dose],
-        "weekly_right": [counts.get((w, "right"), 0) for w in dose],
+        "dose_week_status": [status[w] for w in dose],
+        "weekly_left": sets_for("left"),
+        "weekly_right": sets_for("right"),
     }
 
     end = LAST_WEEK + timedelta(days=7)
@@ -183,7 +215,7 @@ def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[st
             "pending",
             f"the single look is after the window closes ({end - timedelta(days=1)})",
         )
-    elif not delivered:
+    elif delivered is not True:
         verdict, reason = "not_delivered", "dose delivery check failed"
     elif change is None:
         verdict, reason = (

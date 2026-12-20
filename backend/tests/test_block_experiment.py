@@ -182,3 +182,48 @@ def test_context_carries_the_block_and_the_dose_fits_the_plan_caps(conn) -> None
     plan = {"blocks": [{"exercises": [{"name": R, "sets": 7}, {"name": L, "sets": 4}]}]}
     # Half weight per one-arm set: 5.5 direct, under the 10-set session cap.
     assert _planned_primary_sets_by_muscle(conn, plan)["biceps"] == 5.5
+
+
+def _log(seed, day: date, left: int, right: int) -> None:
+    seed.workout(day, L, [(BASE_KG, 10)] * left, rpe=None)
+    seed.workout(day, R, [(BASE_KG, 10)] * right, rpe=None)
+
+
+def test_future_dose_weeks_do_not_depress_running_delivery(conn, seed) -> None:
+    for off in (1, 3):  # placebo week
+        _log(seed, be.PLACEBO_WEEK + timedelta(days=off), 4, 4)
+    _log(seed, be.FIRST_DOSE_WEEK + timedelta(days=1), 4, 7)  # first dose week, in progress
+    mid = be.score(conn, be.FIRST_DOSE_WEEK + timedelta(days=2))
+    d = mid["delivery"]
+    assert d["delivered"] is None
+    assert d["avg_left_sets"] is None and d["avg_right_sets"] is None
+    assert d["completed_dose_weeks"] == 0
+    assert d["dose_week_status"][0] == "in_progress"
+    assert d["weekly_left"][0] == 4 and d["weekly_right"][0] == 7
+    assert all(x is None for x in d["weekly_left"][1:]) and mid["verdict"] == "pending"
+
+
+def test_completed_week_averages_and_a_missed_week_stays_zero(conn, seed) -> None:
+    _log(seed, be.FIRST_DOSE_WEEK + timedelta(days=1), 8, 14)
+    # the week after was missed entirely: completed, zero
+    out = be.score(conn, be.FIRST_DOSE_WEEK + timedelta(days=14))
+    d = out["delivery"]
+    assert d["completed_dose_weeks"] == 2
+    assert d["avg_right_sets"] == 7.0 and d["avg_left_sets"] == 4.0
+    assert d["weekly_right"][:3] == [14, 0, 0]  # week 3 has just begun: observed zero so far
+    assert d["dose_week_status"][:3] == ["completed", "completed", "in_progress"]
+    assert d["weekly_right"][3] is None
+
+
+def test_replay_ignores_sets_logged_after_the_as_of_date(conn, seed) -> None:
+    day = be.FIRST_DOSE_WEEK + timedelta(days=1)
+    _log(seed, day, 8, 14)
+    _log(seed, day + timedelta(days=2), 8, 14)  # logged later than the replay date
+    d = be.score(conn, day)["delivery"]
+    assert d["weekly_right"][0] == 14
+
+
+def test_final_delivery_check_is_unchanged_after_close(conn, seed) -> None:
+    _build(seed)
+    d = be.score(conn, AFTER)["delivery"]
+    assert d["delivered"] is True and d["completed_dose_weeks"] == len(d["dose_weeks"])
