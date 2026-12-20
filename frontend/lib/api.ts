@@ -771,6 +771,7 @@ export interface WorkoutPlan {
   provisional?: boolean;
   /** A plan carried forward from an earlier date, not written for today. */
   historical?: boolean;
+  _carried_from?: string;
   gate_caps?: string[];
   /** Set by the POST handler from `gates.deload_required` — the structured
    *  "a deload actually fired today" signal, not narrative text. */

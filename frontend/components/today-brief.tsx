@@ -205,7 +205,7 @@ export function TheCall() {
           {cmd.label}
         </motion.h1>
         {/* `recommendation.rationale` is the planner's audit trail; `summary` is the dashboard sentence. */}
-        <p className="td-why">{p?.recommendation.summary ?? g.deload_reason ?? g.reasons[0] ?? p?.readiness_summary ?? cmd.detail}</p>
+        <p className="td-why">{cmd.status === "plan" || cmd.status === "done" ? (p?.recommendation.summary ?? cmd.detail) : cmd.detail}</p>
         <div className="td-locks">
           <span className="td-label">Locked today</span>
           {locks.length === 0 ? (
@@ -218,7 +218,7 @@ export function TheCall() {
             ))
           )}
         </div>
-        {p && (
+        {p && (cmd.status === "plan" || cmd.status === "done" || cmd.status === "revalidate") && (
           <a className={`td-ticket${executed ? " done" : ""}`} href="#session">
             <span className="td-ticket-k">{executed ? "Trained" : "The session"}</span>
             <b>{planHeading(p).head}</b>
