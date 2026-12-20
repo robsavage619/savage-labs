@@ -1,7 +1,7 @@
 """Training / mesocycle API endpoints.
 
 GET  /api/training/mesocycle          → current mesocycle state + volume summary
-GET  /api/training/progression        → per-exercise scores for recent exercises
+GET  /api/training/progression/all    → per-exercise scores for recent exercises
 POST /api/training/mesocycle/advance  → transition active → deloading → completed + new
 POST /api/training/scores/recompute   → recompute all exercise scores for this week
 """
@@ -188,59 +188,6 @@ async def get_progression_all(weeks: int = 8) -> dict[str, Any]:
                         "recommendation": ps.recommendation,
                     }
                 )
-        return {"exercises": results, "as_of": date.today().isoformat()}
-    finally:
-        conn.close()
-
-
-@router.get("/training/progression")
-async def get_progression(weeks: int = 4) -> dict[str, Any]:
-    conn = get_read_conn()
-    try:
-        cutoff = date.today() - timedelta(weeks=weeks)
-        exercises = [
-            r[0]
-            for r in conn.execute(
-                """
-                SELECT DISTINCT exercise_name
-                FROM workout_sets_dedup
-                WHERE started_at::DATE >= ?
-                  AND weight_kg > 0 AND reps > 0
-                ORDER BY exercise_name
-                """,
-                [cutoff],
-            ).fetchall()
-        ]
-
-        results: list[dict[str, Any]] = []
-        for ex in exercises:
-            ps = score_exercise(conn, ex)
-            if ps is None:
-                history = weekly_e1rm(conn, ex, n_weeks=weeks)
-                if history:
-                    latest = history[-1]
-                    results.append(
-                        {
-                            "exercise": ex,
-                            "e1rm_lbs": round(latest.e1rm_kg * 2.20462),
-                            "work_sets": latest.work_sets,
-                            "perf_score": None,
-                            "trend": None,
-                            "recommendation": "insufficient history",
-                        }
-                    )
-            else:
-                results.append(
-                    {
-                        "exercise": ps.exercise,
-                        "e1rm_lbs": round(ps.e1rm_lbs),
-                        "work_sets": ps.work_sets,
-                        "perf_score": ps.perf_score,
-                        "trend": ps.trend,
-                        "recommendation": ps.recommendation,
-                    }
-                )
-
         return {"exercises": results, "as_of": date.today().isoformat()}
     finally:
         conn.close()
