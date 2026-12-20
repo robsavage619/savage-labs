@@ -2013,6 +2013,8 @@ export const api = {
     get<ForecastPreview>(`/api/research/forecast/preview${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchMisses: (metric?: string) => get<ForecastMisses>(`/api/research/misses${metric ? `?metric=${encodeURIComponent(metric)}` : ""}`),
   researchFeatures: () => get<FeatureInfo[]>("/api/research/features"),
+  researchCustomFeatures: () =>
+    get<{ name: string; status: string; created_at: string }[]>("/api/research/custom-features"),
   twinPreview: async (body: TwinRequest): Promise<TwinPreview> => {
     const r = await fetch(`${BASE}/api/research/scenarios/preview`, {
       method: "POST",

@@ -7,6 +7,7 @@ import { api, type LabLane, type FeatureInfo, type NotebookEntry, type ResearchB
 import { Fill, useWidth } from "@/components/kit";
 import { LabChallenges } from "@/components/lab-challenges";
 import { toImperial } from "@/lib/imperial";
+import { reviewerState } from "@/lib/lab-health";
 
 /**
  * The research floor: the Lab redrawn as a team at work. Forecast desk first
@@ -69,6 +70,7 @@ export function Masthead() {
   const notes = useNotes();
   const hyps = useHyps();
   const beliefs = useBeliefs();
+  const customs = useQuery({ queryKey: ["research-custom-features"], queryFn: api.researchCustomFeatures, staleTime: STALE });
   // The nightly job writes a note only when it has something to say; its backtest row is written every run.
   const nightly = useQuery({ queryKey: ["research-forecast", HRV], queryFn: () => api.researchForecast(), staleTime: STALE });
   // Until the questions load, a count is unknown, not zero: "0 questions live" read as an empty lab.
@@ -101,7 +103,18 @@ export function Masthead() {
         {ROLES.map((r, i) => {
           const byJob = !("authors" in r);
           const at = byJob ? nightly.data?.backtest?.run_at : notes.data?.find((n) => (r.authors as readonly string[]).includes(n.author.toLowerCase()))?.written_at;
-          const late = at ? now - new Date(at).getTime() > r.maxAgeH * 3600e3 : false;
+          const reviewer =
+            r.key === "methodologist" && hyps.data && customs.data
+              ? reviewerState(
+                  [
+                    ...hyps.data.filter((x) => x.status === "proposed").map((x) => x.created_at),
+                    ...customs.data.filter((x) => x.status !== "approved" && x.status !== "rejected").map((x) => x.created_at),
+                  ],
+                  now,
+                  r.maxAgeH,
+                )
+              : null;
+          const late = reviewer ? reviewer === "overdue" : at ? now - new Date(at).getTime() > r.maxAgeH * 3600e3 : false;
           return (
             <motion.li key={r.key} initial={{ opacity: 0.001, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 * i, duration: 0.5, ease }}>
               <span className={`lf-av lf-av-${r.key}`}>{r.name[0]}</span>
@@ -112,7 +125,7 @@ export function Masthead() {
               <small>
                 <i className={at ? (late ? "late" : "on") : ""} />
                 {at ? `last ${when(at)}` : (byJob ? nightly.data : notes.data) ? "not yet run" : "loading"}
-                <em className={late ? "late" : ""}>{late ? `Overdue · ${r.cadence}` : r.cadence}</em>
+                <em className={late ? "late" : ""}>{late ? `Overdue · ${r.cadence}` : reviewer === "idle" ? "Nothing waiting for review" : r.cadence}</em>
               </small>
             </motion.li>
           );
