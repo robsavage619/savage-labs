@@ -628,6 +628,62 @@ def _extract_routine_id(result) -> str:
     return "unknown"
 
 
+_RAMP_SEGMENT_RE = re.compile(r"(\d+)\s*(?:x|at|@)\s*(\d+(?:\.\d+)?)\s*(lbs?|kg)?", re.I)
+_PLAIN_REPS_RE = re.compile(r"\s*\d+(?:\s*[-–]\s*\d+)?\s*")
+
+
+def _warmup_sets(wu: dict) -> tuple[list[dict], str | None]:
+    """Turn one warm-up entry into Hevy warm-up sets plus any text we could not place.
+
+    Handles ``'5 min easy'`` (duration), ``'8 at 135 lb'`` and ramps like
+    ``'10 at 135 then 6 at 315 lb'`` (one set per step), and bare reps. Anything
+    not fully structured is returned verbatim so no prescription is dropped.
+    """
+    raw = wu.get("reps")
+    text = None if raw is None else str(raw).strip()
+    n_sets = wu.get("sets", 1)
+
+    def make(**kw: object) -> dict:
+        return {
+            "type": "warmup",
+            "weight_kg": None,
+            "reps": None,
+            "duration_seconds": None,
+            "distance_meters": None,
+            **kw,
+        }
+
+    steps: list[tuple[int, float]] = []
+    if text:
+        segments = re.split(r"\bthen\b|,|;", text, flags=re.I)
+        found = [_RAMP_SEGMENT_RE.fullmatch(seg.strip()) for seg in segments]
+        # A trailing unit (`... then 6 at 315 lb`) applies to every step.
+        unit = next((m[3].lower() for m in reversed(found) if m and m[3]), "lb")
+        if all(found):
+            for m in found:
+                u = (m[3] or unit).lower()
+                w = float(m[2])
+                steps.append((int(m[1]), round(w if u == "kg" else w / 2.20462, 4)))
+    if steps:
+        reps_each = len(steps) == 1
+        out = [make(reps=r, weight_kg=w) for r, w in steps]
+        return (out * n_sets if reps_each else out), None
+
+    duration = _parse_duration_sec(text) or (
+        int(wu["duration_sec"]) if wu.get("duration_sec") else None
+    )
+    if duration is not None:
+        # Keep qualifiers like "easy" that the numeric field cannot carry.
+        extra = text if text and text != str(duration) else None
+        return [make(duration_seconds=duration) for _ in range(n_sets)], extra
+    if text and _PLAIN_REPS_RE.fullmatch(text):
+        rng = _parse_rep_range(text)
+        reps = None if rng else _parse_reps(text)
+        extra = {"rep_range": rng} if rng else {}
+        return [make(reps=reps, **extra) for _ in range(n_sets)], None
+    return [make() for _ in range(n_sets)], text or None
+
+
 def _plan_to_hevy_exercises(plan: dict, templates: list[tuple[str, str]]) -> list[dict]:
     """Convert SHC workout plan blocks → Hevy routine exercises list."""
     exercises = []
@@ -639,24 +695,14 @@ def _plan_to_hevy_exercises(plan: dict, templates: list[tuple[str, str]]) -> lis
         if template_id is None:
             log.debug("No template match for warmup '%s' — skipping", name)
             continue
-        n_sets = wu.get("sets", 1)
-        reps = _parse_reps(wu.get("reps"))
-        duration = wu.get("duration_sec")
+        wu_sets, leftover = _warmup_sets(wu)
+        note_parts = [p for p in (wu.get("notes"), leftover) if p]
         exercises.append(
             {
                 "exercise_template_id": template_id,
                 "superset_id": None,
-                "notes": wu.get("notes") or None,
-                "sets": [
-                    {
-                        "type": "warmup",
-                        "weight_kg": None,
-                        "reps": reps,
-                        "duration_seconds": duration,
-                        "distance_meters": None,
-                    }
-                    for _ in range(n_sets)
-                ],
+                "notes": " · ".join(note_parts) or None,
+                "sets": wu_sets,
             }
         )
 
