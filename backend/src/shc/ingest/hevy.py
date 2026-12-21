@@ -13,6 +13,7 @@ import httpx
 from shc.auth.keychain import load_token
 from shc.config import settings
 from shc.db.schema import get_read_conn, write_ctx
+from shc.periods import local_date
 from shc.training.load_mechanics import MAX_PER_HAND_LB, exceeds_per_hand_max, per_hand_kg
 from shc.training.session_notes import refresh_flags
 
@@ -164,6 +165,19 @@ def _map_workout_to_db(w: dict) -> tuple[dict, list[dict], list[dict]]:
     hevy_id = w["id"]
     workout_id = f"hevy_{hevy_id}"
     started_at = w.get("start_time")
+    # Hevy sends start_time as an ISO string. The per-hand convention changed on
+    # COMBINED_LOGGING_ENDED, and testing a pre-switch combined total without the
+    # log date quarantines legitimate sets (migration 0071's bug).
+    _logged_on = None
+    if isinstance(started_at, str):
+        try:
+            _logged_on = local_date(datetime.fromisoformat(started_at))
+        except ValueError:
+            log.warning(
+                "Hevy workout %s has an unreadable start_time %r; era unknown for the per-hand check",
+                hevy_id,
+                started_at,
+            )
     ended_at = w.get("end_time")
     notes = w.get("description") or w.get("title")
     chash = _content_hash("hevy", hevy_id, str(w.get("updated_at", "")))
@@ -194,10 +208,6 @@ def _map_workout_to_db(w: dict) -> tuple[dict, list[dict], list[dict]]:
             set_hash = _content_hash("hevy", hevy_id, exercise_name, str(ex_i), str(idx))
             set_id = f"hevy_set_{set_hash}"
             weight_kg = s.get("weight_kg")
-            # Pass the log DATE: the per-hand convention changed on
-            # COMBINED_LOGGING_ENDED, and testing a pre-switch combined total
-            # without it quarantines legitimate sets (migration 0071's bug).
-            _logged_on = started_at.date() if isinstance(started_at, datetime) else None
             impossible = exceeds_per_hand_max(exercise_name, weight_kg, _logged_on)
             if impossible:
                 entry = {
