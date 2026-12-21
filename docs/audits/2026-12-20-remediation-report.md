@@ -54,7 +54,7 @@ Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `caa6791` (21)
 - The corrected `lab.md` is on the iMac and in sync with the repo; its first effect is the 13:00 run on 2026-12-21, which has not happened yet.
 - The fallback plan path (SHC-01) has not run in production: the live plan today is a validated Claude plan, so the fallback was never exercised.
 - Twenty components no route reaches were deleted (`caa6791`): the trend-intelligence group and the three `pillar-*` files. Of the four lint fixes I could not browser-check, `body-panel` and `pillar-sleep` went with them; `checkin-card` and `ui/metric` are live and were checked. Ten `lib/` files (mostly `*.test.mjs` and the helpers they test) are also unreachable from the app routes and were left alone, as were the `.card-help` rules in `globals.css`.
-- `ingest/hevy.py` passes the raw JSON start time to the per-hand limit check, so the date is never supplied. Behavior is unchanged by this work; worth a look.
+- Fixed after the deploy (`57a4030`, local until pushed and deployed): `ingest/hevy.py` never gave the per-hand limit a date, because Hevy sends `start_time` as a string and the guard tested for a datetime. A re-synced pre-switch Romanian Deadlift total would have been quarantined as one hand. No stored row was affected; the sets that could have been were never re-synced.
 - Pre-existing format drift in `db/schema.py`, `ingest/fitbod.py`, `ingest/apple_xml.py`, `api/auth.py`, `experiments.py`, `subject.py`, `selflab.py` and `test_healthspan_review.py` was left alone.
 
 ## E. Deployment verification
