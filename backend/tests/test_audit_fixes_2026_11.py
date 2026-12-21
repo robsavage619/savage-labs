@@ -447,3 +447,39 @@ def test_per_hand_pr_ignores_the_combined_logging_era(conn):
     # A retired dumbbell lift with an impossible stored best reads as a combined total.
     assert _current_unit_pr_kg(conn, "Shoulder Press (Dumbbell)", 72.0) == 36.0
     assert _current_unit_pr_kg(conn, "Shoulder Press (Dumbbell)", 40.0) == 40.0
+
+
+def _log_calls(conn, rows: list[tuple[str, int]]) -> None:
+    start = date(2026, 1, 5)
+    for i, (action, perf) in enumerate(rows):
+        conn.execute(
+            "INSERT INTO muscle_prescription_log "
+            "(week_start, muscle, action, target_sets, correct, outcome_perf) "
+            "VALUES (?, 'm', ?, 10, TRUE, ?)",
+            [(start + timedelta(weeks=i)).isoformat(), action, perf],
+        )
+
+
+def test_accuracy_baseline_discloses_scoring_and_per_action_counts(conn):
+    _log_calls(conn, [("hold" if i % 2 else "add", 4 if i % 3 else 2) for i in range(60)])
+    b = accuracy_baseline(conn)
+    assert b is not None
+    assert b["scoring_version"] == 1 and "add" in b["scoring"]
+    assert sum(v["n"] for v in b["by_action"].values()) == b["n"]
+    assert b["distinguishable_from_shuffled"] is False  # unrelated calls: no edge
+
+
+def test_accuracy_baseline_flags_a_real_signal(conn):
+    # Adds land on strong weeks, holds on steady ones: shuffling the calls breaks
+    # half the adds, so the real calls beat chance.
+    _log_calls(conn, [("add", 5) if i % 2 else ("hold", 3) for i in range(80)])
+    b = accuracy_baseline(conn)
+    assert b is not None and b["edge_vs_shuffled"] > 0.2
+    assert b["distinguishable_from_shuffled"] is True
+
+
+def test_accuracy_baseline_constant_outcomes_show_no_edge(conn):
+    _log_calls(conn, [("add" if i % 2 else "hold", 4) for i in range(60)])
+    b = accuracy_baseline(conn)
+    assert b is not None and b["edge_vs_shuffled"] == 0.0
+    assert b["distinguishable_from_shuffled"] is False

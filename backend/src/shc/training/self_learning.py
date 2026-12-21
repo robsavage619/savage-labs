@@ -16,7 +16,9 @@ parameter overrides a population default (audit trail).
 """
 
 import logging
+import math
 import random
+from typing import Any
 
 import duckdb
 
@@ -1414,7 +1416,7 @@ def _call_correct(action: str, outcome_perf: int) -> bool:
     return outcome_perf >= 3
 
 
-def accuracy_baseline(conn: duckdb.DuckDBPyConnection) -> dict[str, float | int] | None:
+def accuracy_baseline(conn: duckdb.DuckDBPyConnection) -> dict[str, Any] | None:
     """Compare logged calls with chance, excluding deloads (always scored correct).
 
     Returns:
@@ -1440,11 +1442,28 @@ def accuracy_baseline(conn: duckdb.DuckDBPyConnection) -> dict[str, float | int]
     for _ in range(200):
         rng.shuffle(actions)
         shuffled.append(score(actions))
+    logged = sum(_call_correct(r[0], r[1]) for r in rows) / len(rows)
+    chance = sum(shuffled) / len(shuffled)
+    by_action: dict[str, dict[str, float | int]] = {}
+    for action in sorted(set(actions)):
+        outcomes = [_call_correct(a, p) for a, p in rows if a == action]
+        by_action[action] = {"n": len(outcomes), "correct": round(sum(outcomes) / len(outcomes), 3)}
+    # ponytail: treats the scored weeks as independent draws, though one muscle's
+    # weeks are autocorrelated; use a block bootstrap by muscle if this flag is ever
+    # the deciding evidence for changing a policy.
+    se = math.sqrt(max(chance * (1 - chance), 1e-9) / len(rows))
     return {
-        "logged": round(sum(_call_correct(r[0], r[1]) for r in rows) / len(rows), 3),
-        "shuffled": round(sum(shuffled) / len(shuffled), 3),
+        "logged": round(logged, 3),
+        "shuffled": round(chance, 3),
         "always_hold": round(score(["hold"] * len(rows)), 3),
         "n": len(rows),
+        # The bar differs by action (add needs a 4, hold and cut a 3), so always-hold
+        # scoring above the logged calls shows the easier bar, not a better policy.
+        "scoring_version": 1,
+        "scoring": "add: outcome >= 4; hold/cut: outcome >= 3; deload excluded here",
+        "by_action": by_action,
+        "edge_vs_shuffled": round(logged - chance, 3),
+        "distinguishable_from_shuffled": abs(logged - chance) > 1.96 * se,
     }
 
 

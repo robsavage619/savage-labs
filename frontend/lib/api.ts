@@ -5,6 +5,13 @@ export interface AccuracyBaseline {
   shuffled: number;
   always_hold: number;
   n: number;
+  /** Scoring rule version and text: the bar differs by action, so always-hold is not a fair rival. */
+  scoring_version?: number;
+  scoring?: string;
+  by_action?: Record<string, { n: number; correct: number }>;
+  edge_vs_shuffled?: number;
+  /** Approximate (treats weeks as independent): whether logged calls beat shuffled ones beyond chance. */
+  distinguishable_from_shuffled?: boolean;
 }
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
