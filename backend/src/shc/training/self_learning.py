@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Phase 3 self-learning: fit personal volume landmarks and ACWR bands from Rob's data.
 
 Two fitted outputs:
@@ -14,6 +12,8 @@ Two fitted outputs:
 Both functions gate on minimum sample size and report loudly when a personal
 parameter overrides a population default (audit trail).
 """
+
+from __future__ import annotations
 
 import logging
 import math

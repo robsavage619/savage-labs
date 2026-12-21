@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Coverage audit for the curated-name → logged-name alias bridge.
 
 The plateau-triggered exercise rotation in :mod:`shc.training.autoregulation`
@@ -22,6 +20,8 @@ guarded two ways so a human confirm pass is quick and low-risk:
 Diagnosis only: nothing here writes to ``exercise_alias``. Confirmed candidates
 land via a hand-authored migration.
 """
+
+from __future__ import annotations
 
 import logging
 import re

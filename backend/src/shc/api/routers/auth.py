@@ -5,8 +5,8 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import RedirectResponse
 
-from shc.ingest.whoop import exchange_code, get_auth_url, sync_all
 from shc.ingest.apple_xml import ingest_export
+from shc.ingest.whoop import exchange_code, get_auth_url, sync_all
 
 _APPLE_HEALTH_XML = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Health Data/Fitness Data/export.xml"
 

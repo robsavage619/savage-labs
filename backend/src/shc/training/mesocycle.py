@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Mesocycle state machine and per-exercise progression scoring.
 
 Public API:
@@ -15,6 +13,8 @@ Public API:
     advance_mesocycle(conn, trigger) → MesocycleState
 """
 
+from __future__ import annotations
+
 import logging
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -23,8 +23,8 @@ import duckdb
 
 from shc.training.exercise_classifier import backfill_exercise_map
 from shc.training.load_mechanics import effective_reps_sql, per_hand_sql, set_weight_sql
-from shc.training.session_notes import unflagged_sql
 from shc.training.self_learning import fit_all
+from shc.training.session_notes import unflagged_sql
 
 log = logging.getLogger(__name__)
 

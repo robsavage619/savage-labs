@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Output-quality metrics for the data→LLM wiring.
 
 Schema/gate validation (``validate_plan``) proves a returned plan is *legal*.
@@ -16,6 +14,8 @@ All functions degrade gracefully (return ``None`` / empty) when the underlying
 table or column is missing, rather than fabricating SQL against a schema that
 isn't there.
 """
+
+from __future__ import annotations
 
 import json
 import logging

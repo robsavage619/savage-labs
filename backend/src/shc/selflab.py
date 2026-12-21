@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """n-of-1 self-experiment engine — the designed single-subject trials.
 
 This runs DESIGNED single-subject experiments: Rob deliberately
@@ -17,6 +15,8 @@ Every statistic is deterministic (no LLM).
 A CONFIRMED experiment writes an ``experiment_prior`` the engine may act on under
 the same gate-and-audit discipline as the fitted ACWR/volume bands.
 """
+
+from __future__ import annotations
 
 import hashlib
 import logging

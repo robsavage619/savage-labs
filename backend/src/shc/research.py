@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """The research team's shared machinery: a feature store, declarative
 hypotheses that run without new code, a belief ledger, and a notebook.
 
@@ -10,6 +8,8 @@ the interval for day-to-day carryover, sizes the question by power, and folds
 the result into the belief it was registered against. Every step is appended
 to the notebook; nothing in it is edited or deleted.
 """
+
+from __future__ import annotations
 
 import hashlib
 import json

@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Vault research retrieval system for SHC workout planning.
 
 The vault contains 400+ Obsidian notes covering training science, nutrition,
@@ -26,6 +24,8 @@ Scoring for excerpt selection is multi-signal:
   • exercise/movement name match (squat, bench, etc.) for session-specific notes
   • always-include flag for pinned foundational notes
 """
+
+from __future__ import annotations
 
 import logging
 import re

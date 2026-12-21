@@ -1,11 +1,11 @@
-from __future__ import annotations
-
 """n-of-1 self-experiment API — register a study, log daily adherence, score it.
 
 Thin HTTP surface over :mod:`shc.selflab`. Reads are open; mutations are
 admin-key gated like the rest of the platform. The analysis itself is entirely
 in ``selflab`` (deterministic, tested) — this layer only marshals I/O.
 """
+
+from __future__ import annotations
 
 from datetime import date
 

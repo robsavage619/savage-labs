@@ -1,6 +1,6 @@
-from __future__ import annotations
-
 """Vault search — grep Rob's Obsidian knowledge graph from the API."""
+
+from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 

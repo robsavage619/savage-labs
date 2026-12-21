@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Daily briefing context builder and persistence helpers.
 
 Generation is chat-driven — Claude produces the briefing in the chat interface,
@@ -14,6 +12,8 @@ All numeric facts in `build_daily_context` are derived from the canonical
 `shc.metrics.DailyState`. Adding a new metric here means adding it once in
 `shc/metrics.py` and rendering it as text here — never recomputing.
 """
+
+from __future__ import annotations
 
 import json
 import logging

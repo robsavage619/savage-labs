@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Single source of truth for "where Rob is today".
 
 `compute_daily_state(conn)` returns a typed `DailyState` dict consumed by:
@@ -25,6 +23,8 @@ Design notes
   uncoupled scale → rest/low/moderate per RES_ACWR_* thresholds, legs in last
   48h → reject leg day, propranolol day → shift HR zones, etc.).
 """
+
+from __future__ import annotations
 
 import json
 import logging

@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Reconcile what the engine SAYS against what the raw rows SHOW.
 
 Why this module exists
@@ -26,6 +24,8 @@ function it is checking proves nothing.
 Read the output as a prompt to investigate, not a pass/fail gate. A FAIL is a
 claim that two things which must agree do not.
 """
+
+from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
@@ -156,8 +156,8 @@ def check_volume_credit_sums(conn: duckdb.DuckDBPyConnection) -> Finding:
     and made this check fail on any week with secondary volume since 2026-08-21.
     """
     from shc.training.load_mechanics import set_weight_sql
-    from shc.training.volume import weekly_muscle_volume
     from shc.training.mesocycle import _iso_week_start
+    from shc.training.volume import weekly_muscle_volume
 
     ws = _iso_week_start(date.today())
     engine = {m: round(v, 2) for m, v in weekly_muscle_volume(conn, ws).items()}

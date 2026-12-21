@@ -3,8 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import logging
-import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -62,7 +61,7 @@ def ingest_fitbod(csv_path: Path | None = None, rebuild: bool = False) -> dict[s
         except ValueError:
             try:
                 started_at = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
-                started_at = started_at.replace(tzinfo=timezone.utc)
+                started_at = started_at.replace(tzinfo=UTC)
             except ValueError:
                 log.warning("Unparseable date: %s — skipping session", date_str)
                 skipped += 1

@@ -38,7 +38,6 @@ from shc.api.routers import (
     views,
     weekly_review,
 )
-from shc.config import settings
 from shc.db.schema import init_db
 from shc.ingest.apple import start_watcher, stop_watcher
 from shc.scheduler.jobs import get_scheduler, register_jobs

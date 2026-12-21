@@ -1,10 +1,10 @@
-from __future__ import annotations
-
 """Subject profile aggregator — the centrepiece of the /lab route.
 
 Composes self-learning, selflab, autoregulation, and oauth status into a single
 dossier for SUBJECT 001. Pure composition: no new science, no new tables.
 """
+
+from __future__ import annotations
 
 import logging
 
@@ -48,7 +48,11 @@ def _days_observed(conn: duckdb.DuckDBPyConnection, enrolled_on: str | None) -> 
 def _personalization(conn: duckdb.DuckDBPyConnection) -> dict:
     from shc.metrics import COND_ACWR_FORBID_LEGS
     from shc.training.mesocycle import active_mesocycle, volume_targets
-    from shc.training.self_learning import read_acwr_bands, read_deload_calibration, read_sleep_bands
+    from shc.training.self_learning import (
+        read_acwr_bands,
+        read_deload_calibration,
+        read_sleep_bands,
+    )
 
     state = active_mesocycle(conn)
     meso_id = state.id if state else ""

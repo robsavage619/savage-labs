@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Deterministic exercise-name → muscle classifier.
 
 Canonical muscle vocabulary (matches muscle_volume_targets + BodyDiagram keys):
@@ -10,6 +8,8 @@ Canonical muscle vocabulary (matches muscle_volume_targets + BodyDiagram keys):
 Rules are ordered specific-before-generic.  Returns (primary, secondaries) or
 None if the name cannot be classified confidently.
 """
+
+from __future__ import annotations
 
 import logging
 import re

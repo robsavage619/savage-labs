@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Workout plan context builder, validator, and persistence layer.
 
 Generation happens externally — either through the Claude chat interface
@@ -13,6 +11,8 @@ directly; it only:
      auto-regulation gates from `DailyState.gates`.
   4. Saves / loads plans to / from the workout_plans table.
 """
+
+from __future__ import annotations
 
 import json
 import logging
@@ -1147,8 +1147,8 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
             # #24 accepts them, so the list the planner picks from must show
             # them too — otherwise the context forbids what the validator allows.
             listed = {t for t, _ in hevy_tmpl_rows}
-            for extra in sorted(loggable_names(conn) - listed - absent):
-                by_group["Other (logged in Hevy, no template)"].append(extra)
+            for unlisted in sorted(loggable_names(conn) - listed - absent):
+                by_group["Other (logged in Hevy, no template)"].append(unlisted)
             total = sum(len(v) for v in by_group.values())
             lines.append(f"\n## AVAILABLE HEVY EXERCISES ({total} total — use VERBATIM names)")
             for group in sorted(by_group):
@@ -1171,7 +1171,6 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
     # ── Self-learning prescription — the per-muscle build order ───────────────
     try:
         from shc.training.autoregulation import prescription_context_block
-
         from shc.training.mesocycle import weekly_budget_block
 
         if gates.get("reentry"):

@@ -28,8 +28,6 @@ from shc.ai.workout_planner import (
 from shc.api.deps import require_admin_key
 from shc.db.schema import get_read_conn, get_write_conn, write_ctx
 from shc.ingest.clinical_profile import subject_dob
-from shc.stats import classify_change, swc
-from shc.stats.welch import welch_t as _lab_welch
 from shc.metrics import (
     MUSCLE_TO_GROUP,
     WHOOP_VO2_METRIC,
@@ -38,6 +36,8 @@ from shc.metrics import (
     vo2_metric,
 )
 from shc.metrics import muscle_group as _mg
+from shc.stats import classify_change, swc
+from shc.stats.welch import welch_t as _lab_welch
 from shc.training.load_mechanics import (
     COMBINED_LOGGING_ENDED,
     exceeds_per_hand_max,

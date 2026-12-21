@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Self-learning volume autoregulation — the prescriptive control loop.
 
 Deterministic, per-muscle, runs weekly. For each muscle it decides next week's
@@ -24,6 +22,8 @@ On top of the base tree:
 No LLM is involved. The output (:func:`weekly_prescription`) is the structured
 program the chat assembles the actual session from.
 """
+
+from __future__ import annotations
 
 import json
 import logging

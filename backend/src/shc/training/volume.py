@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Per-muscle weekly training volume — the corrected single source of truth.
 
 Replaces two earlier broken implementations:
@@ -15,6 +13,8 @@ credit is 1.0 — the vault's 1:1 synergist ratio, see the constant below. The
 weights are deliberately left alone and are not what this module counts by.
 Warmups and zero-load/zero-rep sets are excluded.
 """
+
+from __future__ import annotations
 
 import logging
 from collections import defaultdict
