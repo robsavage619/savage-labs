@@ -33,7 +33,7 @@ def ingest_fitbod(csv_path: Path | None = None, rebuild: bool = False) -> dict[s
 
     if rebuild:
         conn = get_read_conn()
-        before = conn.execute(
+        before = conn.execute(  # pyright: ignore[reportOptionalSubscript]
             "SELECT COUNT(*) FROM workout_sets ws JOIN workouts w ON w.id = ws.workout_id WHERE w.source = 'fitbod'"
         ).fetchone()[0]
         conn.execute("DELETE FROM workout_sets WHERE workout_id IN (SELECT id FROM workouts WHERE source = 'fitbod')")

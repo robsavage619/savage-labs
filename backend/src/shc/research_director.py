@@ -327,7 +327,7 @@ def _candidate_hypothesis(
     app = applicable_days(conn, meta, today)
     eff = effort(meta, app)
     if sc["days"] is not None and sc["gate"] == "ok":
-        eff["expected_date"] = (today + timedelta(days=sc["days"])).isoformat()
+        eff["expected_date"] = (today + timedelta(days=float(sc["days"]))).isoformat()
     else:
         eff["expected_date"] = None
     out = base | {

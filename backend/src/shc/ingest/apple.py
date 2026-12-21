@@ -4,12 +4,14 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import shutil
 import time
 from pathlib import Path
 
 from watchdog.events import FileClosedEvent, FileSystemEventHandler
 from watchdog.observers import Observer
+from watchdog.observers.api import BaseObserver
 
 from shc.config import settings
 from shc.db.schema import write_ctx
@@ -38,7 +40,7 @@ class _HAEHandler(FileSystemEventHandler):
         self._pending: dict[str, asyncio.TimerHandle] = {}
 
     def on_closed(self, event: FileClosedEvent) -> None:  # type: ignore[override]
-        path = Path(event.src_path)
+        path = Path(os.fsdecode(event.src_path))
         if path.suffix.lower() not in (".json", ".csv"):
             return
         key = str(path)
@@ -204,7 +206,7 @@ async def _store_hae(data: dict, content_hash: str) -> None:
                 )
 
 
-_observer: Observer | None = None
+_observer: BaseObserver | None = None
 
 
 def start_watcher(loop: asyncio.AbstractEventLoop) -> None:
@@ -212,9 +214,10 @@ def start_watcher(loop: asyncio.AbstractEventLoop) -> None:
     watch_dir = settings.hae_dir
     watch_dir.mkdir(parents=True, exist_ok=True)
     handler = _HAEHandler(loop)
-    _observer = Observer()
-    _observer.schedule(handler, str(watch_dir), recursive=False)
-    _observer.start()
+    observer = Observer()
+    observer.schedule(handler, str(watch_dir), recursive=False)
+    observer.start()
+    _observer = observer
     log.info("watching HAE folder %s", watch_dir)
 
 

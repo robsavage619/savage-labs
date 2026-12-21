@@ -197,7 +197,7 @@ def _map_workout_to_db(w: dict) -> tuple[dict, list[dict], list[dict]]:
             # Pass the log DATE: the per-hand convention changed on
             # COMBINED_LOGGING_ENDED, and testing a pre-switch combined total
             # without it quarantines legitimate sets (migration 0071's bug).
-            _logged_on = started_at.date() if hasattr(started_at, "date") else None
+            _logged_on = started_at.date() if isinstance(started_at, datetime) else None
             impossible = exceeds_per_hand_max(exercise_name, weight_kg, _logged_on)
             if impossible:
                 entry = {
@@ -383,7 +383,7 @@ async def _record_sync_error(error: Exception) -> None:
         )
 
 
-async def sync_workouts() -> dict[str, int]:
+async def sync_workouts() -> dict[str, Any]:
     """Sync Hevy, recording any failure so the app can show it, then re-raising."""
     try:
         return await _sync_workouts()
@@ -392,7 +392,7 @@ async def sync_workouts() -> dict[str, int]:
         raise
 
 
-async def _sync_workouts() -> dict[str, int]:
+async def _sync_workouts() -> dict[str, Any]:
     """Pull workouts from Hevy and upsert into the local DB.
 
     Uses GET /v1/workouts/events for incremental sync after initial load.
@@ -553,7 +553,7 @@ async def push_routine(plan: dict) -> dict:
     # the date in the title marks which day it's for.
     read_conn = get_read_conn()
     try:
-        count = read_conn.execute("SELECT COUNT(*) FROM hevy_exercise_templates").fetchone()[0]
+        count = read_conn.execute("SELECT COUNT(*) FROM hevy_exercise_templates").fetchone()[0]  # pyright: ignore[reportOptionalSubscript]
         existing_routine = read_conn.execute(
             "SELECT routine_id FROM hevy_routines ORDER BY pushed_at DESC LIMIT 1"
         ).fetchone()
@@ -660,7 +660,7 @@ def _warmup_sets(wu: dict) -> tuple[list[dict], str | None]:
         # A trailing unit (`... then 6 at 315 lb`) applies to every step.
         unit = next((m[3].lower() for m in reversed(found) if m and m[3]), "lb")
         if all(found):
-            for m in found:
+            for m in filter(None, found):
                 u = (m[3] or unit).lower()
                 w = float(m[2])
                 steps.append((int(m[1]), round(w if u == "kg" else w / 2.20462, 4)))

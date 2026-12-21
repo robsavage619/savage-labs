@@ -767,7 +767,7 @@ async def get_pickleball_trend(days: int = 90) -> dict[str, Any]:
             )
 
         # Tournament events
-        events_exist = conn.execute(
+        events_exist = conn.execute(  # pyright: ignore[reportOptionalSubscript]
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'tournament_events'"
         ).fetchone()[0]
 
@@ -846,7 +846,7 @@ def dupr_rating() -> dict[str, Any]:
     """Return the DUPR rating snapshot series plus the current value and sync state."""
     conn = get_read_conn()
     try:
-        table_exists = conn.execute(
+        table_exists = conn.execute(  # pyright: ignore[reportOptionalSubscript]
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'dupr_snapshots'"
         ).fetchone()[0]
         snapshots: list[dict[str, Any]] = []
@@ -1059,7 +1059,7 @@ def get_pickleball_matches() -> dict[str, Any]:
     """
     conn = get_read_conn()
     try:
-        table_exists = conn.execute(
+        table_exists = conn.execute(  # pyright: ignore[reportOptionalSubscript]
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'dupr_matches'"
         ).fetchone()[0]
         if not table_exists:

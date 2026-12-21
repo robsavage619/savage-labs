@@ -82,10 +82,11 @@ def _execution(conn: duckdb.DuckDBPyConnection, since: date) -> dict[str, Any]:
             continue  # a skipped day counts once above, not against every exercise
         sessions += 1
         for ex in exercises:
-            planned_sets = ex.get("sets") if isinstance(ex.get("sets"), int) else 0
+            sets_raw = ex.get("sets")
+            planned_sets = sets_raw if isinstance(sets_raw, int) else 0
             ex_total += 1
             sets_total += planned_sets
-            rows = done_today.get(ex.get("name"), [])
+            rows = done_today.get(ex.get("name") or "", [])
             ex_done += bool(rows)
             sets_done += min(planned_sets, len(rows))
             if not rows:

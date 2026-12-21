@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 import keyring
+import keyring.errors
 
 log = logging.getLogger(__name__)
 

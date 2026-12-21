@@ -84,7 +84,7 @@ def _real_row_count() -> int:
         init_db()
         conn = get_read_conn()
         return int(
-            conn.execute(
+            conn.execute(  # pyright: ignore[reportOptionalSubscript]
                 "SELECT COUNT(*) FROM recovery WHERE COALESCE(content_hash, '') <> 'seed'"
             ).fetchone()[0]
         )

@@ -104,7 +104,7 @@ def audit_sessions(conn: duckdb.DuckDBPyConnection) -> dict[str, Any]:
         if failed:
             excluded[failed] += 1
         else:
-            eligible[d] = float(pct)
+            eligible[d] = float(pct)  # pyright: ignore[reportArgumentType]
     return {
         "raw": len(rows),
         "eligible": eligible,

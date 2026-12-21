@@ -1491,7 +1491,7 @@ def prescription_accuracy(conn: duckdb.DuckDBPyConnection) -> dict[str, object]:
     retro = _retroactive_accuracy_all(conn)
 
     # Merge: logged takes precedence when available.
-    merged: dict[str, object] = {}
+    merged: dict[str, dict[str, Any]] = {}
     all_muscles = set(logged_acc) | set(retro)
     for muscle in sorted(all_muscles):
         if muscle in logged_acc and logged_acc[muscle]["n"] >= 5:
@@ -1503,13 +1503,9 @@ def prescription_accuracy(conn: duckdb.DuckDBPyConnection) -> dict[str, object]:
                 muscle, {"n": 0, "accuracy": None, "source": "insufficient"}
             )
 
-    total_scored = sum(
-        v["n"]
-        for v in merged.values()  # type: ignore[index]
-        if isinstance(v.get("n"), int)
-    )
+    total_scored = sum(v["n"] for v in merged.values() if isinstance(v.get("n"), int))
     total_correct = sum(
-        round(v["n"] * v["accuracy"])  # type: ignore[operator]
+        round(v["n"] * v["accuracy"])
         for v in merged.values()
         if isinstance(v.get("accuracy"), float)
     )

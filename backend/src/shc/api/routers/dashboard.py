@@ -1119,13 +1119,13 @@ async def momentum() -> dict:
 
     return {
         "this_week": {
-            "recovery_avg": round(_avg(rec_this), 1) if _avg(rec_this) is not None else None,
-            "sleep_avg_h": round(_avg(slp_this), 1) if _avg(slp_this) is not None else None,
+            "recovery_avg": round(v, 1) if (v := _avg(rec_this)) is not None else None,
+            "sleep_avg_h": round(v, 1) if (v := _avg(slp_this)) is not None else None,
             "sessions": ses_this,
         },
         "last_week": {
-            "recovery_avg": round(_avg(rec_last), 1) if _avg(rec_last) is not None else None,
-            "sleep_avg_h": round(_avg(slp_last), 1) if _avg(slp_last) is not None else None,
+            "recovery_avg": round(v, 1) if (v := _avg(rec_last)) is not None else None,
+            "sleep_avg_h": round(v, 1) if (v := _avg(slp_last)) is not None else None,
             "sessions": ses_last,
         },
     }
@@ -1200,8 +1200,8 @@ async def insights() -> list[dict]:
         dow_scores.setdefault(dow, []).append(r[1])
     if dow_scores:
         means = {d: sum(v) / len(v) for d, v in dow_scores.items() if v}
-        best = max(means, key=means.get)
-        worst = min(means, key=means.get)
+        best = max(means, key=means.__getitem__)
+        worst = min(means, key=means.__getitem__)
         labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         delta = means[best] - means[worst]
         if delta >= 4:
@@ -1943,7 +1943,7 @@ async def training_muscle_balance(weeks: int = Query(4, gt=0, le=52)) -> dict:
             {"w": weeks},
         ).fetchall()
         # "Pull" includes curls, so it can look balanced while back work has stopped.
-        back_sets = conn.execute(
+        back_sets = conn.execute(  # pyright: ignore[reportOptionalSubscript]
             """
             SELECT COUNT(*) FROM workout_sets_dedup ws
             JOIN exercise_muscle em ON em.exercise_name = ws.exercise AND em.role = 'primary'
@@ -3205,20 +3205,16 @@ async def fueling_today() -> dict:
         "protein_g": round(protein_g, 1) if protein_g else None,
         "protein_per_kg": protein_per_kg,
         "protein_target_g": protein_target_g,
-        "carbs_g": round(sums.get("dietary_carbs_g"), 1) if sums.get("dietary_carbs_g") else None,
-        "fat_g": round(sums.get("dietary_fat_g"), 1) if sums.get("dietary_fat_g") else None,
-        "fiber_g": round(sums.get("dietary_fiber_g"), 1) if sums.get("dietary_fiber_g") else None,
-        "sugar_g": round(sums.get("dietary_sugar_g"), 1) if sums.get("dietary_sugar_g") else None,
-        "water_ml": round(sums.get("dietary_water_ml"), 0)
+        "carbs_g": round(sums["dietary_carbs_g"], 1) if sums.get("dietary_carbs_g") else None,
+        "fat_g": round(sums["dietary_fat_g"], 1) if sums.get("dietary_fat_g") else None,
+        "fiber_g": round(sums["dietary_fiber_g"], 1) if sums.get("dietary_fiber_g") else None,
+        "sugar_g": round(sums["dietary_sugar_g"], 1) if sums.get("dietary_sugar_g") else None,
+        "water_ml": round(sums["dietary_water_ml"], 0) if sums.get("dietary_water_ml") else None,
+        "water_oz": round(sums["dietary_water_ml"] / 29.5735, 1)
         if sums.get("dietary_water_ml")
         else None,
-        "water_oz": round(sums.get("dietary_water_ml") / 29.5735, 1)
-        if sums.get("dietary_water_ml")
-        else None,
-        "sodium_mg": round(sums.get("dietary_sodium_mg"), 0)
-        if sums.get("dietary_sodium_mg")
-        else None,
-        "caffeine_mg": round(sums.get("dietary_caffeine_mg"), 0)
+        "sodium_mg": round(sums["dietary_sodium_mg"], 0) if sums.get("dietary_sodium_mg") else None,
+        "caffeine_mg": round(sums["dietary_caffeine_mg"], 0)
         if sums.get("dietary_caffeine_mg")
         else None,
         "has_diet_data": kcal_in is not None or protein_g is not None,
@@ -4718,7 +4714,9 @@ def _fallback_plan(rec_score, days_since, hrv_sigma, acwr, sleep_hours, today, s
     state_tier = (state.get("readiness") or {}).get("tier")
     readiness_tier = state_tier or "unavailable"
     cap = gates.get("max_intensity") or "moderate"
-    from_tier = {"green": "high", "yellow": "moderate", "red": "low"}.get(state_tier, "moderate")
+    from_tier = {"green": "high", "yellow": "moderate", "red": "low"}.get(
+        state_tier or "", "moderate"
+    )
     intensity = min(from_tier, cap, key=_INTENSITY_RANK.__getitem__)
     if gates.get("deload_required") or gates.get("reentry"):
         intensity = min(intensity, "low", key=_INTENSITY_RANK.__getitem__)
@@ -5504,7 +5502,7 @@ async def training_after_action() -> dict:
         target_reps = plan_target.get("target_reps")
         target_rpe = plan_target.get("target_rpe")
         target_weight_lbs = plan_target.get("target_weight_lbs") or (
-            round(plan_target.get("target_weight_kg") * LB_PER_KG)
+            round(plan_target["target_weight_kg"] * LB_PER_KG)
             if plan_target.get("target_weight_kg")
             else None
         )

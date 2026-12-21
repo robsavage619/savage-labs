@@ -123,7 +123,7 @@ def backup_database(conn: duckdb.DuckDBPyConnection, dest_dir: Path, keep: int =
         Path of the new backup.
     """
     conn.execute("CHECKPOINT")
-    source = Path(conn.execute("SELECT path FROM duckdb_databases() WHERE NOT internal").fetchone()[0])
+    source = Path(conn.execute("SELECT path FROM duckdb_databases() WHERE NOT internal").fetchone()[0])  # pyright: ignore[reportOptionalSubscript]
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / f"shc-{date.today().isoformat()}.duckdb"
     # cp -c clones on APFS (instant, shares blocks); plain cp when crossing volumes.

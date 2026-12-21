@@ -22,7 +22,7 @@ async def hevy_status() -> dict:
         sync_row = conn.execute(
             "SELECT last_sync_at, cursor FROM oauth_state WHERE source = 'hevy'"
         ).fetchone()
-        template_count = conn.execute("SELECT COUNT(*) FROM hevy_exercise_templates").fetchone()[0]
+        template_count = conn.execute("SELECT COUNT(*) FROM hevy_exercise_templates").fetchone()[0]  # pyright: ignore[reportOptionalSubscript]
         routine_rows = conn.execute(
             "SELECT date, routine_id, title, pushed_at FROM hevy_routines ORDER BY date DESC LIMIT 10"
         ).fetchall()

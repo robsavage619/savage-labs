@@ -221,7 +221,7 @@ async def _behavior_catalog() -> dict[int, str]:
             if raw_id is None or name is None:
                 continue
             try:
-                catalog[int(raw_id)] = str(name).strip()
+                catalog[int(raw_id)] = str(name).strip()  # pyright: ignore[reportArgumentType]
             except (TypeError, ValueError):
                 continue
 
@@ -302,7 +302,7 @@ async def sync_journal_api(days: int = 30) -> dict:
             # question alone, so that would split one behavior's history into
             # two half-length series. The CSV is a complete export for the days
             # it covers, so per-date is the right granularity.
-            csv_rows = conn.execute(
+            csv_rows = conn.execute(  # pyright: ignore[reportOptionalSubscript]
                 "SELECT COUNT(*) FROM whoop_journal WHERE date = ? AND source = 'csv'",
                 [entry_date],
             ).fetchone()[0]
