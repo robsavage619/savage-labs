@@ -1,6 +1,6 @@
 # Remediation report: full-system audit of 2026-12-20
 
-Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `44585ea`. Pushed through `a2ddc53` and deployed to the iMac at that revision; the later commits are local (see E).
+Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `caa6791` (21), all pushed to `origin/main` and deployed to the iMac at `caa6791` (see E).
 
 ## A. Issue completion matrix
 
@@ -17,8 +17,8 @@ Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `44585ea`. Pus
 | SHC-09 | Root cause found; needs a re-auth by Rob | The scheduler job is live (05:30 daily). The iMac API log shows the same sequence every day: the stored token is rejected (401), the refresh is refused (410), and the password login returns 400. The failure paths only logged, so nothing surfaced. `/freshness` now says paused, failing (with the error) or stale, and the job records its failure, which first shows after the next 05:30 run. The fix is the in-app email-code sign-in on the sync chip; I did not probe the code routes. | 3 in `test_freshness_endpoint.py` | `796a85d` |
 | SHC-10 | Fixed and verified | Dead, shadowed `GET /training/progression` handler (also read a column the view lacks). Removed. | `test_api_route_uniqueness.py` (red before) | `be5d376` |
 | SHC-11 | Investigated; contract extended | See C3. `forecast_view` now returns `baseline_only` and `live_call` (better, worse or tie). No UI display added. | `test_forecast_integrity.py` (4) | `292a112` |
-| SHC-12 | Fixed and verified | Ruff 155 to 0 (133 were `from __future__` above the module docstring). Pyright 65 to 0: real narrowing fixes, plus a scoped ignore on ten `COUNT(*)` reads that cannot return None. ESLint 12 errors to 0 (20 warnings remain); two set-state-in-effect hits are suppressed with a stated reason. Two dead locals and the 16-week volume query that only fed them were removed. | full suite | `c7fa8e0`, `ce13878`, `94c022c`, `d467fd1` |
-| SHC-13 | Fixed and verified (build) | The standard build exits 0 with network access (TypeScript passes, 17 of 17 pages); the audit failure was its network-restricted sandbox. The three typefaces the CSS uses now come from `next/font/google`, so Next serves them from this origin; four unreferenced families and the runtime Google links are gone. The build output holds no Google font URL. Not yet seen in a browser (not deployed). | n/a | `8a8c1e2` |
+| SHC-12 | Fixed and verified | Ruff 155 to 0 (133 were `from __future__` above the module docstring). Pyright 65 to 0: real narrowing fixes, plus a scoped ignore on ten `COUNT(*)` reads that cannot return None. ESLint 12 errors to 0; two set-state-in-effect hits are suppressed with a stated reason, and 20 warnings fell to 5 once the unreachable components (see D) were deleted. Two dead locals and the 16-week volume query that only fed them were removed. | full suite | `c7fa8e0`, `ce13878`, `94c022c`, `d467fd1`, `caa6791` |
+| SHC-13 | Fixed and verified (build) | The standard build exits 0 with network access (TypeScript passes, 17 of 17 pages); the audit failure was its network-restricted sandbox. The three typefaces the CSS uses now come from `next/font/google`, so Next serves them from this origin; four unreferenced families and the runtime Google links are gone. The build output holds no Google font URL. Live check on the iMac: 0 Google font links, every font file served from the app's own host, the three families loaded. | n/a | `8a8c1e2` |
 | SHC-14 | Fixed (scoped) | Added: every `/api` path in the frontend client is a mounted route; the fallback plan's keys are declared on the frontend `WorkoutPlan` type (red when a field is dropped); the Lab page's pending set equals the review queue; the healthspan route a browser reads carries the unit reconciliation. The seeded replay already drives planner, validator, save and decision on isolated rows. Not built: a model-in-the-loop proposal-to-result lifecycle test. | 8 across 4 files | `55eced4` |
 
 ## B. Before and after
@@ -29,7 +29,7 @@ Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `44585ea`. Pus
 | Backend test failures | 0 | 0 |
 | Ruff violations | 155 | 0 |
 | Pyright errors | 57 | 0 (pyright latest; 65 before this pass) |
-| ESLint | 12 errors, 20 warnings | 0 errors, 18 warnings |
+| ESLint | 12 errors, 20 warnings | 0 errors, 5 warnings |
 | TypeScript errors | 0 | 0 |
 | Duplicate routes | 1 | 0 |
 | Unsupported scheduled forecast requests | 1 | 0 |
@@ -50,9 +50,10 @@ Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `44585ea`. Pus
 
 ## D. Remaining risks
 
-- DUPR needs Rob's in-app sign-in (SHC-09); until then the rating stays stale. After the next 05:30 run `/freshness` should read "failing" with the reason.
-- The font change and the lint fixes to `body-panel`, `pillar-sleep`, `checkin-card` and `metric` are built and type-checked but not seen in a browser: they are not deployed.
-- `deploy/jobs/lab.md` on the iMac was replaced with the repo copy; its first effect is tomorrow's 13:00 run.
+- DUPR needs Rob's in-app sign-in (SHC-09); until then the rating stays stale. After the next 05:30 run `/freshness` should read "failing" with the reason. The deployed code has not yet seen a 05:30 run, so that state is untested in production.
+- The corrected `lab.md` is on the iMac and in sync with the repo; its first effect is the 13:00 run on 2026-12-21, which has not happened yet.
+- The fallback plan path (SHC-01) has not run in production: the live plan today is a validated Claude plan, so the fallback was never exercised.
+- Twenty components no route reaches were deleted (`caa6791`): the trend-intelligence group and the three `pillar-*` files. Of the four lint fixes I could not browser-check, `body-panel` and `pillar-sleep` went with them; `checkin-card` and `ui/metric` are live and were checked. Ten `lib/` files (mostly `*.test.mjs` and the helpers they test) are also unreachable from the app routes and were left alone, as were the `.card-help` rules in `globals.css`.
 - `ingest/hevy.py` passes the raw JSON start time to the per-hand limit check, so the date is never supplied. Behavior is unchanged by this work; worth a look.
 - Pre-existing format drift in `db/schema.py`, `ingest/fitbod.py`, `ingest/apple_xml.py`, `api/auth.py`, `experiments.py`, `subject.py`, `selflab.py` and `test_healthspan_review.py` was left alone.
 
@@ -61,9 +62,9 @@ Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `44585ea`. Pus
 | Stage | State |
 |---|---|
 | Implemented locally | All of the above |
-| Committed | 19 commits on `main`, `83c33ff` to `44585ea` |
-| Pushed to `origin/main` | Through `a2ddc53`; `ce13878` onward is local |
-| Deployed to the iMac | `a2ddc53` (SHC-01 to SHC-12 as first committed); `lab.md` replaced |
-| Verified against the live app | Read-only GETs: the new forecast fields and the 422 on an unsupported metric are live, the API and web answer, and the training call renders consistently on desktop and mobile. The fallback plan and the DUPR failed state have not run in production. |
+| Committed | 21 commits on `main`, `83c33ff` to `caa6791`, plus this report |
+| Pushed to `origin/main` | Through `caa6791` |
+| Deployed to the iMac | `caa6791`, the whole series (deploy script reported it and exited 0); the job prompts on the host match the repo |
+| Verified against the live app | Read-only GETs: the new forecast fields and the 422 on an unsupported metric are live; the API and the `/`, `/body`, `/lab` and `/training` routes answer 200. Browser, on the revision before the deletion: the training call is consistent with the gates and plan on desktop and mobile with no horizontal overflow, fonts are self-hosted, and the check-in card renders with no console errors. After the final deploy: the home page renders with the check-in card, no Google font links, no stuck skeletons and no console errors. Not yet run in production: the fallback plan, the DUPR failed state and the new Lab prompt. |
 
 A passing unit test is not evidence that a production defect is resolved.
