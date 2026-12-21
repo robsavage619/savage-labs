@@ -1,0 +1,69 @@
+# Remediation report: full-system audit of 2026-12-20
+
+Audited commit `ed552a0`. Work is on `main`, commits `83c33ff` to `c7fa8e0`. Nothing here is pushed or deployed (see E).
+
+## A. Issue completion matrix
+
+| ID | Status | Root cause | Tests added | Commit |
+|---|---|---|---|---|
+| SHC-01 | Fixed and verified (unit) | `_fallback_plan` derived its own tier (green when no recovery) and ignored every gate. Now reads tier and gates from `compute_daily_state`; missing recovery is `unavailable`; honors intensity cap, rest, deload, re-entry, z2-only, forbidden groups and muscles; flagged `provisional` and `validated: false`; Hevy push refuses it. | `test_workout_fallback.py` (8; red before, green after) | `83c33ff` |
+| SHC-02 | Fixed and verified (unit) | Warm-up sets were emitted with null reps, weight and duration for descriptive text. Added `_warmup_sets`: durations, single loads, `A at X then B at Y` ramps, ranges; lb to kg; unparsed text kept in notes. | `test_hevy_warmup_contract.py` (11; 4 red before) | `1801b64` |
+| SHC-03 | Fixed and verified (unit, tsc, eslint); not browser-checked | Headline came from the readiness score alone. `trainingCall` takes it from the validated plan, capped by gates, with readiness shown separately; carried, provisional or fallback plans cannot speak for today; a plan above changed gates shows "Re-check plan". | `frontend/tests/training-call.test.mjs` (7), run with `npm run test:unit` | `40cd94f` |
+| SHC-04 | Fixed and verified | The strength forecast target was retired on purpose (the 11-23 Lab audit says delete it, never scored) but `deploy/jobs/lab.md` still asked for it, so each run hit a 422. Prompt corrected; no forecast capability invented. | `test_research_job_contract.py` (2; red on the old prompt) | `794c1ca` |
+| SHC-05 | Investigated, functioning as intended; observability fixed | See C. The UI marked the methodologist "Overdue" after 100 h regardless of the queue. Overdue now needs an item pending past the limit. | `frontend/tests/lab-health.test.mjs` (3) | `9e04bb7` |
+| SHC-06 | Partially resolved | The accuracy figure mixes sources and an asymmetric bar (see C). Added disclosure only: scoring rule and version, per-action counts, edge over shuffled, a distinguishability flag. No score, threshold or policy changed. Chronological and multi-outcome evaluation not built. | 3 in `test_audit_fixes_2026_11.py` | `5874e19` |
+| SHC-07 | Fixed and verified | `score()` averaged over all seven dose weeks, future ones included. Now completed weeks only, future weeks null, `delivered` null until the window closes, nothing after the as-of date is read. Post-close check and thresholds unchanged. | 4 in `test_block_experiment.py` (red before) | `a0aba1d` |
+| SHC-08 | Fixed and verified | Raw-string unit comparison: Apple reports steps as `count` (registry says `steps`), and two ALT draws read `unit/L`. Spelling variants fold to one unit; real mismatches (mg/dL against U/L) still flag. Raw rows untouched. | 3 in `test_healthspan_review.py` | `c52fd47` |
+| SHC-09 | Partially resolved | The scheduler job is live (05:30 daily); the "disabled" comment was stale. `needs_reauth` is false, so it is not waiting on a code. The last stamp is 2026-12-11 and nothing since, and the failure paths only logged. Cause not determinable from the laptop. `/freshness` now says paused, failing (with the error) or stale, and the scheduled job records its failure. | 3 in `test_freshness_endpoint.py` | `796a85d` |
+| SHC-10 | Fixed and verified | Dead, shadowed `GET /training/progression` handler (also read a column the view lacks). Removed. | `test_api_route_uniqueness.py` (red before) | `be5d376` |
+| SHC-11 | Investigated; contract extended | See C3. `forecast_view` now returns `baseline_only` and `live_call` (better, worse or tie). No UI display added. | `test_forecast_integrity.py` (4) | `292a112` |
+| SHC-12 | Partially resolved | 133 of 155 ruff hits were `from __future__` above the module docstring in 18 files; moved. Plus 12 safe autofixes and one rename. Pyright and ESLint not addressed. | full suite | `c7fa8e0` |
+| SHC-13 | Investigated and functioning | The standard build exits 0 with network access (TypeScript passes, 17 of 17 pages). The audit failure was its network-restricted sandbox. Fonts not self-hosted. | n/a | none |
+| SHC-14 | Partially resolved | Contract tests added for fallback, warm-up, job prompts, route uniqueness, forecast. Not built: planner to validator to persistence to frontend round-trip, research queue to Lab UI, healthspan end to end. | see above | n/a |
+
+## B. Before and after
+
+| Metric | Before | After |
+|---|---:|---:|
+| Backend tests passing | 2,233 | 2,274 |
+| Backend test failures | 0 | 0 |
+| Ruff violations | 155 | 25 |
+| Pyright errors | 57 | 65 with pyright latest (not comparable; none in changed lines; the audit's version is not what `uv run pyright` resolves here) |
+| ESLint | 12 errors, 20 warnings | unchanged |
+| TypeScript errors | 0 | 0 |
+| Duplicate routes | 1 | 0 |
+| Unsupported scheduled forecast requests | 1 | 0 |
+| Fallback gate violations | 1 | 0 (unit-level) |
+| Lost warm-up sets (Dec 20 fixture) | 4 | 0 |
+| Standard production build | Unverified | Passes (exit 0) |
+
+## C. Research integrity
+
+1. **Idle daily and weekly lanes.** Their queues are empty because no question is active: all 16 are rejected (9) or retired (7). The last formal proposal was 2026-11-17. The monthly lane holds the biceps block. The Lab job ran every day with exit 0 and specialists wrote agenda and exploration entries daily, so this reads as nothing eligible, not a failed pipeline. The roadmap names the gaps (no designed outcome for weight or waist, none for glutes, VO2 not an outcome yet). The notebook does not record which candidates were considered and dropped, so "why none proposed" is only partly answerable.
+2. **Methodologist overdue?** No. It acts only on a waiting item (reviews on 11-10, 11-11, 11-12, 11-16, 11-17, 11-23, 12-02, 12-05, 12-06, 12-09, 12-15), the review queue was empty, and the 100-hour clock was the wrong test (fixed).
+3. **Historical RMSE equals baseline.** No active belief predicts the target, so every bet is exactly zero, the same as the baseline. The backtest already withholds skill with a reason; the live skill is a hair off zero and is a tie, not a finding.
+4. **Is the accuracy metric meaningful?** Not as a measure of skill. It mixes logged and retroactive sources and counts deloads as always correct. The bar is asymmetric (add needs 4, hold needs 3), which is why always-hold outscores the logged calls. The logged calls are about a point above shuffled calls. The 234 against 174 gap is deloads plus rows without an outcome, plus the retroactive source; the exact split needs the live DB.
+5. **Evidence that adaptive prescriptions help?** None in this data.
+6. **Agents working end to end?** Daily runs complete and specialists produce entries; the methodologist reviews what is queued. I did not add a full proposal-to-result lifecycle test, and did not exercise it in production.
+7. **Experiment delivery temporally correct?** Now yes (SHC-07); the protocol, thresholds and decision date are untouched.
+8. **Needs more longitudinal data:** the biceps block (its single look is 2027-02-07), forecast skill, and whether the prescription engine beats a simple policy.
+
+## D. Remaining risks
+
+- Pyright (65), ESLint (12 errors, 20 warnings), 25 ruff hits (13 deliberate late imports, branch simplifications in `dashboard.py`). Pyright's `fetchone()[0]` Optional subscripts can crash on an empty table. Next step: fix those first.
+- DUPR sync has not stamped since 2026-12-11. Next step: read the iMac `api.log` for the 05:30 job.
+- SHC-03 is not verified in a browser on desktop or mobile; SHC-06 chronological evaluation not built.
+- `deploy/jobs/lab.md` takes effect only after `deploy/imac.sh`.
+- Six touched files were already unformatted at HEAD and were left alone.
+
+## E. Deployment verification
+
+| Stage | State |
+|---|---|
+| Implemented locally | All of the above |
+| Committed | 12 commits on `main`, `83c33ff` to `c7fa8e0` |
+| Pushed to `origin/main` | No |
+| Deployed to the iMac | No |
+| Verified against the live app | No. Live endpoints were read (GET only) for the investigation; none of the fixes has run against production. |
+
+A passing unit test is not evidence that a production defect is resolved.
