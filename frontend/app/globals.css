@@ -5,9 +5,9 @@
 
   /* Type. Display carries verdicts and big numerals; body carries prose; data
      carries labels, units and anything tabular. */
-  --font-display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
-  --font-body:    "Instrument Sans", system-ui, -apple-system, sans-serif;
-  --font-data:    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-bricolage), var(--font-instrument), system-ui, sans-serif;
+  --font-body:    var(--font-instrument), system-ui, -apple-system, sans-serif;
+  --font-data:    var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
   /* Orbitron is retained only so legacy `var(--font-orbitron)` reads resolve;
      it now points at the display face rather than loading Orbitron Black. */
   --font-orbitron: var(--font-display);
