@@ -208,3 +208,38 @@ def test_routes_review_and_goal_errors(conn, monkeypatch) -> None:
     with pytest.raises(HTTPException) as missing:
         asyncio.run(router.archive_goal("nope"))
     assert missing.value.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("reported", "registry", "same"),
+    [
+        ("count", "steps", True),
+        ("Count ", "steps", True),
+        ("unit/L", "U/L", True),
+        ("Units/L", "U/L", True),
+        ("IU/L", "U/L", True),
+        ("mg/dL", "U/L", False),
+        ("steps", "count", True),
+    ],
+)
+def test_canonical_unit_folds_spellings_not_different_units(
+    reported: str, registry: str, same: bool
+) -> None:
+    assert (hr.canonical_unit(reported) == hr.canonical_unit(registry)) is same
+
+
+def test_step_count_reported_as_count_is_not_a_conflict(conn) -> None:
+    for i in range(20):
+        _meas(conn, "step_count", TODAY - timedelta(days=i + 1), 8000.0 + i, "apple_health", "count")
+    m = _marker(hr.build(conn, TODAY), "steps")
+    assert m["unit_conflict_dates"] == []
+    assert m["collection_dates"] == 20
+
+
+def test_alt_written_as_unit_per_litre_is_kept_and_a_real_mismatch_is_flagged(conn) -> None:
+    ok, bad = TODAY - timedelta(days=60), TODAY - timedelta(days=30)
+    _lab(conn, "ALT", ok, 24.0, "unit/L")
+    _lab(conn, "ALT", bad, 25.0, "mg/dL")
+    m = _marker(hr.build(conn, TODAY), "alt")
+    assert m["unit_conflict_dates"] == [str(bad)]
+    assert m["source_trend"]["segments"][0]["n"] == 1

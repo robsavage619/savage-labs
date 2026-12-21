@@ -56,6 +56,24 @@ def _d(v: Any) -> date:
     return v if isinstance(v, date) else date.fromisoformat(str(v)[:10])
 
 
+# Spellings of one unit, not different units. Keys and values are lowercase with no
+# spaces. HealthKit reports step counts as the dimensionless "count"; an enzyme's
+# international unit is numerically the same as its "unit" (1 IU = 1 U). Anything
+# not listed here (mg/dL against U/L, say) stays a real conflict.
+_UNIT_ALIASES = {
+    "count": "steps",
+    "unit/l": "u/l",
+    "units/l": "u/l",
+    "iu/l": "u/l",
+}
+
+
+def canonical_unit(unit: str) -> str:
+    """Lowercase, space-free unit with known spelling variants folded together."""
+    u = "".join(unit.lower().split())
+    return _UNIT_ALIASES.get(u, u)
+
+
 def _labels(
     conn: duckdb.DuckDBPyConnection, table: str, metric: str
 ) -> tuple[dict[date, str], dict[date, set[str]]]:
@@ -139,8 +157,12 @@ def enrich(
     table, metric = reg["source_table"], reg["source_metric"]
     series = health_markers._series(conn, table, metric, today)
     src, units = _labels(conn, table, metric)
-    clean = [(d, v) for d, v in series if units.get(d, set()) <= {reg["unit"].lower()}]
-    conflicts = sorted(str(d) for d, _ in series if d not in {c for c, _ in clean})
+    canon = canonical_unit(reg["unit"])
+    clean = [
+        (d, v) for d, v in series if {canonical_unit(u) for u in units.get(d, set())} <= {canon}
+    ]
+    clean_dates = {d for d, _ in clean}
+    conflicts = sorted(str(d) for d, _ in series if d not in clean_dates)
     readings = [(d, v, src.get(d) or table) for d, v in clean]
     out = source_trend(readings, today)
     last = series[-1][0] if series else None
