@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type SleepEntry } from "@/lib/api";
 
@@ -87,6 +88,7 @@ function clock12(hhmmss: string | null): string {
 }
 
 export function PillarSleep() {
+  const [nowMs] = useState(() => Date.now());
   const { data, isLoading } = useQuery({
     queryKey: ["sleep-7"],
     queryFn: () => api.sleepRecent(7),
@@ -123,7 +125,7 @@ export function PillarSleep() {
   const tibMin = sleepState?.recommended_tib_min ?? null;
   const vsOptimal = sleepState?.midpoint_vs_optimal_h ?? null;
   const winAgeDays =
-    winAsOf != null ? Math.floor((Date.now() - new Date(`${winAsOf}T12:00:00`).getTime()) / 86_400_000) : null;
+    winAsOf != null ? Math.floor((nowMs - new Date(`${winAsOf}T12:00:00`).getTime()) / 86_400_000) : null;
   // Past a week it is not a recommendation for tonight any more.
   const winUsable = winStart != null && winEnd != null && winAgeDays != null && winAgeDays <= 7;
 

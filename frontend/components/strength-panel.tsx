@@ -96,7 +96,15 @@ function Heatmap() {
 
 // ── Volume trend with overload signal ────────────────────────────────────────
 
-const VolumeTooltip = ({ active, payload, label }: any) => {
+const VolumeTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: { payload: { volume_kg?: number | null; sets: number; sessions: number } }[];
+  label?: string;
+}) => {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (

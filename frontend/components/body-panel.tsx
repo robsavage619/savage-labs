@@ -341,6 +341,20 @@ function VO2MaxPanel() {
 
 // ── Steps ─────────────────────────────────────────────────────────────────────
 
+const StepTooltip = ({ active, payload, label }: {
+  active?: boolean;
+  payload?: { value: number | null }[];
+  label?: string;
+}) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border px-3 py-2 text-[11px] font-mono" style={{ background: "var(--card-hover)", borderColor: "var(--hairline-strong)" }}>
+      <p className="text-[var(--text-dim)] mb-1">{label}</p>
+      <p className="text-[var(--text-primary)]">{payload[0].value?.toLocaleString()} steps</p>
+    </div>
+  );
+};
+
 function StepsPanel() {
   const recent = useQuery({
     queryKey: ["steps-90"],
@@ -361,20 +375,6 @@ function StepsPanel() {
 
   const avg = data.length ? Math.round(data.reduce((s, d) => s + d.steps, 0) / data.length) : 0;
   const formatted = data.map(d => ({ label: d.date.slice(5), steps: d.steps }));
-
-  const StepTooltip = ({ active, payload, label }: {
-    active?: boolean;
-    payload?: { value: number | null }[];
-    label?: string;
-  }) => {
-    if (!active || !payload?.length) return null;
-    return (
-      <div className="rounded-lg border px-3 py-2 text-[11px] font-mono" style={{ background: "var(--card-hover)", borderColor: "var(--hairline-strong)" }}>
-        <p className="text-[var(--text-dim)] mb-1">{label}</p>
-        <p className="text-[var(--text-primary)]">{payload[0].value?.toLocaleString()} steps</p>
-      </div>
-    );
-  };
 
   return (
     <div className="space-y-2">

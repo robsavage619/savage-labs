@@ -121,8 +121,8 @@ export function PickleballPane() {
     <div className="@container space-y-6">
       <p className="shc-helptext">
         <span className="text-[var(--text-muted)]">4.5 → 5.0 lens. </span>
-        The primary rate limiter isn't power — it's reset consistency and decision-making under
-        fatigue. This panel tracks whether you're playing fresh or degraded, and whether your
+        The primary rate limiter isn&apos;t power — it&apos;s reset consistency and decision-making under
+        fatigue. This panel tracks whether you&apos;re playing fresh or degraded, and whether your
         autonomic recovery is improving after pickleball sessions over time.
       </p>
 
@@ -163,7 +163,7 @@ export function PickleballPane() {
             No pickleball sessions in the last 90 days.
           </p>
           <p className="text-[10.5px] text-[var(--text-faint)] mt-1">
-            Sessions are pulled from WHOOP workouts with "pickleball" modality.
+            Sessions are pulled from WHOOP workouts with &quot;pickleball&quot; modality.
           </p>
         </div>
       ) : (
@@ -517,7 +517,7 @@ export function PickleballPane() {
       <p className="text-[10px] text-[var(--text-faint)] leading-relaxed pt-2 border-t border-[var(--hairline)]">
         4.5→5.0 research: the primary physical separator at this level is hand speed (NVZ firefights)
         and reset consistency under pressure — not power or aerobic capacity. This panel tracks
-        whether you're playing in a recovered state and whether autonomic resilience improves over time.
+        whether you&apos;re playing in a recovered state and whether autonomic resilience improves over time.
       </p>
     </div>
   );

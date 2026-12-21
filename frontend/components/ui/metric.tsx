@@ -15,6 +15,7 @@ function useCountUp(target: number | null, enabled: boolean, durationMs = 520) {
 
   useEffect(() => {
     if (!enabled || target == null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- snaps to the target when animation is off
       setVal(target);
       return;
     }

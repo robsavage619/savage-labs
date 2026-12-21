@@ -157,7 +157,7 @@ export function PillarTrainingLoad() {
         style={{ background: "oklch(1 0 0 / 0.025)" }}
       >
         <div className="min-w-0">
-          <p className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Today's call</p>
+          <p className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Today&apos;s call</p>
           <p className="text-[14px] font-semibold" style={{ color: readinessColor }}>{readiness.label}</p>
         </div>
         {readiness.detail && (

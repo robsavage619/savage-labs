@@ -49,6 +49,7 @@ export function CheckinCard() {
   useEffect(() => {
     const t = today.data;
     if (!t) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- seeds the form from the fetched check-in
     setPropranolol(t.propranolol_taken ?? null);
     setWeightLbs(
       t.body_weight_kg != null ? Math.round(t.body_weight_kg * 2.20462).toString() : "",
