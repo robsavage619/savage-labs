@@ -1058,6 +1058,10 @@ export interface ResearchForecast {
   } | null;
   live: { date: string; predicted: number; actual: number | null; made_at: string }[];
   live_skill: number | null;
+  /** Better, worse or tie against the zero baseline; null under 10 scored bets. */
+  live_call?: "better" | "worse" | "tie" | null;
+  /** True when no live bet ever left the baseline, so there is no model to grade. */
+  baseline_only?: boolean;
   live_n: number;
   target?: ForecastTargetInfo & { horizon_days: number; unit: string | null };
   targets?: ForecastTargetInfo[];

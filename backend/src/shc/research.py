@@ -2193,7 +2193,12 @@ def forecast_view(
             for d, p, a, m in reversed(live)
         ],
         "live_skill": _skill(scored),
+        # Better, worse or tie against the zero baseline, so a skill a hair off zero
+        # reads as no difference. None under 10 scored points.
+        "live_call": _skill_call(scored),
         "live_n": len(scored),
+        # True when no live bet ever left the baseline: the "model" is the baseline.
+        "baseline_only": bool(live) and all(float(p) == 0.0 for _, p, _, _ in live),
         "target": {
             "metric": target.metric,
             "label": target.label,
