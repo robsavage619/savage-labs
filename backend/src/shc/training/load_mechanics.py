@@ -1,8 +1,3 @@
-from __future__ import annotations
-
-import datetime as _dt
-import re
-
 """Exercise load mechanics — how a logged weight maps to per-limb load.
 
 Hevy logs two-implement lifts (a dumbbell in each hand, a cable stack per hand)
@@ -27,6 +22,10 @@ The classifier stays name-based and deterministic, mirroring
 LABEL, not for any weight math.
 """
 
+from __future__ import annotations
+
+import datetime as _dt
+import re
 from enum import StrEnum
 
 

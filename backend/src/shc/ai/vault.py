@@ -628,7 +628,7 @@ class VaultIndex:
                 break
 
         # Headings
-        headings = [l.strip() for l in content.split("\n") if re.match(r"^#{1,3} ", l)]
+        headings = [ln.strip() for ln in content.split("\n") if re.match(r"^#{1,3} ", ln)]
 
         body_excerpt = content[:1500]
         excerpt = _extract_sections(content) or content[:2000]

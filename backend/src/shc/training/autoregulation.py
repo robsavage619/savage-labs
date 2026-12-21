@@ -644,7 +644,7 @@ def _decide(
         # 5. Mirrors the `floor`/`maintaining` pair computed below for the normal
         # tree; an emphasis muscle can never maintain (invariant 7), so it keeps
         # the MEV-derived floor.
-        if tier == "maintain" and not emphasis:
+        if tier == "maintain" and not emphasis:  # noqa: SIM108 -- the RP note belongs on the else
             deload_floor = min(mv, mev)
         else:
             deload_floor = round(mev * 0.4)  # RP: deloads typically 30-50% of MEV

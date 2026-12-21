@@ -1576,7 +1576,7 @@ def personalized_cond_thresholds(conn) -> tuple[float, float]:
         # we can keep hold at the floor (≤ is fine, just no nudge needed); if
         # forbid is AT OR BELOW the floor, we must drop inside forbid to preserve
         # the hold < forbid invariant — the population floor can't apply here.
-        if forbid >= COND_ACWR_HOLD_LEGS:
+        if forbid >= COND_ACWR_HOLD_LEGS:  # noqa: SIM108 -- the comments below explain each branch
             # forbid is at the population floor — keep hold at the floor.
             # The graded band collapses to zero width; that's the correct
             # outcome when the personal fit equals the population threshold

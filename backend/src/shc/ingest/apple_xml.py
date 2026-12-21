@@ -7,11 +7,11 @@ from pathlib import Path
 
 from defusedxml.ElementTree import iterparse
 
-_OFFSET_RE = re.compile(r"\s+([+-])(\d{2})(\d{2})$")
-
 from shc.db.schema import write_ctx
 
 log = logging.getLogger(__name__)
+
+_OFFSET_RE = re.compile(r"\s+([+-])(\d{2})(\d{2})$")
 
 # Apple Health XML type → (metric_name, unit_override)
 _WANTED: dict[str, tuple[str, str | None]] = {

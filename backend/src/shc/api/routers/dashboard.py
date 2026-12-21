@@ -1654,18 +1654,6 @@ async def training_top_exercises(n: int = Query(10, gt=0, le=100)) -> list[dict]
             """,
             {"n": n},
         ).fetchall()
-        slope_rows = conn.execute(
-            """
-            SELECT
-                date_trunc('week', started_at)::DATE AS week,
-                SUM(weight_kg * reps) AS volume_kg
-            FROM workout_sets_dedup ws
-            WHERE ws.is_warmup = FALSE
-              AND day_d >= (current_date - INTERVAL '16 weeks')
-            GROUP BY week
-            ORDER BY week
-            """
-        ).fetchall()
     finally:
         conn.close()
 
@@ -1674,12 +1662,6 @@ async def training_top_exercises(n: int = Query(10, gt=0, le=100)) -> list[dict]
         rows = [(*r[:3], _current_unit_pr_kg(conn, r[0], r[3]), *r[4:]) for r in rows]
     finally:
         conn.close()
-    weeks_vol = [r[1] for r in slope_rows]
-    half = len(weeks_vol) // 2
-    prior = sum(weeks_vol[:half]) / max(half, 1) if half else 0
-    recent = sum(weeks_vol[half:]) / max(len(weeks_vol) - half, 1) if weeks_vol else 0
-    overload_pct = ((recent - prior) / prior * 100) if prior > 0 else None
-
     exercises = [
         {
             "exercise": r[0],
@@ -1879,7 +1861,7 @@ async def cardio_recent(days: int = Query(60, gt=0, le=365)) -> dict:
         conn.close()
 
     items = []
-    for sid, day, start, end, kind, strain, avg_hr, max_hr, kcal, source, dur in sessions:
+    for sid, day, start, _end, kind, strain, avg_hr, max_hr, kcal, source, dur in sessions:
         items.append(
             {
                 "id": sid,
@@ -1894,7 +1876,7 @@ async def cardio_recent(days: int = Query(60, gt=0, le=365)) -> dict:
                 "source": source,
             }
         )
-    for cid, day, mod, dur, avg_hr, rpe, zones_json in cardio:
+    for cid, day, mod, dur, avg_hr, rpe, _zones_json in cardio:
         items.append(
             {
                 "id": cid,
@@ -5513,7 +5495,7 @@ async def training_after_action() -> dict:
         return round(lbs / 2.5) * 2.5
 
     out: list[dict] = []
-    for canon, exname, sets_n, avg_reps, min_reps, avg_wt, max_wt, avg_rpe in actuals:
+    for canon, exname, sets_n, avg_reps, min_reps, _avg_wt, max_wt, avg_rpe in actuals:
         plan_target = (
             plan_targets.get((exname or "").lower().strip())
             or plan_targets.get(canon.lower().strip())
@@ -5558,12 +5540,14 @@ async def training_after_action() -> dict:
                 delta_pct = 2.5
                 reason_parts.append(f"avg RPE {avg_rpe_val} vs target {cmp_target:g} — too easy")
 
-        if target_reps is not None and min_reps is not None and (target_reps - min_reps) >= 2:
-            if delta_pct >= 0:
-                delta_pct = -5
-                reason_parts.append(
-                    f"missed reps by {target_reps - int(min_reps)} on at least one set"
-                )
+        if (
+            target_reps is not None
+            and min_reps is not None
+            and (target_reps - min_reps) >= 2
+            and delta_pct >= 0
+        ):
+            delta_pct = -5
+            reason_parts.append(f"missed reps by {target_reps - int(min_reps)} on at least one set")
 
         # On-target & RPE met or unknown: nudge up 2.5% if reps were hit AND RPE under target
         if (

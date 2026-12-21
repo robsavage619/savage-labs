@@ -22,6 +22,8 @@ import statistics
 from datetime import date, timedelta
 from typing import Any
 
+from shc.ai.vault import retrieve_for_question as _retrieve_for_question
+from shc.ai.vault import vault_context as _vault_context
 from shc.db.schema import get_read_conn, write_ctx
 from shc.metrics import (
     MEANINGFUL_DOSE_SETS,
@@ -35,14 +37,6 @@ from shc.metrics import (
     vo2max_series,
 )
 from shc.metrics import _training_load as _training_load_metrics
-
-log = logging.getLogger(__name__)
-
-# ── Vault research ────────────────────────────────────────────────────────────
-# Delegated to shc.ai.vault — see that module for the full retrieval design.
-
-from shc.ai.vault import retrieve_for_question as _retrieve_for_question
-from shc.ai.vault import vault_context as _vault_context
 from shc.research import lab_results_section
 from shc.training.load_mechanics import (
     EPLEY_REP_CAP,
@@ -54,6 +48,11 @@ from shc.training.load_mechanics import (
 )
 from shc.training.movement_patterns import is_hinge
 from shc.training.objective import objective_lines, pacific_today
+
+log = logging.getLogger(__name__)
+
+# ── Vault research ────────────────────────────────────────────────────────────
+# Delegated to shc.ai.vault — see that module for the full retrieval design.
 
 
 def load_vault_research(
@@ -1637,10 +1636,8 @@ def _robust_max(vals: list[float], k: float = 3.5, min_n: int = 8) -> float | No
     med = s[mid] if len(s) % 2 else (s[mid - 1] + s[mid]) / 2
     devs = sorted(abs(v - med) for v in s)
     mad = devs[mid] if len(devs) % 2 else (devs[mid - 1] + devs[mid]) / 2
-    if mad > 0:
-        thr = med + k * 1.4826 * mad  # 1.4826 scales MAD to a σ estimate for normal data
-    else:
-        thr = med * _DEGENERATE_OUTLIER_RATIO
+    # 1.4826 scales MAD to a σ estimate for normal data
+    thr = med + k * 1.4826 * mad if mad > 0 else med * _DEGENERATE_OUTLIER_RATIO
     kept = [v for v in vals if v <= thr]
     return max(kept) if kept else max(vals)
 
@@ -2481,14 +2478,17 @@ def validate_plan(
                         code="validate_rpe_cap",
                     )
                 # Possible illness: easy aerobic work only, unless Rob confirms otherwise.
-                if gates.get("z2_only") and not override_reason:
-                    if ex.get("weight_lbs") or (rpe_t or 0) > _Z2_ONLY_MAX_RPE:
-                        raise GateViolation(
-                            f"{ex['name']!r} is loaded or hard, but today's signals allow Z2 only "
-                            "(possible illness). Prescribe easy aerobic work, or pass "
-                            "override_reason if Rob confirmed he is well.",
-                            code="validate_z2_only",
-                        )
+                if (
+                    gates.get("z2_only")
+                    and not override_reason
+                    and (ex.get("weight_lbs") or (rpe_t or 0) > _Z2_ONLY_MAX_RPE)
+                ):
+                    raise GateViolation(
+                        f"{ex['name']!r} is loaded or hard, but today's signals allow Z2 only "
+                        "(possible illness). Prescribe easy aerobic work, or pass "
+                        "override_reason if Rob confirmed he is well.",
+                        code="validate_z2_only",
+                    )
         if gates.get("deload_required"):
             # Deload weeks must use moderate-or-lower intensity AND target_rpe <= the deload cap.
             # If the recommendation omits target_rpe, derive it from the highest

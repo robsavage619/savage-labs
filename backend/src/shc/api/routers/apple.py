@@ -8,8 +8,6 @@ from pathlib import Path
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-_LOCAL_TZ = ZoneInfo("America/Los_Angeles")
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import APIKeyHeader
 
@@ -18,6 +16,8 @@ from shc.db.schema import write_ctx
 from shc.ingest.apple import _store_hae
 
 log = logging.getLogger(__name__)
+
+_LOCAL_TZ = ZoneInfo("America/Los_Angeles")
 
 router = APIRouter(tags=["apple"])
 

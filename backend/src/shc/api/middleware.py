@@ -17,7 +17,6 @@ class HostOriginMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: object) -> Response:
         host = request.headers.get("host", "")
-        expected_host = f"{settings.host}:{settings.port}"
 
         # Always allow loopback — the bind address (0.0.0.0 in prod) is irrelevant
         # to what clients put in the Host header.
