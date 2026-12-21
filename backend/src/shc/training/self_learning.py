@@ -1425,8 +1425,9 @@ def accuracy_baseline(conn: duckdb.DuckDBPyConnection) -> dict[str, Any] | None:
     """
     rows = conn.execute(
         """
-        SELECT action, outcome_perf FROM muscle_prescription_log
+        SELECT action, outcome_perf, week_start, perf_at_time FROM muscle_prescription_log
         WHERE correct IS NOT NULL AND action <> 'deload' AND outcome_perf IS NOT NULL
+        ORDER BY week_start
         """
     ).fetchall()
     if len(rows) < 30:
@@ -1446,12 +1447,19 @@ def accuracy_baseline(conn: duckdb.DuckDBPyConnection) -> dict[str, Any] | None:
     chance = sum(shuffled) / len(shuffled)
     by_action: dict[str, dict[str, float | int]] = {}
     for action in sorted(set(actions)):
-        outcomes = [_call_correct(a, p) for a, p in rows if a == action]
+        outcomes = [_call_correct(a, p) for a, p, *_ in rows if a == action]
         by_action[action] = {"n": len(outcomes), "correct": round(sum(outcomes) / len(outcomes), 3)}
     # ponytail: treats the scored weeks as independent draws, though one muscle's
     # weeks are autocorrelated; use a block bootstrap by muscle if this flag is ever
     # the deciding evidence for changing a policy.
     se = math.sqrt(max(chance * (1 - chance), 1e-9) / len(rows))
+    # A time-ordered check: the shuffle above mixes weeks, so it cannot show drift.
+    half = len(rows) // 2
+    earlier = sum(_call_correct(r[0], r[1]) for r in rows[:half]) / half
+    later = sum(_call_correct(r[0], r[1]) for r in rows[half:]) / (len(rows) - half)
+    # A second outcome with a different bar: did the muscle hold or improve against
+    # where it stood when the call was made (rows without a starting score are left out).
+    paired = [r for r in rows if r[3] is not None]
     return {
         "logged": round(logged, 3),
         "shuffled": round(chance, 3),
@@ -1464,6 +1472,16 @@ def accuracy_baseline(conn: duckdb.DuckDBPyConnection) -> dict[str, Any] | None:
         "by_action": by_action,
         "edge_vs_shuffled": round(logged - chance, 3),
         "distinguishable_from_shuffled": abs(logged - chance) > 1.96 * se,
+        "chronological": {
+            "split_week": str(rows[half][2]),
+            "earlier": round(earlier, 3),
+            "later": round(later, 3),
+            "drift": round(later - earlier, 3),
+        },
+        "held_or_improved": {
+            "n": len(paired),
+            "rate": round(sum(r[1] >= r[3] for r in paired) / len(paired), 3) if paired else None,
+        },
     }
 
 

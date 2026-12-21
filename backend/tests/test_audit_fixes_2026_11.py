@@ -483,3 +483,31 @@ def test_accuracy_baseline_constant_outcomes_show_no_edge(conn):
     b = accuracy_baseline(conn)
     assert b is not None and b["edge_vs_shuffled"] == 0.0
     assert b["distinguishable_from_shuffled"] is False
+
+
+def test_accuracy_baseline_orders_weeks_before_splitting_for_drift(conn):
+    # Early weeks right, late weeks wrong, inserted newest-first: the split only comes
+    # out right if the baseline sorts by week_start rather than insertion order.
+    calls = [("hold", 4)] * 30 + [("hold", 1)] * 30
+    for i, (action, perf) in reversed(list(enumerate(calls))):
+        conn.execute(
+            "INSERT INTO muscle_prescription_log "
+            "(week_start, muscle, action, target_sets, correct, outcome_perf) "
+            "VALUES (?, 'm', ?, 10, TRUE, ?)",
+            [(date(2026, 1, 5) + timedelta(weeks=i)).isoformat(), action, perf],
+        )
+    b = accuracy_baseline(conn)
+    assert b is not None
+    assert b["chronological"]["earlier"] == 1.0 and b["chronological"]["later"] == 0.0
+    assert b["chronological"]["drift"] == -1.0
+
+
+def test_accuracy_baseline_reports_held_or_improved_on_rows_with_a_start(conn):
+    _log_calls(conn, [("hold", 3)] * 40)
+    conn.execute(
+        "UPDATE muscle_prescription_log SET perf_at_time = 3 "
+        "WHERE week_start < DATE '2026-01-05' + INTERVAL 20 WEEK"
+    )
+    b = accuracy_baseline(conn)
+    assert b is not None
+    assert b["held_or_improved"] == {"n": 20, "rate": 1.0}
