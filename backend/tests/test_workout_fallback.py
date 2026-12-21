@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -92,3 +94,20 @@ def test_deload_required_uses_low_prescription() -> None:
 def test_gates_are_surfaced_on_the_plan() -> None:
     plan = _plan(_state("yellow", max_intensity="moderate", caps=["rr_sentinel_cap"]))
     assert plan["gate_caps"] == ["rr_sentinel_cap"]
+
+
+_API_TS = Path(__file__).resolve().parents[2] / "frontend" / "lib" / "api.ts"
+
+
+def _declared(interface: str, indent: str) -> set[str]:
+    src = _API_TS.read_text()
+    body = src.split(f"export interface {interface} {{", 1)[1].split("\n}\n", 1)[0]
+    return set(re.findall(rf"^{indent}(\w+)\??:", body, flags=re.M))
+
+
+@pytest.mark.parametrize("tier", [None, "green", "red"])
+def test_fallback_plan_keys_are_declared_in_the_frontend_type(tier: str | None) -> None:
+    gates = {"max_intensity": "rest"} if tier == "red" else {}
+    plan = _plan(_state(tier, **gates))
+    assert set(plan) <= _declared("WorkoutPlan", "  ")
+    assert set(plan["recommendation"]) <= _declared("WorkoutPlan", "    ")

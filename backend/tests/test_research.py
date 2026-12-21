@@ -572,6 +572,15 @@ def test_review_queue_rescores_power_on_current_data(conn) -> None:
     assert item["power"] == research.estimate(conn, SPEC).get("power")
 
 
+def test_lab_floor_pending_set_is_the_review_queue(conn) -> None:
+    """The Lab page derives the methodologist's backlog from `hypotheses()`; it must be the queue."""
+    _seed(conn, effect_pct=0, days=60)
+    research.register(conn, "pending-one", "q", SPEC, None, "analyst")
+    seen = [h for h in research.hypotheses(conn) if h["status"] == "proposed"]
+    assert {h["slug"] for h in seen} == {q["slug"] for q in research.review_queue(conn)}
+    assert all(h["created_at"] for h in seen)
+
+
 def test_a_hairline_skill_is_called_a_tie(conn) -> None:
     rng = random.Random(1)
     noise = [(rng.gauss(0, 20), rng.gauss(0, 1)) for _ in range(200)]

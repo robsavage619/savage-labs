@@ -243,3 +243,18 @@ def test_alt_written_as_unit_per_litre_is_kept_and_a_real_mismatch_is_flagged(co
     m = _marker(hr.build(conn, TODAY), "alt")
     assert m["unit_conflict_dates"] == [str(bad)]
     assert m["source_trend"]["segments"][0]["n"] == 1
+
+
+def test_served_review_carries_the_unit_reconciliation(conn, monkeypatch) -> None:
+    """The route a browser reads, not just `build`, keeps count/steps clean and flags a real conflict."""
+    from shc.api.routers import healthspan as router
+
+    for i in range(20):
+        _meas(conn, "step_count", TODAY - timedelta(days=i + 1), 8000.0 + i, "apple_health", "count")
+    _lab(conn, "ALT", TODAY - timedelta(days=60), 24.0, "unit/L")
+    _lab(conn, "ALT", TODAY - timedelta(days=30), 25.0, "mg/dL")
+    monkeypatch.setattr(router.schema, "get_read_conn", lambda: conn.cursor())
+    monkeypatch.setattr(router.periods, "pacific_today", lambda: TODAY)
+    served = router.healthspan_review_get()
+    assert _marker(served, "steps")["unit_conflict_dates"] == []
+    assert _marker(served, "alt")["unit_conflict_dates"] == [str(TODAY - timedelta(days=30))]
