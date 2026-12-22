@@ -16,6 +16,9 @@ export PATH=$HOME/.local/bin:$HOME/.local/node/bin:/usr/local/bin:/usr/bin:/bin
 # A boot daemon has no TMPDIR; agents write scratch files there.
 export TMPDIR=$cfg/tmp/
 mkdir -p "$TMPDIR"
+# With -p, subagents default to the background and are killed 10 minutes after the last
+# turn while claude still exits 0; three Lab runs lost their specialist that way (2026-12-11..14).
+export CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1
 
 say() { echo "$*" >> "$log"; }
 alert() {
@@ -55,10 +58,24 @@ beat() {
 }
 beat "$job job started"
 
+# Every specialist ends by updating its agenda, so these stamps move only when one finished.
+agendas() {
+  curl -s -m 20 http://127.0.0.1:8000/api/research/team | grep -o '"updated_at":"[^"]*"'
+}
+[ "$job" = lab ] && before=$(agendas)
+
 source "$cfg/jobs/$job.conf"
 cd "$HOME/Projects/savage-health-center" || { alert "repo missing"; exit 1; }
 claude -p "$(cat "$cfg/jobs/$job.md")" --allowedTools "$TOOLS" --max-turns "$TURNS" < /dev/null >> "$log" 2>&1
 rc=$?
+if [ "$job" = lab ] && [ "$rc" -eq 0 ]; then
+  after=$(agendas)
+  if [ -z "$before" ] || [ -z "$after" ]; then
+    say "output check: could not read the agendas"; rc=3
+  elif [ "$before" = "$after" ]; then
+    say "output check: no specialist updated its agenda"; rc=3
+  fi
+fi
 say "=== exit $rc"
 beat "$job job finished exit $rc"
 [ "$rc" -eq 0 ] || alert "run failed (exit $rc), see ~/Library/Logs/shc-$job.log"

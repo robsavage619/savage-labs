@@ -29,7 +29,8 @@ host schedule stays a deliberate step.
 
 `run-job.sh` posts `job-runner` notebook entries (`<job> job started`,
 `<job> job finished exit N`) to the Lab notebook, best effort. A missing "started"
-entry on a scheduled day means the job never reached the API check.
+entry on a scheduled day means the job never reached the API check. A `lab` run in which
+no specialist updated its agenda exits 3 and alerts the phone, even when Claude exited 0.
 
 ## `generate`
 
