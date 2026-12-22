@@ -166,6 +166,16 @@ def test_planner_spaces_curl_days_and_stops_at_two(conn, seed) -> None:
     assert "Not a curl day" in _lines(conn, date(2026, 12, 7))  # Monday
 
 
+def test_planner_gives_both_arms_one_target_from_their_test_sets(conn, seed) -> None:
+    """The high arm ends on more tired sets; its last set must not set its next target."""
+    day = date(2026, 12, 15)
+    seed.workout(day, L, [(BASE_KG, 9)] * 4, rpe=8.5)
+    seed.workout(day, R, [(BASE_KG, 9)] * 4 + [(BASE_KG, 6)] * 3, rpe=8.5)
+    out = _lines(conn, date(2026, 12, 17))
+    assert "left 44.1 lb x 9, right 44.1 lb x 9" in out and "x 6" not in out
+    assert "SAME reps, weight_lbs and rpe_target" in out
+
+
 def test_planner_says_when_hevy_lacks_the_curls(conn) -> None:
     out = _lines(conn, date(2026, 12, 8), set())
     assert "BLOCKED" in out and "CURL DAY" not in out

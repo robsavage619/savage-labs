@@ -108,3 +108,6 @@ def test_lanes_view_reports_each_state_including_block_not_started(conn) -> None
     block = by["monthly"]["block"]
     assert block["state"] == "not_started" and block["days_to_start"] == 12
     assert block["verdict"] == "pending" and block["week_plan"]["phase"] == "placebo"
+    # 13 is the average the protocol needs, not a week's target: 13 a week leaves no room.
+    dose = lab_queue._monthly(conn, date(2026, 12, 21))["week_plan"]
+    assert dose["right"] == "14 sets" and dose["left"] == "8 sets"

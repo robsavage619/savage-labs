@@ -314,15 +314,27 @@ def plan_lines(
         "- Each arm's first working set is the test set: same load as last time, reps "
         "to RPE 9 or today's ceiling if lower, RPE logged for both arms."
     )
-    last = conn.execute(
-        "SELECT weight_kg FROM workout_sets_dedup WHERE exercise = ? AND day_d = ? "
-        "AND NOT COALESCE(is_warmup, FALSE) ORDER BY started_at, set_idx LIMIT 1",
-        [EXERCISE[first], done[-1] if done else None],
-    ).fetchone()
     out.append(
-        f"- Test load: {last[0] * 2.20462:.1f} lb each arm."
-        if last and last[0]
+        "- Give both arms the SAME reps, weight_lbs and rpe_target. Ignore the per-arm "
+        "progression lines for these two curls: they read each arm's last set, and the "
+        "high-dose arm ends on more tired sets, so its target would come out lower."
+    )
+    last = {
+        arm: conn.execute(
+            "SELECT weight_kg, reps FROM workout_sets_dedup WHERE exercise = ? AND day_d = ? "
+            "AND NOT COALESCE(is_warmup, FALSE) ORDER BY started_at, set_idx LIMIT 1",
+            [name, done[-1] if done else None],
+        ).fetchone()
+        for arm, name in EXERCISE.items()
+    }
+    load = last[first]
+    out.append(
+        f"- Test load: {load[0] * 2.20462:.1f} lb each arm."
+        if load and load[0]
         else "- No test load yet: weight_lbs null, pick by feel, same for both arms."
     )
+    shown = [f"{arm} {s[0] * 2.20462:.1f} lb x {s[1]}" for arm, s in last.items() if s and s[0]]
+    if shown:
+        out.append(f"- Last test sets: {', '.join(shown)}. Set the shared target from these.")
     out.append(rule)
     return out

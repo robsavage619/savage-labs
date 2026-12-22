@@ -179,8 +179,9 @@ def _monthly(conn: duckdb.DuckDBPyConnection, today: date) -> dict[str, Any]:
     elif phase == "deload":
         plan = {"left": "deload", "right": "deload", "note": "deload week, excluded from scoring"}
     else:
+        high_sets = block_experiment.SESSION_SETS_HIGH * block_experiment.SESSIONS_PER_WEEK
         plan = {
-            sc["high_arm"]: f"{int(block_experiment.HIGH_SETS_MIN)}+ sets",
+            sc["high_arm"]: f"{high_sets} sets",
             low: "8 sets",
             "note": "dose week",
         }
