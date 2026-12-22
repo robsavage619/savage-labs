@@ -84,6 +84,7 @@ def promote_queue(
                     min_effect=exp.min_effect,
                     design=exp.design,
                     slug=exp.slug,
+                    washout_hours=exp.washout_hours,
                 )
             except ValueError as exc:
                 out.append(

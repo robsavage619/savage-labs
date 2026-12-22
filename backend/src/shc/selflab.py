@@ -99,6 +99,7 @@ def _check_answerable(
     min_effect: float,
     design: str,
     slug: str = "",
+    washout_hours: int = 0,
 ) -> None:
     """Refuse a study that can never answer (R-R5: the rule lives in code).
 
@@ -138,13 +139,23 @@ def _check_answerable(
                 "on one lift confound each other. Finish or abandon it first"
             )
     gate = placebo_gate(
-        conn, slug=slug, outcome_metric=outcome_metric, min_effect=min_effect, design=design
+        conn,
+        slug=slug,
+        outcome_metric=outcome_metric,
+        min_effect=min_effect,
+        design=design,
+        washout_hours=washout_hours,
     )
     if gate is None:
         unit = "sessions" if design == "randomized_per_session" else "days with an outcome"
         raise ValueError(
             f"{exercise or outcome_metric!r} has fewer than 10 {unit} in the last 180 "
             "days: its noise and pace cannot be sized, so the study cannot be vetted"
+        )
+    if gate["clean_share"] == 0:
+        raise ValueError(
+            f"a {washout_hours}h washout leaves no usable days: the {design} design switches "
+            "arms too often for any outcome to fall outside it"
         )
     if gate["false_fire_rate"] > 2 * _ALPHA:
         raise ValueError(
@@ -177,6 +188,27 @@ def _detectable_effect(sd: float, n_per_arm: float, design_effect: float) -> flo
     return _POWER_Z * sd * math.sqrt(2 * design_effect / n_per_arm)
 
 
+def _washout_days(
+    exposures: list[tuple[date, str, bool | None]], washout_hours: int
+) -> set[date]:
+    """Days whose outcome falls inside the washout after a possible other-arm exposure.
+
+    ``exposures`` is every logged (day, arm, adhered), measured or not. The log has one
+    row per day, so exposures are 24 h apart and a washout of 24 h or less drops nothing.
+    A day that was not adhered to, or is unknown, may have been either arm.
+    """
+    reach = math.ceil(washout_hours / 24) - 1
+    by_day = {d: (arm, adhered) for d, arm, adhered in exposures}
+    return {
+        d
+        for d, (arm, _) in by_day.items()
+        if any(
+            by_day.get(d - timedelta(days=k), (arm, True)) != (arm, True)
+            for k in range(1, reach + 1)
+        )
+    }
+
+
 def placebo_gate(
     conn: duckdb.DuckDBPyConnection,
     *,
@@ -184,18 +216,21 @@ def placebo_gate(
     outcome_metric: str,
     min_effect: float,
     design: str,
+    washout_hours: int = 0,
 ) -> dict | None:
     """Run a proposed design on the outcome's own history with no intervention.
 
     Draws many random assignments (seeded by the slug), scores each with the
     study's own scorer (permutation p inflated by the carryover design effect), and
-    sizes the study at the outcome's empirical noise and real accrual pace.
+    sizes the study at the outcome's empirical noise and real accrual pace, counting
+    only the outcomes the washout leaves.
 
     Returns:
         None with fewer than 10 historical outcomes, else a dict with
         ``false_fire_rate`` (should sit near alpha), ``detectable_120d`` (smallest
         effect at 80% power if the study runs the maximum days), ``needed_per_arm``,
-        ``days_to_answer``, ``sd``, ``sessions_per_week`` and ``draws``.
+        ``days_to_answer``, ``sd``, ``sessions_per_week``, ``draws`` and
+        ``clean_share`` (share of outcomes outside the washout).
     """
     series = sorted(_metric_history(conn, outcome_metric))
     if len(series) < 10:
@@ -205,8 +240,11 @@ def placebo_gate(
     needed = _needed_per_arm(sd, min_effect, de)
     since = date.today() - timedelta(days=_PACE_WINDOW_DAYS)
     rate = sum(1 for d, _ in series if d >= since) / _PACE_WINDOW_DAYS
-    per_arm_pace = rate * _ADHERENCE / 2
-    fires = scored = 0
+    # The replayed daily schedule starts one washout early, so the first outcomes have
+    # a real predecessor instead of counting as clean.
+    first = series[0][0] - timedelta(days=max(math.ceil(washout_hours / 24) - 1, 0))
+    span = (series[-1][0] - first).days + 1
+    fires = scored = clean = 0
     for r in range(_REPLAY_DRAWS):
         seed = f"{slug}:replay:{r}"
         rows = [
@@ -214,13 +252,25 @@ def placebo_gate(
                 d,
                 arm_for_session(seed, i)
                 if design == "randomized_per_session"
-                else arm_for_day(seed, series[0][0], d),
+                else arm_for_day(seed, first, d),
                 v,
             )
             for i, (d, v) in enumerate(series)
         ]
-        a = [v for _, arm, v in rows if arm == "A"]
-        b = [v for _, arm, v in rows if arm == "B"]
+        # A daily design exposes Rob every day, including days with no outcome.
+        # ponytail: assumes full adherence; missed days would drop a little more.
+        exposures: list[tuple[date, str, bool | None]] = (
+            [(d, arm, True) for d, arm, _ in rows]
+            if design == "randomized_per_session"
+            else [
+                (day, arm_for_day(seed, first, day), True)
+                for day in (first + timedelta(days=k) for k in range(span))
+            ]
+        )
+        dropped = _washout_days(exposures, washout_hours)
+        a = [v for d, arm, v in rows if arm == "A" and d not in dropped]
+        b = [v for d, arm, v in rows if arm == "B" and d not in dropped]
+        clean += len(a) + len(b)
         if len(a) < 2 or len(b) < 2:
             continue
         p = _inflate_p(
@@ -229,6 +279,8 @@ def placebo_gate(
         )
         scored += 1
         fires += p < _ALPHA
+    clean_share = clean / (_REPLAY_DRAWS * len(series))
+    per_arm_pace = rate * _ADHERENCE / 2 * clean_share
     return {
         "false_fire_rate": fires / scored if scored else 0.0,
         "draws": scored,
@@ -242,6 +294,7 @@ def placebo_gate(
             if per_arm_pace > 0
             else None
         ),
+        "clean_share": clean_share,
         "n_history": len(series),
     }
 
@@ -278,6 +331,10 @@ def preregister(
     `shc.lab_queue`) and starts, with its own start date, when the lane is free.
     A study registered active into a lane that already has one is refused.
 
+    ``washout_hours`` excludes outcomes from scoring when the other arm may have been
+    in effect less than that long ago (see `_washout_days`). Arms are logged by day, so
+    24 or less excludes nothing.
+
     ``min_effect`` is the smallest effect worth acting on (in outcome units) and
     is REQUIRED, not optional: it is what makes a REFUTED verdict possible at
     all (see `score()` — `refuted` requires `min_effect > 0` structurally), and
@@ -302,7 +359,8 @@ def preregister(
     stays active.
 
     Raises:
-        ValueError: if ``min_effect`` is not strictly positive, or the
+        ValueError: if ``min_effect`` is not strictly positive, ``washout_hours`` is
+            negative, or the
             actuation fields are partially declared / use an unrecognized
             target_kind or direction / have a non-positive magnitude or cap /
             declare a magnitude exceeding the cap, or the study cannot answer
@@ -316,6 +374,8 @@ def preregister(
         raise ValueError(
             f"outcome_direction must be one of {_DIRECTIONS}, got {outcome_direction!r}"
         )
+    if washout_hours < 0:
+        raise ValueError(f"washout_hours must be >= 0, got {washout_hours}")
     if min_effect <= 0:
         raise ValueError(
             f"min_effect must be > 0 (got {min_effect}) — a study preregistered at "
@@ -366,7 +426,12 @@ def preregister(
             "session of that lift"
         )
     _check_answerable(
-        conn, outcome_metric=outcome_metric, min_effect=min_effect, design=design, slug=slug
+        conn,
+        outcome_metric=outcome_metric,
+        min_effect=min_effect,
+        design=design,
+        slug=slug,
+        washout_hours=washout_hours,
     )
     if design in _RANDOMIZED and not queued:
         busy = conn.execute(
@@ -1171,7 +1236,20 @@ def _score_raw(conn: duckdb.DuckDBPyConnection, exp: Experiment) -> dict:
         result["summary"] += (
             f" ({unknown} sessions with unknown adherence excluded: no tag in the Hevy note)"
         )
+    if result["n_washout"]:
+        result["summary"] += (
+            f" ({result['n_washout']} days inside the {exp.washout_hours}h washout excluded)"
+        )
     return result
+
+
+def _logged_washout_days(conn: duckdb.DuckDBPyConnection, exp: Experiment) -> set[date]:
+    """`_washout_days` for a study's own log."""
+    rows = conn.execute(
+        "SELECT day, assigned_arm, adhered FROM experiment_log WHERE experiment_id = ?",
+        [exp.id],
+    ).fetchall()
+    return _washout_days(rows, exp.washout_hours)
 
 
 def _score_core(conn: duckdb.DuckDBPyConnection, exp: Experiment) -> dict:
@@ -1185,11 +1263,14 @@ def _score_core(conn: duckdb.DuckDBPyConnection, exp: Experiment) -> dict:
         "WHERE experiment_id = ? AND adhered = TRUE AND outcome_value IS NOT NULL",
         [exp.id],
     ).fetchall()
-    a = [float(v) for arm, v, _ in rows if arm == "A"]
-    b = [float(v) for arm, v, _ in rows if arm == "B"]
+    dropped = _logged_washout_days(conn, exp)
+    a = [float(v) for arm, v, d in rows if arm == "A" and d not in dropped]
+    b = [float(v) for arm, v, d in rows if arm == "B" and d not in dropped]
     n_a, n_b = len(a), len(b)
 
-    result: dict = {"experiment_id": exp.id, "n_a": n_a, "n_b": n_b}
+    result: dict = {
+        "experiment_id": exp.id, "n_a": n_a, "n_b": n_b, "n_washout": len(rows) - n_a - n_b,
+    }
 
     # A study preregistered before min_effect became required (or written
     # directly to the DB) can have min_effect<=0 — REFUTED is structurally
@@ -1221,7 +1302,8 @@ def _score_core(conn: duckdb.DuckDBPyConnection, exp: Experiment) -> dict:
 
     mean_a, mean_b = round(mean(a), 4), round(mean(b), 4)
     effect = round(mean_b - mean_a, 4)
-    # Both tests assume independent days; correct for day-to-day carryover.
+    # Both tests assume independent days; correct for day-to-day autocorrelation. It is
+    # estimated on washout days too: dropping them leaves too few consecutive pairs.
     de = _design_effect(_arm_residuals([(d, arm, float(v)) for arm, v, d in rows]))
     p = _inflate_p(_permutation_p(a, b, exp.slug), de)
     ci_low, ci_high = _inflate_ci(effect, *_bootstrap_ci(a, b, exp.slug), de)
@@ -1527,12 +1609,12 @@ def power_estimate(conn: duckdb.DuckDBPyConnection, exp: Experiment) -> dict | N
     sd = pstdev(v for _, v in series)
     de = _design_effect(series)
     needed = _needed_per_arm(sd, exp.min_effect, de)
-    have = {
-        arm: sum(1 for _, a, _, ok in rows if a == arm and ok) for arm in ("A", "B")
-    }
+    dropped = _logged_washout_days(conn, exp)
+    clean = [(d, a) for d, a, _, ok in rows if ok and d not in dropped]
+    have = {arm: sum(1 for _, a in clean if a == arm) for arm in ("A", "B")}
     since = date.today() - timedelta(days=_PACE_WINDOW_DAYS)
     pace = {
-        arm: sum(1 for d, a, _, ok in rows if a == arm and ok and d >= since) / _PACE_WINDOW_DAYS
+        arm: sum(1 for d, a in clean if a == arm and d >= since) / _PACE_WINDOW_DAYS
         for arm in ("A", "B")
     }
     waits = []

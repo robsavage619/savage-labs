@@ -394,6 +394,7 @@ def _waiting_studies(conn: duckdb.DuckDBPyConnection, today: date) -> list[dict[
                     outcome_metric=exp.outcome_metric,
                     min_effect=exp.min_effect,
                     design=exp.design,
+                    washout_hours=exp.washout_hours,
                 )
             except ValueError:
                 gate = None
