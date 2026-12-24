@@ -126,9 +126,9 @@ function Report({ r }: { r: PeriodsReport }) {
           ? `No difference shown: ${d.delta.reason ?? "not comparable"}.`
           : `B minus A: ${d.delta.absolute} ${d.unit}${d.delta.relative_pct === null ? " (relative change needs a positive baseline)" : `, ${d.delta.relative_pct}% of A`}.`}{" "}
         {d.delta.noise &&
-          (d.delta.noise.swc === null
+          (d.delta.noise.band === null
             ? (d.delta.noise.reason ?? "")
-            : `Noise band ${d.delta.noise.swc} ${d.unit}: the difference is ${d.delta.noise.within_noise ? "inside" : "outside"} it.`)}
+            : `Noise band ±${d.delta.noise.band} ${d.unit}: the difference is ${d.delta.noise.within_noise ? "inside" : "outside"} it.`)}
       </p>
       <section aria-label="Best period">
         <h4 style={{ margin: "0 0 4px" }}>Best {best.window_weeks}-week period ({best.direction} is better)</h4>

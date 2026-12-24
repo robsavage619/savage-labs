@@ -1198,7 +1198,7 @@ export interface PeriodsReport {
       absolute: number | null;
       relative_pct: number | null;
       reason: string | null;
-      noise: { swc: number | null; within_noise?: boolean; basis?: string; reason?: string } | null;
+      noise: { band: number | null; within_noise?: boolean; basis?: string; reason?: string } | null;
     };
     stale_rollup: { last_usable_date: string; note: string } | null;
     best_period: {

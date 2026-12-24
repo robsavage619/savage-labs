@@ -7,6 +7,7 @@ never a zero, and windows from incompatible sensor eras are shown without a delt
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from statistics import mean, median
@@ -25,6 +26,8 @@ BEST_WEEKS = 8
 MIN_DENSE_DAYS = 5  # valid days a week needs for a daily measure
 MIN_SPARSE_OBS = 1  # observations a week needs for a session measure
 RANK_MIN_SHARE = 0.75  # share of a window's weeks that must qualify
+# Windows are compared by median, which varies this much more than a mean does.
+_MEDIAN_SE_FACTOR = math.sqrt(math.pi / 2)
 DRIFT_WEEKS = 8
 DRIFT_MIN_SCORED_WEEKS = 6
 DRIFT_METRIC = "lnhrv_dev_pct"
@@ -228,14 +231,18 @@ def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     if a["value"] > 0:
         out["relative_pct"] = round(100 * delta / a["value"], 1)
     base = [w["value"] for w in a["weeks"] if w["qualified"]]
-    floor = noise_floor.swc(base)
-    if floor is None:
-        out["noise"] = {"swc": None, "reason": "baseline window has too few weeks for a noise band"}
-    else:
+    band = noise_floor.change_band(base, b["raw"]["qualified_weeks"])
+    if band is None:
         out["noise"] = {
-            "swc": round(floor, 2),
-            "within_noise": abs(delta) < floor,
-            "basis": "half the SD of the baseline window's weekly values",
+            "band": None,
+            "reason": "baseline window has too few weeks for a noise band",
+        }
+    else:
+        band *= _MEDIAN_SE_FACTOR
+        out["noise"] = {
+            "band": round(band, 2),
+            "within_noise": abs(delta) < band,
+            "basis": "95% range for the difference between two medians of weekly values",
         }
     return out
 

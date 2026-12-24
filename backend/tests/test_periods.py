@@ -127,7 +127,7 @@ def test_delta_relative_needs_positive_denominator_and_noise_band() -> None:
         periods.summarize(_rows(DENSE, data, b0, 8)),
     )
     assert cmp["absolute"] == 9.5 and cmp["relative_pct"] == 90.5
-    assert cmp["noise"]["swc"] > 0 and cmp["noise"]["within_noise"] is False
+    assert cmp["noise"]["band"] > 0 and cmp["noise"]["within_noise"] is False
     zero = periods.Loaded(
         daily={k: 0.0 for k in d if k < b0} | {k: 5.0 for k in d if k >= b0}, era=e
     )
@@ -136,6 +136,21 @@ def test_delta_relative_needs_positive_denominator_and_noise_band() -> None:
         periods.summarize(_rows(DENSE, zero, b0, 8)),
     )
     assert z["absolute"] == 5.0 and z["relative_pct"] is None
+
+
+def test_a_shift_two_medians_cannot_resolve_is_inside_the_noise_band() -> None:
+    """1.5 is past half an SD here, but eight noisy weeks a side cannot show it."""
+    base = date(2026, 1, 5)
+    b0 = base + timedelta(days=56)
+    vals = [10, 12, 9, 11, 10, 13, 9, 12] + [12] * 8
+    d = {base + timedelta(days=7 * w + i): float(v) for w, v in enumerate(vals) for i in range(6)}
+    data = periods.Loaded(daily=d, era=dict.fromkeys(d, "w"))
+    cmp = periods.compare(
+        periods.summarize(_rows(DENSE, data, base, 8)),
+        periods.summarize(_rows(DENSE, data, b0, 8)),
+    )
+    assert cmp["absolute"] == 1.5
+    assert cmp["noise"]["within_noise"] is True
 
 
 def test_activity_gap_outside_recorded_span_is_unknown_not_zero() -> None:
