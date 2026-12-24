@@ -8,10 +8,11 @@ These modules report; they do not decide.
 from __future__ import annotations
 
 from shc.stats.correlation import correlate, fisher_ci, pearson
-from shc.stats.noise_floor import NoiseVerdict, classify_change, swc
+from shc.stats.noise_floor import NoiseVerdict, change_band, classify_change, swc
 
 __all__ = [
     "NoiseVerdict",
+    "change_band",
     "classify_change",
     "correlate",
     "fisher_ci",

@@ -637,6 +637,8 @@ export interface NoiseFloorSignal {
   delta: number | null;
   /** Smallest worthwhile change: 0.5 x SD of the subject's own baseline window. */
   swc: number | null;
+  /** 95% range for one new reading; what `within_noise` is judged against. */
+  band: number | null;
   within_noise: boolean | null;
   direction: "up" | "down" | "flat" | null;
 }
@@ -1987,6 +1989,8 @@ export const api = {
         delta: number | null;
         /** Smallest worthwhile change from Rob's own baseline SD, not a population constant. */
         swc: number | null;
+        /** 95% range for one new reading; what `within_noise` is judged against. */
+        band: number | null;
         within_noise: boolean | null;
         cv_pct_7d: number | null;
         n_days: number;

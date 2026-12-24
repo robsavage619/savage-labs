@@ -1575,6 +1575,10 @@ def run_all(conn: duckdb.DuckDBPyConnection) -> list[dict]:
             log.exception("research run failed: %s", slug)
             note(conn, "nightly", "error", f"Run failed: {slug}", f"{type(exc).__name__}: {exc}")
             out.append({"slug": slug, "verdict": "error", "summary": str(exc)})
+    # A retired question is never re-run, so its belief would keep a posterior
+    # computed under whatever rule applied the day it retired.
+    for (belief_id,) in conn.execute("SELECT id FROM research_beliefs").fetchall():
+        refresh_belief(conn, belief_id)
     return out
 
 

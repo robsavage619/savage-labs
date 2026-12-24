@@ -400,6 +400,19 @@ def test_forecaster_refuses_to_score_without_beliefs(conn) -> None:
         research.backtest(conn, today=TODAY, metric="made_up")
 
 
+def test_nightly_run_resets_a_retired_questions_out_of_rule_posterior(conn) -> None:
+    """The posterior was stored under an older rule; no planned look supports it."""
+    bid = _setup_belief(conn, effect_pct=-15)
+    research.retire(conn, "strain-hrv", "cannot answer at this pace", "methodologist")
+    conn.execute(
+        "UPDATE research_beliefs SET post_mean = 1.9, post_sd = 1.1, n_results = 1 WHERE id = ?",
+        [bid],
+    )
+    assert research.run_all(conn) == []
+    b = next(b for b in research.beliefs(conn) if b["id"] == bid)
+    assert (b["post_mean"], b["post_sd"], b["n_results"]) == (pytest.approx(-3.0), 5.0, 0)
+
+
 def test_retired_questions_stop_running_but_keep_their_evidence(conn) -> None:
     bid = _setup_belief(conn, effect_pct=-15)
     research.run(conn, "strain-hrv")

@@ -20,6 +20,7 @@ threshold, band-fit, volume decision or classifier — see ENGINE_INVARIANTS.md,
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -28,6 +29,8 @@ from typing import Literal
 # convention, not a fitted parameter, and it is named here so no caller
 # re-derives it differently.
 _SWC_MULTIPLIER = 0.5
+
+_Z95 = 1.96
 
 # Below this many observations a standard deviation is not worth quoting, so a
 # noise floor built on it would be false precision.
@@ -56,6 +59,32 @@ def swc(baseline: list[float]) -> float | None:
     return _SWC_MULTIPLIER * (variance**0.5)
 
 
+def change_band(baseline: list[float], n_value: int) -> float | None:
+    """Smallest change that is both worthwhile and more than chance.
+
+    The SWC alone says how big a change must be to matter, not whether this many
+    readings can show it: single nights land more than half an SD from their own
+    mean about 60% of the time with nothing going on.
+
+    Args:
+        baseline: The comparison window, in the metric's native units.
+        n_value: How many readings the compared value averages (1 for one night).
+
+    Returns:
+        The larger of the SWC and the 95% range for a mean of ``n_value`` readings
+        against this baseline, or ``None`` when the window is too short.
+    """
+    floor = swc(baseline)
+    if floor is None:
+        return None
+    df = len(baseline) - 1
+    t95 = _Z95 + (_Z95**3 + _Z95) / (4 * df)  # Student-t quantile, first-order expansion
+    # ponytail: treats nights as independent; inflate by the baseline's
+    # autocorrelation if multi-day means still report too many changes.
+    sd = floor / _SWC_MULTIPLIER
+    return max(floor, t95 * sd * math.sqrt(1 / n_value + 1 / len(baseline)))
+
+
 @dataclass(frozen=True)
 class NoiseVerdict:
     """A change, and whether the subject's own variation can resolve it."""
@@ -64,6 +93,7 @@ class NoiseVerdict:
     baseline: float | None
     delta: float | None
     swc: float | None
+    band: float | None
     within_noise: bool | None
     direction: Literal["up", "down", "flat", "unknown"]
 
@@ -73,6 +103,7 @@ class NoiseVerdict:
             "baseline": _round(self.baseline),
             "delta": _round(self.delta),
             "swc": _round(self.swc),
+            "band": _round(self.band),
             "within_noise": self.within_noise,
             "direction": self.direction,
         }
@@ -82,25 +113,27 @@ def _round(v: float | None, places: int = 3) -> float | None:
     return None if v is None else round(v, places)
 
 
-def classify_change(value: float | None, baseline_window: list[float]) -> NoiseVerdict:
-    """Compare one observation against the window it came from.
+def classify_change(
+    value: float | None, baseline_window: list[float], *, n_value: int
+) -> NoiseVerdict:
+    """Compare a mean of ``n_value`` readings against the window before it.
 
-    A delta smaller than the subject's SWC is reported as ``within_noise`` and
+    A delta inside :func:`change_band` is reported as ``within_noise`` and
     its direction as ``flat``, whatever the sign of the arithmetic — that is the
     entire point. Rendering "improving" for a change the series cannot resolve
     is how a dashboard manufactures a trend.
     """
     if value is None or not baseline_window:
-        return NoiseVerdict(value, None, None, None, None, "unknown")
+        return NoiseVerdict(value, None, None, None, None, None, "unknown")
 
     baseline = sum(baseline_window) / len(baseline_window)
     delta = value - baseline
-    floor = swc(baseline_window)
-    if floor is None:
-        return NoiseVerdict(value, baseline, delta, None, None, "unknown")
+    band = change_band(baseline_window, n_value)
+    if band is None:
+        return NoiseVerdict(value, baseline, delta, None, None, None, "unknown")
 
-    inside = abs(delta) < floor
+    inside = abs(delta) < band
     direction: Literal["up", "down", "flat", "unknown"] = (
         "flat" if inside else "up" if delta > 0 else "down"
     )
-    return NoiseVerdict(value, baseline, delta, floor, inside, direction)
+    return NoiseVerdict(value, baseline, delta, swc(baseline_window), band, inside, direction)

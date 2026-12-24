@@ -82,7 +82,7 @@ def _verdict(key: str, by_day: dict[date, float], end: date) -> dict[str, Any]:
         week = [by_day[d] for d in week_days if d in by_day]
         base = [by_day[d] for d in base_days if d in by_day]
     mean = sum(week) / len(week) if len(week) >= _MIN_WEEK_DAYS else None
-    v = classify_change(mean, base).as_dict()
+    v = classify_change(mean, base, n_value=max(len(week), 1)).as_dict()
     polarity = _POLARITY[key]
     if v["direction"] in ("flat", "unknown") or polarity == 0:
         status = "unknown" if v["direction"] == "unknown" else "steady"

@@ -36,7 +36,7 @@ from shc.metrics import (
     vo2_metric,
 )
 from shc.metrics import muscle_group as _mg
-from shc.stats import classify_change, swc
+from shc.stats import change_band, classify_change, swc
 from shc.stats.welch import welch_t as _lab_welch
 from shc.training.load_mechanics import (
     COMBINED_LOGGING_ENDED,
@@ -3362,6 +3362,7 @@ def _ln_rmssd_trend(conn, today: date) -> dict:
             "baseline_7d": None,
             "delta": None,
             "swc": None,
+            "band": None,
             "within_noise": None,
             "cv_pct_7d": None,
             "n_days": len(vals),
@@ -3377,6 +3378,7 @@ def _ln_rmssd_trend(conn, today: date) -> dict:
     # a wider window would compare today against a 7-day mean using a 28-day
     # noise floor — two different questions in one verdict.
     swc = _swc(baseline_window)
+    band = change_band(baseline_window, 1)
     sd = 2.0 * swc if swc is not None else None
     return {
         "today": round(today_ln, 3),
@@ -3386,9 +3388,10 @@ def _ln_rmssd_trend(conn, today: date) -> dict:
         # SWC of exactly 0.0, which is a real answer ("any change is outside the
         # noise") and not a missing one. `if swc` silently discarded it.
         "swc": round(swc, 3) if swc is not None else None,
+        "band": round(band, 3) if band is not None else None,
         # The verdict the tile should actually render. A delta inside the
         # subject's own noise floor is not a signal, whatever its sign.
-        "within_noise": (abs(delta) < swc) if swc is not None else None,
+        "within_noise": (abs(delta) < band) if band is not None else None,
         "cv_pct_7d": round(100.0 * sd / baseline, 2) if sd is not None and baseline > 0 else None,
         "n_days": len(vals),
         "ref": "Buchheit 2014 - Front Physiol",
@@ -3628,12 +3631,12 @@ async def signals_noise_floor(days: int = 28) -> dict:
             ).fetchall()
             series = [float(r[1]) for r in rows]
             if not series:
-                out[key] = {"unit": unit, "n": 0, **classify_change(None, []).as_dict()}
+                out[key] = {"unit": unit, "n": 0, **classify_change(None, [], n_value=1).as_dict()}
                 continue
             # The latest reading against the window that PRECEDES it — including
             # today in its own baseline drags the floor toward the value and
             # shrinks every delta.
-            verdict = classify_change(series[-1], series[:-1])
+            verdict = classify_change(series[-1], series[:-1], n_value=1)
             out[key] = {"unit": unit, "n": len(series), **verdict.as_dict()}
     finally:
         conn.close()
@@ -3646,8 +3649,9 @@ async def signals_noise_floor(days: int = 28) -> dict:
         # The one-line read: which signals actually moved today.
         "moved": sorted(resolved),
         "method": (
-            "SWC = 0.5 x SD of the subject's own baseline window, excluding the "
-            "reading under test. A delta inside it is reported flat regardless of sign."
+            "band = the 95% range for one new reading against the subject's own baseline "
+            "window, excluding the reading under test, and never less than the smallest "
+            "worthwhile change (0.5 x SD). A delta inside it is reported flat regardless of sign."
         ),
     }
 

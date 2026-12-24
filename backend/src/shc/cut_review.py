@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import duckdb
 
 from shc import periods, research
-from shc.stats.noise_floor import classify_change, swc
+from shc.stats.noise_floor import swc
 from shc.training.load_mechanics import effective_reps_sql, per_hand_sql
 from shc.training.objective import CONFIGURED_NON_COURT_CARDIO_MIN_WK
 from shc.training.session_notes import unflagged_sql
@@ -121,14 +121,17 @@ def _lift(name: str, rows: list[tuple[Any, ...]], win: dict[str, Any]) -> dict[s
             "reason": f"{len(bas)} baseline week{'s' if len(bas) != 1 else ''}: no noise band, so no verdict"
         }
     mean = sum(v for _, v in rec) / len(rec)
-    v = classify_change(mean, bas)
+    # Half an SD, not `change_band`: an early warning for strength loss is allowed
+    # to fire on less evidence than a claim that something changed.
+    baseline = sum(bas) / len(bas)
+    delta = mean - baseline
     last2 = [x for _, x in rec[-2:]]
-    below = all(x < (v.baseline or 0) - band for x in last2)
+    below = all(x < baseline - band for x in last2)
     return base | {
-        "verdict": {"flat": "held", "up": "higher", "down": "lower"}[v.direction],
+        "verdict": "held" if abs(delta) < band else "higher" if delta > 0 else "lower",
         "recent_lbs": round(mean, 1),
-        "baseline_lbs": round(v.baseline or 0, 1),
-        "delta_lbs": round(v.delta or 0, 1),
+        "baseline_lbs": round(baseline, 1),
+        "delta_lbs": round(delta, 1),
         "noise_band_lbs": round(band, 1),
         "review": bool(below),
         "series": [{"week": str(w), "lbs": round(x, 1)} for w, x in rec],

@@ -75,8 +75,8 @@ const SIGNALS: { key: string; label: string; metric?: MetricKey; unit: string; f
 ];
 
 function bandPos(s: NoiseFloorSignal) {
-  if (s.delta == null || s.swc == null) return null;
-  const z = s.swc === 0 ? (s.delta === 0 ? 0 : Math.sign(s.delta) * 3) : s.delta / s.swc;
+  if (s.delta == null || s.band == null) return null;
+  const z = s.band === 0 ? (s.delta === 0 ? 0 : Math.sign(s.delta) * 3) : s.delta / s.band;
   return 50 + (Math.max(-3, Math.min(3, z)) / 3) * 50;
 }
 
@@ -118,7 +118,7 @@ function Overnight() {
             </span>
           </>
         );
-        const title = `${label}: baseline ${s.baseline == null ? "–" : (f ? s.baseline * 1.8 + 32 : s.baseline).toFixed(1)} ${unit}, normal band ±${((s.swc ?? 0) * (f ? 1.8 : 1)).toFixed(1)} ${unit}, ${s.n} nights`;
+        const title = `${label}: baseline ${s.baseline == null ? "–" : (f ? s.baseline * 1.8 + 32 : s.baseline).toFixed(1)} ${unit}, normal band ±${((s.band ?? 0) * (f ? 1.8 : 1)).toFixed(1)} ${unit}, ${s.n} nights`;
         return metric ? (
           <button key={key} className="td-sig" title={title} onClick={() => open(metric)}>
             {body}

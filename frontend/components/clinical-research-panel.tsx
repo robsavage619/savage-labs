@@ -121,7 +121,7 @@ export function ClinicalResearchPanel() {
 
   const ln = data.ln_rmssd;
   // The verdict is noise-relative, not threshold-relative: a delta inside Rob's
-  // own smallest worthwhile change is neutral whatever its sign.
+  // own normal night-to-night range is neutral whatever its sign.
   const lnTone: "positive" | "neutral" | "negative" =
     ln.delta == null || ln.within_noise !== false ? "neutral" : ln.delta > 0 ? "positive" : "negative";
 
@@ -177,8 +177,8 @@ export function ClinicalResearchPanel() {
             <p className="text-[10.5px] tabular-nums" style={{ color: toneColor(lnTone) }}>
               {ln.delta > 0 ? "+" : ""}
               {ln.delta.toFixed(3)} vs 7d baseline
-              {ln.swc != null && (
-                <span className="text-[var(--text-dim)]"> · SWC ±{ln.swc.toFixed(3)}</span>
+              {ln.band != null && (
+                <span className="text-[var(--text-dim)]"> · normal band ±{ln.band.toFixed(3)}</span>
               )}
             </p>
           )}
