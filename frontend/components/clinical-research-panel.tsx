@@ -169,7 +169,7 @@ export function ClinicalResearchPanel() {
           />
         </div>
 
-        {/* lnRMSSD vs personal baseline, banded by SWC */}
+        {/* lnRMSSD vs personal baseline, banded by normal nightly range */}
         <div title={ln.ref}>
           <SourceTag label="lnRMSSD · Buchheit '14" peerReviewed={ln.peer_reviewed} />
           <Metric value={ln.today != null ? ln.today.toFixed(2) : "—"} size="lg" tone={lnTone} />
@@ -188,14 +188,14 @@ export function ClinicalResearchPanel() {
             </p>
           )}
           <Meaning>
-            {"Today's HRV against your own 7-day baseline. The band is your smallest worthwhile change — half your baseline SD — not a population constant."}
+            {"Today's HRV against your own 7-day baseline. The band is how far a single night usually lands from that baseline by chance, worked out from your own nights."}
           </Meaning>
           <BandScale
             active={lnTone}
             bands={[
-              { label: "Adapting", range: "> +SWC", tone: "positive" },
-              { label: "Within noise", range: "± SWC", tone: "neutral" },
-              { label: "Fatiguing", range: "< −SWC", tone: "negative" },
+              { label: "Adapting", range: "above band", tone: "positive" },
+              { label: "Within noise", range: "in band", tone: "neutral" },
+              { label: "Fatiguing", range: "below band", tone: "negative" },
             ]}
           />
         </div>
