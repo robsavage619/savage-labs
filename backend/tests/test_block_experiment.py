@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from shc import block_experiment as be
 from shc.ai.workout_planner import _planned_primary_sets_by_muscle, build_training_context
+from shc.training.mesocycle import weekly_budget_block
 
 AFTER = date(2027, 2, 8)
 L, R = be.EXERCISE["left"], be.EXERCISE["right"]
@@ -53,6 +54,32 @@ def test_supported(conn, seed) -> None:
     assert out["change"] == 3.5
     assert out["placebo_sd"] == 1.414
     assert out["delivery"]["delivered"] is True
+
+
+def _biceps_budget(conn, monday: date) -> str:
+    return next(x for x in weekly_budget_block(conn, monday) if x.startswith("- biceps:"))
+
+
+def test_clear_result_raises_the_biceps_budget_only_after_the_look(conn, seed) -> None:
+    _build(seed, placebo=(0.0, 0.0), dose_gap=5.0, final_gap=7.5)
+    assert be.score(conn, AFTER)["action"]["weekly_sets"] == 14
+    assert "/14 done" in _biceps_budget(conn, AFTER) and "LAB RESULT" in _biceps_budget(conn, AFTER)
+    assert "/8 done" in _biceps_budget(conn, be.LAST_WEEK)
+
+
+def test_supported_within_one_rep_of_noise_moves_no_sets(conn, seed) -> None:
+    # Two equal placebo sessions give SD 0, so the verdict's own noise bound is off.
+    _build(seed, placebo=(0.0, 0.0), dose_gap=0.0, final_gap=2.5)
+    out = be.score(conn, AFTER)
+    assert out["placebo_sd"] == 0.0 and out["verdict"] == "supported"
+    assert out["action"]["weekly_sets"] is None and out["action"]["probability"] < 0.8
+    assert "/8 done" in _biceps_budget(conn, AFTER)
+
+
+def test_other_verdicts_move_no_sets(conn, seed) -> None:
+    _build(seed, final_gap=9.5, right_per_session=4)
+    assert be.score(conn, AFTER)["verdict"] == "not_delivered"
+    assert "/8 done" in _biceps_budget(conn, AFTER)
 
 
 def test_ruled_out(conn, seed) -> None:

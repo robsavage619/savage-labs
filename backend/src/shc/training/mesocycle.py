@@ -166,6 +166,26 @@ WEEKLY_DIRECT_SET_BUDGET: dict[str, int] = {
 SESSION_SET_TARGET = 16
 
 
+def direct_set_budget(
+    conn: duckdb.DuckDBPyConnection, week_start: date
+) -> tuple[dict[str, int], dict[str, str]]:
+    """Rob's allocation with finished lab results applied, and why each changed line changed."""
+    from shc import block_experiment
+
+    budget = dict(WEEKLY_DIRECT_SET_BUDGET)
+    try:
+        action = block_experiment.score(conn, week_start)["action"]
+    except duckdb.Error as exc:
+        log.warning("biceps block result unavailable, budget left at the base: %s", exc)
+        return budget, {}
+    sets = action["weekly_sets"]
+    if sets is None or sets == budget["biceps"]:
+        return budget, {}
+    note = f" (LAB RESULT: was {budget['biceps']}; left-against-right block, {action['reason']})"
+    budget["biceps"] = sets
+    return budget, {"biceps": note}
+
+
 def weekly_budget_block(conn: duckdb.DuckDBPyConnection, week_start: date) -> list[str]:
     """Context lines showing the direct-set budget against this week's logged sets."""
     done = dict(
@@ -190,9 +210,10 @@ def weekly_budget_block(conn: duckdb.DuckDBPyConnection, week_start: date) -> li
         "order or targets in the prescription below, the budget decides how sets are divided, "
         "and those targets act as upper limits.",
     ]
-    for muscle, budget in WEEKLY_DIRECT_SET_BUDGET.items():
+    budgets, lab_notes = direct_set_budget(conn, week_start)
+    for muscle, budget in budgets.items():
         logged = float(done.get(muscle, 0))
-        note = GLUTE_DIRECT_NOTE if muscle == "glutes" else ""
+        note = GLUTE_DIRECT_NOTE if muscle == "glutes" else lab_notes.get(muscle, "")
         lines.append(
             f"- {muscle}: {logged:g}/{budget} done, {max(budget - logged, 0):g} left{note}"
         )

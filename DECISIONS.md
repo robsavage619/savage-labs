@@ -4,9 +4,13 @@ Why things are the way they are. Each entry records the problem, what was
 considered, what was chosen, and what it cost. Split by month; this page is the
 index.
 
-59 decisions recorded, 2026-04 to 2026-11.
+60 decisions recorded, 2026-04 to 2026-12.
 
 ---
+
+## December 2026
+
+- **2026-12-23** [The biceps block's result moves the weekly budget, through a second noise check](docs/decisions/2026-12.md#2026-12-23-the-biceps-blocks-result-moves-the-weekly-budget-through-a-second-noise-check)
 
 ## November 2026
 

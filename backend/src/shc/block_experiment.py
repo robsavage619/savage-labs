@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import statistics
 from datetime import date, timedelta
 from typing import Any
@@ -32,6 +33,14 @@ SD_MULTIPLE = 2.0
 SESSION_SETS_BASE = 4
 SESSION_SETS_HIGH = 7
 SESSIONS_PER_WEEK = 2
+# What the result does to the plan, fixed 2026-12-23, before the look. The verdict above is
+# untouched; this only decides whether a "supported" verdict is sure enough to move sets.
+# The prior is centered on the smallest change worth having (RULED_OUT_BELOW), so on its own
+# it argues for neither dose. Its spread puts the published gap between 5-9 and 10+ weekly
+# sets (9.8% against 6.6%, training-volume-hypertrophy.md) about one SD above that center.
+ACTION_PRIOR_SD = 2.0
+ACTION_MIN_PROBABILITY = 0.80
+ONE_REP_PCT = 2.5  # one rep at 10 reps moves an Epley e1RM by 1/40: the readout's resolution
 
 
 def high_arm(slug: str = SLUG) -> str:
@@ -136,6 +145,47 @@ def _r(x: float | None) -> float | None:
     return None if x is None else round(x, 3)
 
 
+def _action(
+    verdict: str, change: float | None, gaps: list[tuple[date, float]], n_placebo: int, n_final: int
+) -> dict[str, Any]:
+    """What the finished block does to the weekly biceps budget.
+
+    The verdict's own noise bound is the SD of two placebo sessions, which reads 0 when both
+    arms log the same reps and then guards nothing. This one takes the noise from every
+    session of the block (residuals about its trend, never below one rep) and asks how
+    likely the high dose is to be worth more than RULED_OUT_BELOW.
+
+    Args:
+        verdict: The pre-registered verdict.
+        change: Final minus placebo gap, in percent.
+        gaps: Every paired session's gap.
+        n_placebo: Paired sessions in the placebo week.
+        n_final: Paired sessions in the scored weeks.
+
+    Returns:
+        ``weekly_sets`` (None leaves the budget alone), ``probability`` and ``reason``.
+    """
+    if verdict != "supported" or change is None:
+        return {"weekly_sets": None, "probability": None, "reason": f"verdict is {verdict}"}
+    xs = [float(d.toordinal()) for d, _ in gaps]
+    ys = [g for _, g in gaps]
+    slope, intercept = statistics.linear_regression(xs, ys)
+    resid = sum((y - intercept - slope * x) ** 2 for x, y in zip(xs, ys, strict=True))
+    # ponytail: treats sessions as independent; model the week if the gap drifts in runs.
+    sd = max(math.sqrt(resid / max(len(ys) - 2, 1)), ONE_REP_PCT)
+    noise_var = sd**2 * (1 / n_placebo + 1 / n_final)
+    weight = ACTION_PRIOR_SD**2 / (ACTION_PRIOR_SD**2 + noise_var)
+    post_sd = math.sqrt(weight * noise_var)
+    prob = statistics.NormalDist().cdf(weight * (change - RULED_OUT_BELOW) / post_sd)
+    act = prob >= ACTION_MIN_PROBABILITY
+    return {
+        "weekly_sets": SESSION_SETS_HIGH * SESSIONS_PER_WEEK if act else None,
+        "probability": _r(prob),
+        "reason": f"{prob:.0%} likely the high dose adds {RULED_OUT_BELOW:g}% or more "
+        f"({'clears' if act else 'short of'} the {ACTION_MIN_PROBABILITY:.0%} needed to move sets)",
+    }
+
+
 def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[str, Any]:
     """Score the left-against-right biceps experiment. Read-only and deterministic.
 
@@ -144,7 +194,8 @@ def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[st
         today: Evaluation date; the single look happens after the window closes.
 
     Returns:
-        Weekly table, placebo SD, change, delivery check, verdict and reason.
+        Weekly table, placebo SD, change, delivery check, verdict, reason and
+        what the verdict does to the weekly budget.
     """
     today = today or date.today()
     until = _until(today)
@@ -252,6 +303,7 @@ def score(conn: duckdb.DuckDBPyConnection, today: date | None = None) -> dict[st
         "delivery": delivery,
         "verdict": verdict,
         "reason": reason,
+        "action": _action(verdict, change, gaps, len(placebo), len(final)),
     }
 
 
