@@ -16,11 +16,9 @@ from shc.training.self_learning import (
     compute_muscle_signal_quality,
     fit_acwr_bands,
     fit_sleep_bands,
-    fit_volume_landmarks,
     materialize_signal_quality,
     persist_acwr_bands,
     persist_sleep_bands,
-    persist_volume_landmarks,
     prescription_accuracy,
     read_accuracy_history,
     read_acwr_bands,
@@ -123,64 +121,6 @@ def test_percentile_min_max() -> None:
 def test_percentile_empty_raises() -> None:
     with pytest.raises(ValueError):
         _percentile([], 0.5)
-
-
-# ── fit_volume_landmarks ──────────────────────────────────────────────────────
-
-
-def test_fit_volume_landmarks_insufficient_weeks_returns_none(conn) -> None:
-    _seed_muscle_map(conn, "Curl", "biceps")
-    # Only 5 weeks — below the 10-week minimum.
-    base = _monday(date.today()) - timedelta(weeks=20)
-    for i in range(5):
-        week = base + timedelta(weeks=i * 2)
-        _seed_e1rm(conn, "Curl", week, 40.0, 8 + i, perf=3)
-        _seed_workout_sets(conn, "Curl", week, 8 + i)
-    assert fit_volume_landmarks(conn, "biceps") is None
-
-
-def test_fit_volume_landmarks_narrow_spread_returns_none(conn) -> None:
-    _seed_muscle_map(conn, "Curl", "biceps")
-    base = _monday(date.today()) - timedelta(weeks=15)
-    # 12 weeks all at volume 8 sets — spread = 0
-    for i in range(12):
-        week = base + timedelta(weeks=i)
-        _seed_e1rm(conn, "Curl", week, 40.0 + i, 8, perf=3)
-        _seed_workout_sets(conn, "Curl", week, 8)
-    assert fit_volume_landmarks(conn, "biceps") is None
-
-
-def test_fit_volume_landmarks_returns_mev_le_mav_le_mrv(conn) -> None:
-    _seed_muscle_map(conn, "Curl", "biceps")
-    base = _monday(date.today()) - timedelta(weeks=20)
-    # Weeks at volume 2 (regressing), 4–12 (progressing), 14 (regressing again).
-    data = (
-        [(2, 2), (2, 2), (2, 2), (2, 2)]  # low volume, regress → perf 2
-        + [
-            (6, 6),
-            (8, 8),
-            (8, 8),
-            (8, 8),
-            (10, 10),
-            (10, 10),
-            (12, 12),
-            (12, 12),
-            (12, 12),
-            (14, 14),
-        ]  # productive
-        + [(18, 18), (18, 18), (18, 18), (18, 18)]  # over MRV, regress
-    )
-    for i, (sets, _) in enumerate(data):
-        week = base + timedelta(weeks=i)
-        perf = 2 if sets <= 2 or sets >= 18 else 4
-        _seed_e1rm(conn, "Curl", week, 40.0, sets, perf=perf)
-        _seed_workout_sets(conn, "Curl", week, sets)
-
-    result = fit_volume_landmarks(conn, "biceps")
-    assert result is not None, "should fit with enough spread and samples"
-    assert result["mev"] <= result["mav"] <= result["mrv"]
-    assert result["mev"] >= 0
-    assert result["mrv"] > result["mev"]
 
 
 # ── fit_acwr_bands ────────────────────────────────────────────────────────────
@@ -692,9 +632,6 @@ def test_read_sleep_bands_partial_returns_none(conn) -> None:
     assert read_sleep_bands(conn) is None
 
 
-# ── persist_volume_landmarks ─────────────────────────────────────────────────
-
-
 # ── regrade_stalled_with_tonnage_blend ───────────────────────────────────────
 
 
@@ -804,33 +741,21 @@ def test_compute_all_muscle_signal_quality_returns_all_muscles(conn) -> None:
     assert result["chest"]["scored_weeks"] == 4
 
 
-# ── persist_volume_landmarks ─────────────────────────────────────────────────
+# ── volume landmarks are not fitted ───────────────────────────────────────────
 
 
-def test_persist_volume_landmarks_writes_scoped_rows(conn) -> None:
+def test_the_nightly_fit_writes_no_volume_landmarks(conn) -> None:
+    from shc.training.self_learning import fit_all
+
     _seed_muscle_map(conn, "Curl", "biceps")
-    conn.execute(
-        "INSERT OR IGNORE INTO muscle_volume_targets "
-        "(muscle_group, mev_sets, mav_sets, mrv_sets, mesocycle_id) "
-        "VALUES ('biceps', 6, 12, 20, '')"
-    )
     base = _monday(date.today()) - timedelta(weeks=25)
     for i in range(20):
-        week = base + timedelta(weeks=i)
-        sets = 4 + (i % 12)
-        perf = 2 if sets <= 4 else (4 if sets <= 14 else 2)
-        _seed_e1rm(conn, "Curl", week, 40.0, sets, perf=perf)
+        week, sets = base + timedelta(weeks=i), 5 + (i % 12)
+        _seed_e1rm(conn, "Curl", week, 40.0, sets, perf=4)
         _seed_workout_sets(conn, "Curl", week, sets)
-
-    stored = persist_volume_landmarks(conn, "test-meso-id")
-    # May or may not fit depending on bin sampling, but must not crash.
-    assert stored >= 0
-    if stored > 0:
-        row = conn.execute(
-            "SELECT mev_sets, mav_sets, mrv_sets FROM muscle_volume_targets "
-            "WHERE muscle_group='biceps' AND mesocycle_id='test-meso-id'"
-        ).fetchone()
-        assert row is not None
+    before = conn.execute("SELECT * FROM muscle_volume_targets ORDER BY ALL").fetchall()
+    fit_all(conn)
+    assert conn.execute("SELECT * FROM muscle_volume_targets ORDER BY ALL").fetchall() == before
 
 
 # ── signal quality cache ──────────────────────────────────────────────────────
@@ -1162,12 +1087,11 @@ def test_data_changed_guard_detects_a_correction_to_existing_rows(conn) -> None:
 
 
 def test_fit_all_records_the_fingerprint_it_fitted_on(conn, seed) -> None:
-    from shc.training.mesocycle import ensure_active_mesocycle
     from shc.training.self_learning import acwr_fit_data_changed_since_last_fit, fit_all
 
     seed.workout(date.today(), "Bench Press (Barbell)", [(100.0, 8)])
     _seed_fit_marker(conn)
-    fit_all(conn, ensure_active_mesocycle(conn).id)
+    fit_all(conn)
     assert acwr_fit_data_changed_since_last_fit(conn) is False
 
     seed.workout(date.today(), "Squat (Barbell)", [(140.0, 5)])

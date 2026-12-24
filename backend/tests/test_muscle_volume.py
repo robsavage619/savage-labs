@@ -124,7 +124,7 @@ def test_unmapped_exercise_surfaced(conn, seed):
 
 def test_targets_join_for_biceps_and_glutes(conn):
     """Migration 0040 must give biceps and glutes real landmarks (the old bug)."""
-    targets = volume_targets(conn, None)
+    targets = volume_targets(conn)
 
     for muscle in ("biceps", "glutes"):
         assert muscle in targets
@@ -138,7 +138,7 @@ def test_build_report_status(conn, seed):
     seed.workout(today, "Hip Thrust (Barbell)", [(100.0, 8)] * 9)
 
     actuals = weekly_muscle_volume(conn, _iso_week_start(today))
-    report = {r.muscle: r for r in build_muscle_report(actuals, volume_targets(conn, None))}
+    report = {r.muscle: r for r in build_muscle_report(actuals, volume_targets(conn))}
 
     assert report["glutes"].status == "in range"
 

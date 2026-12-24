@@ -1191,46 +1191,32 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         log.debug("prescription context unavailable: %s", _e)
 
     # ── vmax ceiling per muscle (#5) ──────────────────────────────────────────
-    # vmax = highest weekly set volume ever attempted for a muscle (productive or
-    # not). The fitted MEV/MAV/MRV say where to train; vmax says how far below the
-    # *explored* ceiling each muscle currently sits — a muscle whose MRV equals an
-    # untested vmax has unexplored headroom, while one prescribed near a vmax it
-    # has historically failed at should not be pushed blindly.
+    # vmax = highest weekly set volume in the last 104 weeks. A muscle never taken
+    # to its MRV has no record of what happens there.
     try:
-        from shc.training.self_learning import fit_volume_landmarks
-        from shc.training.volume import weekly_muscle_volume
+        from shc.training.mesocycle import volume_targets
+        from shc.training.volume import muscle_weekly_volume_series, weekly_muscle_volume
 
         this_week = today - timedelta(days=today.weekday())
         actuals = weekly_muscle_volume(conn, this_week)
         vmax_rows: list[str] = []
-        muscles = [
-            r[0]
-            for r in conn.execute(
-                "SELECT DISTINCT primary_muscle FROM exercise_muscle_map"
-            ).fetchall()
-        ]
-        for muscle in muscles:
-            fit = fit_volume_landmarks(conn, muscle)
-            if not fit:
+        for muscle, vt in volume_targets(conn).items():
+            series = muscle_weekly_volume_series(conn, muscle, 104)
+            if not series:
                 continue
-            vmax = fit["vmax"]
-            cur = actuals.get(muscle)
-            cur_str = f"{cur:g}" if cur is not None else "0"
-            headroom = f"MRV {fit['mrv']} vs vmax {vmax}" + (
-                " — UNEXPLORED above MRV"
-                if vmax > fit["mrv"]
-                else " — vmax at/below MRV (limit tested)"
+            vmax = round(max(sets for _, sets in series))
+            note = "has gone above MRV" if vmax > vt.mrv else "MRV never exceeded"
+            vmax_rows.append(
+                f"| {muscle} | {actuals.get(muscle, 0):g} | {vt.mrv} | {vmax} | {note} |"
             )
-            vmax_rows.append(f"| {muscle} | {cur_str} | {fit['mrv']} | {vmax} | {headroom} |")
         if vmax_rows:
-            lines.append("\n## EXPLORED VOLUME CEILING (vmax — highest weekly sets ever attempted)")
+            lines.append("\n## EXPLORED VOLUME (vmax — highest weekly sets in the last 2 years)")
             lines.append(
-                "How far each muscle sits below the volume it has actually been pushed to. "
-                "A vmax above MRV means there is unexplored headroom; a vmax at/below MRV "
-                "means the ceiling has been tested — respect it."
+                "What Rob has actually done, next to the published MRV. It shows how much "
+                "volume he has tried, not where his limit is."
             )
-            lines.append("| Muscle | Now | MRV | vmax | Headroom |")
-            lines.append("|--------|-----|-----|------|----------|")
+            lines.append("| Muscle | Now | MRV | vmax | History |")
+            lines.append("|--------|-----|-----|------|---------|")
             lines.extend(vmax_rows)
     except Exception as _e:
         log.debug("vmax ceiling unavailable: %s", _e)

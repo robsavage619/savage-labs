@@ -47,32 +47,16 @@ def _days_observed(conn: duckdb.DuckDBPyConnection, enrolled_on: str | None) -> 
 
 def _personalization(conn: duckdb.DuckDBPyConnection) -> dict:
     from shc.metrics import COND_ACWR_FORBID_LEGS
-    from shc.training.mesocycle import active_mesocycle, volume_targets
     from shc.training.self_learning import (
         read_acwr_bands,
         read_deload_calibration,
         read_sleep_bands,
     )
 
-    state = active_mesocycle(conn)
-    meso_id = state.id if state else ""
-
     total_row = conn.execute(
         "SELECT COUNT(DISTINCT primary_muscle) FROM exercise_muscle_map"
     ).fetchone()
     total_muscles = int(total_row[0]) if total_row else 0
-
-    # "Fitted" means the value differs from population, not that a row exists:
-    # a fit floored back to the population number changes nothing. MAV is left
-    # out because set targets move on MEV and MRV.
-    population = volume_targets(conn)
-    fitted_muscles = sum(
-        1
-        for muscle, vt in volume_targets(conn, meso_id).items()
-        if vt.source == "personal"
-        and muscle in population
-        and (vt.mev, vt.mrv) != (population[muscle].mev, population[muscle].mrv)
-    )
 
     acwr_bands = read_acwr_bands(conn)
     if acwr_bands and acwr_bands.get("COND_ACWR_FORBID_LEGS") == COND_ACWR_FORBID_LEGS:
@@ -82,8 +66,7 @@ def _personalization(conn: duckdb.DuckDBPyConnection) -> dict:
     deload_fitted = not deload_cal.get("using_population_defaults", True)
 
     fitted_params = (
-        fitted_muscles
-        + (1 if acwr_bands is not None else 0)
+        (1 if acwr_bands is not None else 0)
         + (1 if sleep_bands is not None else 0)
         + (1 if deload_fitted else 0)
     )
@@ -93,7 +76,7 @@ def _personalization(conn: duckdb.DuckDBPyConnection) -> dict:
         "fitted_params": fitted_params,
         "total_params": total_params,
         "families": {
-            "volume_landmarks": {"fitted": fitted_muscles, "total": total_muscles},
+            "volume_landmarks": {"fitted": 0, "total": total_muscles},
             "acwr_bands": acwr_bands is not None,
             "sleep_bands": sleep_bands is not None,
             "deload_trigger": deload_fitted,
@@ -108,12 +91,6 @@ def _phenotype_tags(
     acwr_bands: dict | None,
 ) -> list[str]:
     tags: list[str] = []
-
-    vl = pers["families"]["volume_landmarks"]
-    if vl["fitted"] > 0:
-        tags.append(
-            f"Volume landmarks personalized for {vl['fitted']}/{vl['total']} muscles"
-        )
 
     if acwr_bands:
         personal_rest = acwr_bands.get("RES_ACWR_REST")

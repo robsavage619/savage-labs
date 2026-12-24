@@ -52,7 +52,7 @@ async def get_mesocycle() -> dict[str, Any]:
     conn = get_read_conn()
     try:
         state = ensure_active_mesocycle(conn)
-        targets = volume_targets(conn, state.id)
+        targets = volume_targets(conn)
         return {
             "id": state.id,
             "started_on": state.started_on.isoformat(),
@@ -241,7 +241,7 @@ async def post_recompute() -> dict[str, Any]:
 
     After the nightly score recompute, check whether prescription accuracy is
     trending down. If it is, take a real remediation: force an immediate re-fit
-    of the personal landmarks / ACWR bands (``fit_all``) so the engine
+    of the personal ACWR and sleep bands (``fit_all``) so the engine
     self-corrects rather than continuing to prescribe off stale parameters. The
     same check + action is mirrored in the scheduler's nightly job (handoff to
     ``scheduler/jobs.py:_recompute_scores``).
@@ -251,8 +251,7 @@ async def post_recompute() -> dict[str, Any]:
         degradation = detect_accuracy_degradation(conn)
         refit_triggered = False
         if degradation.get("degrading"):
-            meso = ensure_active_mesocycle(conn)
-            fit_all(conn, meso.id)
+            fit_all(conn)
             refit_triggered = True
             log.warning(
                 "engine accuracy degradation detected (%s) — re-fit triggered",
@@ -298,39 +297,10 @@ async def get_self_learning_status() -> dict[str, Any]:
             "SELECT MIN(fitted_at), MAX(sample_weeks) FROM personal_acwr_bands"
         ).fetchone()
 
-        # Volume landmarks: personal overrides vs global defaults.
-        global_rows = conn.execute(
-            "SELECT muscle_group, mev_sets, mav_sets, mrv_sets "
-            "FROM muscle_volume_targets WHERE mesocycle_id = '' ORDER BY muscle_group"
-        ).fetchall()
-        personal_rows = conn.execute(
-            "SELECT muscle_group, mev_sets, mav_sets, mrv_sets, updated_at "
-            "FROM muscle_volume_targets WHERE mesocycle_id = ? ORDER BY muscle_group",
-            [meso_id],
-        ).fetchall()
-        personal_map = {r[0]: r for r in personal_rows}
-
-        landmarks = []
-        for mg, mev_d, mav_d, mrv_d in global_rows:
-            p = personal_map.get(mg)
-            fit_mrv = p[3] if p else mrv_d
-            # "undertrained" when personal MRV hasn't reached population MAV —
-            # means Rob has only explored the low-volume half of the productive range.
-            undertrained = bool(p and fit_mrv < mav_d)
-            landmarks.append(
-                {
-                    "muscle": mg,
-                    "source": "personal" if p else "population",
-                    "mev": p[1] if p else mev_d,
-                    "mav": p[2] if p else mav_d,
-                    "mrv": fit_mrv,
-                    "population_mev": mev_d,
-                    "population_mav": mav_d,
-                    "population_mrv": mrv_d,
-                    "fitted_at": str(p[4]) if p else None,
-                    "undertrained": undertrained,
-                }
-            )
+        landmarks: list[dict[str, Any]] = [
+            {"muscle": mg, "source": vt.source, "mev": vt.mev, "mav": vt.mav, "mrv": vt.mrv}
+            for mg, vt in sorted(volume_targets(conn).items())
+        ]
 
         # Signal quality from materialized cache.
         signal_quality = read_signal_quality_cache(conn)
@@ -464,7 +434,7 @@ async def get_muscle_volume(weeks_ago: int = Query(0, ge=0, le=26)) -> dict[str,
         week_start = today - timedelta(days=today.weekday(), weeks=weeks_ago)  # Monday
 
         state = ensure_active_mesocycle(conn)
-        targets = volume_targets(conn, state.id)
+        targets = volume_targets(conn)
         actuals = weekly_muscle_volume(conn, week_start)
         report = build_muscle_report(actuals, targets)
 

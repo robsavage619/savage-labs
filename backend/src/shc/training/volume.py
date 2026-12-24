@@ -402,7 +402,7 @@ def muscle_weekly_volume_series(
     """Per-week credited set count for a muscle over the last N weeks.
 
     Uses the same warmup/rep/RPE gates and primary+secondary credit rates as
-    :func:`weekly_muscle_volume`, so fitted landmarks and live volume are on the
+    :func:`weekly_muscle_volume`, so past volume and live volume are on the
     same scale. Returns ``[(iso_week_start, credited_sets)]`` oldest-first.
     """
     rows = conn.execute(

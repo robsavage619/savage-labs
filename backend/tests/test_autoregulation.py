@@ -520,7 +520,7 @@ def test_deload_does_not_count_muscles_that_were_never_trained(conn, seed) -> No
         for exercise in trained.values():
             seed.workout(monday - timedelta(weeks=wk, days=-1), exercise, [(40.0, 10)] * 4)
 
-    detrained = _detrained_muscles(conn, volume_targets(conn, ""))
+    detrained = _detrained_muscles(conn, volume_targets(conn))
     assert detrained.isdisjoint(trained)
     assert detrained.issuperset(skipped)
 

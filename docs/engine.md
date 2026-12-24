@@ -163,14 +163,14 @@ On top of that, the system prompt encodes drug-class interpretation rules, what 
 
 ### Self-Learning Hypertrophy Engine
 
-The training controller doesn't use population defaults for long. Every nightly job builds a personal model of how Rob's body responds to volume, fitting parameters directly from his logged history, replacing generic RP landmarks with empirical ones.
+Weekly set ranges per muscle are published defaults. What the engine learns from Rob's log is how each lift is trending, how much to trust that trend, and a few load and sleep bands.
+
+It used to fit the set ranges too, from percentiles of his productive weeks. That was retired in December 2026: the fit returned his usual volume, and on weeks it had not seen it did no better than the defaults ([decision](decisions/2026-12.md)).
 
 **What it fits:**
 
 | Parameter | Population default | Personal (fitted) | How |
 |---|---|---|---|
-| Biceps MEV | 8 sets | 11 sets | P20 of productive weeks |
-| Biceps MRV | 20 sets | 20 sets | P80 of productive weeks |
 | ACWR rest threshold | 2.0 | 2.02 | P90 of historical resistance ratios |
 | ACWR low threshold | 1.8 | 1.48 | P80 of historical resistance ratios |
 | ACWR mod threshold | 1.5 | 1.22 | P65 of historical resistance ratios |
@@ -182,7 +182,6 @@ backfill_exercise_map()        → classify unmapped exercises → muscle
 backfill_weekly_e1rm()         → e1RM + tonnage for every (exercise, week)
 backfill_perf_scores()         → OLS trend → Israetel 1–5 score per week
 regrade_stalled_with_tonnage() → upgrade flat e1RM + rising tonnage → 4
-fit_volume_landmarks()         → P20/P80 of productive weeks → MEV/MRV
 fit_acwr_bands()               → P65/P80/P90 of 369 historical weeks
 materialize_signal_quality()   → scored_weeks × stability → confidence
 record_prescription()          → log this week's calls
@@ -197,7 +196,7 @@ score_prescription_outcomes()  → grade logged calls 3 weeks later
 
 **Protein gate.** When `protein_grams` is logged in the daily check-in and has been consistently below 80% of the 239g target for ≥4 of the last 7 days, volume-increase prescriptions for non-emphasis muscles are held. Adding sets when substrate is inadequate produces fatigue, not growth.
 
-**What it's honest about.** Muscles that have never been pushed above 50% of their population MRV are flagged `undertrained`, the system is measuring training habit, not physiology. Their fitted MRV is floored at 50% of population so the prescription pushes exploration rather than locking in a low ceiling. The API surfaces which muscles have robust personal fits vs which are still on population defaults.
+**What it's honest about.** The set ranges are not personal. The parameter registry lists each muscle's true minimum and maximum as unknown, and the planner sees the most he has ever done next to the published maximum without calling it a limit.
 
 ---
 

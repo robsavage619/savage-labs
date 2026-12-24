@@ -920,10 +920,8 @@ def test_synergist_credit_requires_the_muscle_to_actually_work() -> None:
     the TRICEPS, though the elbow angle is fixed throughout, so the triceps never
     shorten against load.
 
-    Neither was cosmetic. `fit_volume_landmarks` refits MEV/MAV/MRV from this same
-    credit path over 104 weeks, so phantom volume was also moving the target it
-    was measured against: dropping the two rows took adductors from 6/9/12 to
-    4/6/8 and triceps from 11/14/18 to 9/12/16.
+    Neither was cosmetic. Credited sets count toward each muscle's weekly target,
+    so phantom volume reads as work the muscle never did.
 
     The inverse guard is here too — a neutral grip makes the brachioradialis a
     prime mover, so hammer variants must keep crediting forearms. Losing that

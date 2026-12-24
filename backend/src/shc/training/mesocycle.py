@@ -3,7 +3,7 @@
 Public API:
     active_mesocycle(conn)           → MesocycleState | None
     ensure_active_mesocycle(conn)    → MesocycleState
-    volume_targets(conn, meso_id)    → dict[str, VolumeTarget]
+    volume_targets(conn)             → dict[str, VolumeTarget]
     weekly_e1rm(conn, exercise, n)   → list[WeeklyE1RM]
     score_exercise(conn, exercise)   → ProgressionScore
     backfill_weekly_e1rm(conn)       → None  (upsert history into exercise_weekly_e1rm)
@@ -410,15 +410,13 @@ def _build_state(
     )
 
 
-def volume_targets(
-    conn: duckdb.DuckDBPyConnection, meso_id: str | None = None
-) -> dict[str, VolumeTarget]:
-    """Return MEV/MAV/MRV per muscle group.
+def volume_targets(conn: duckdb.DuckDBPyConnection) -> dict[str, VolumeTarget]:
+    """Return MEV/MAV/MRV per muscle group, from the default rows only.
 
-    Mesocycle-scoped rows take precedence over global defaults. The global-
-    default sentinel is mesocycle_id = '' (empty string, NOT NULL — the
+    The default sentinel is mesocycle_id = '' (empty string, NOT NULL — the
     column is NOT NULL DEFAULT ''); a future "fix" toward comparing against
-    NULL here would silently zero out every landmark.
+    NULL here would silently zero out every landmark. Rows keyed to a block are
+    left over from a retired fit and are never read (ENGINE_INVARIANTS.md 29).
 
     ``mv`` / ``tier`` (migration 0078) are the maintenance landmark and the
     explicit training intent. Both fail SAFE: a missing column, a NULL, or an
@@ -429,10 +427,9 @@ def volume_targets(
     try:
         rows = conn.execute(
             """
-            SELECT muscle_group, mev_sets, mav_sets, mrv_sets, mesocycle_id,
-                   mv_sets, tier
+            SELECT muscle_group, mev_sets, mav_sets, mrv_sets, mv_sets, tier
             FROM muscle_volume_targets
-            ORDER BY mesocycle_id ASC
+            WHERE mesocycle_id = ''
             """
         ).fetchall()
     except Exception as exc:  # noqa: BLE001 — pre-0078 schema → grow-for-all
@@ -441,9 +438,9 @@ def volume_targets(
             (*r, None, None)
             for r in conn.execute(
                 """
-                SELECT muscle_group, mev_sets, mav_sets, mrv_sets, mesocycle_id
+                SELECT muscle_group, mev_sets, mav_sets, mrv_sets
                 FROM muscle_volume_targets
-                ORDER BY mesocycle_id ASC
+                WHERE mesocycle_id = ''
                 """
             ).fetchall()
         ]
@@ -462,60 +459,12 @@ def volume_targets(
         # minimum); clamp rather than let a bad row invert the landmarks.
         return max(0, min(v, mev))
 
-    # Build two passes: global defaults first, then personal overrides.
-    defaults: dict[str, VolumeTarget] = {}
-    personal: dict[str, VolumeTarget] = {}
-    personal_mv: dict[str, int | None] = {}
-    for mg, mev, mav, mrv, mid, mv_raw, tier_raw in rows:
+    targets: dict[str, VolumeTarget] = {}
+    for mg, mev, mav, mrv, mv_raw, tier_raw in rows:
         mv = _mv(mv_raw, mev)
-        vt_kwargs = {"mv": 2 if mv is None else mv, "tier": _tier(tier_raw)}
-        if mid == "":
-            defaults[mg] = VolumeTarget(mg, mev, mav, mrv, source="population", **vt_kwargs)
-        elif mid == (meso_id or ""):
-            personal[mg] = VolumeTarget(mg, mev, mav, mrv, source="personal", **vt_kwargs)
-            personal_mv[mg] = mv
-
-    targets: dict[str, VolumeTarget] = dict(defaults)
-    for mg, vt in personal.items():
-        pop = defaults.get(mg)
-        # Tier is a training decision, not a fitted landmark: a mesocycle-scoped
-        # row that predates 0078 carries no tier, so inherit the default's
-        # rather than silently promoting the muscle back to 'grow'.
-        tier = vt.tier if vt.tier == "maintain" else (pop.tier if pop else vt.tier)
-        # Same for MV: a block's fit writes landmarks only, so a NULL mv_sets
-        # means "not fitted", not "2". Keep the dose set on the default row.
-        own_mv = personal_mv[mg]
-        if own_mv is None:
-            own_mv = min(pop.mv, vt.mev) if pop else vt.mv
-        # Undertrained-fit guard. The fit measures HABIT, not physiology: MRV is
-        # the P80 of weeks actually performed, so a muscle that has never been
-        # trained hard can never be prescribed hard. Trigger: MRV at or below
-        # half the population MRV. Was `<`, which missed the exact-boundary case
-        # — quads fitted MRV 10 against a population 20 evaluated `10 < 10` and
-        # stayed "personal", pinning the CEILING at 10.
-        #
-        # A second trigger used to lift MEV to the curated `muscle_development`
-        # weekly floor (abs: fitted 6 → 12). Removed 2026-10-03. That brief is
-        # the DOSE RANGE a block climbs into, not where it starts: the vault
-        # starts a mesocycle "at or just above MEV" and adds ~2 sets/muscle/week
-        # (`volume-landmarks-mev-mav-mrv.md`). The lift existed because the
-        # controller had no week-over-week ramp, so a muscle that started at MEV
-        # stayed there; with the ramp fixed (MusclePrescription.baseline_sets)
-        # it only inflated the START — five grow muscles at 12 asked for ~57
-        # direct sets against ~39-50 delivered, leaving four of five permanently
-        # "below MEV" and the progression branches unreachable.
-        if pop and vt.mrv <= pop.mrv * 0.5:
-            # Floor to the population landmarks. Never LOWER a fitted value.
-            mev = max(pop.mev, vt.mev)
-            mrv = max(pop.mrv, vt.mrv)
-            mav = min(max(pop.mav, mev), mrv)
-            targets[mg] = VolumeTarget(
-                mg, mev, mav, mrv, source="personal_floored", mv=pop.mv, tier=tier
-            )
-        else:
-            targets[mg] = VolumeTarget(
-                mg, vt.mev, vt.mav, vt.mrv, source="personal", mv=own_mv, tier=tier
-            )
+        targets[mg] = VolumeTarget(
+            mg, mev, mav, mrv, mv=2 if mv is None else mv, tier=_tier(tier_raw)
+        )
     return targets
 
 
@@ -997,9 +946,8 @@ def compute_all_scores(conn: duckdb.DuckDBPyConnection) -> None:
         )
     log.info("compute_all_scores: updated %d exercises for week %s", len(exercises), this_week)
 
-    # Phase 3: fit personal landmarks + ACWR bands from the now-populated data.
-    state = active_mesocycle(conn)
-    fit_all(conn, state.id if state else "")
+    # Phase 3: fit personal ACWR and sleep bands from the now-populated data.
+    fit_all(conn)
 
     # Materialize signal quality cache (avoids per-request recomputation).
     from shc.training.self_learning import (
@@ -1047,30 +995,20 @@ def mesocycle_context_block(
 
     from shc.training.volume import build_muscle_report, weekly_muscle_volume
 
-    targets = volume_targets(conn, state.id)
+    targets = volume_targets(conn)
     this_week = _iso_week_start(planning_date)
     actuals = weekly_muscle_volume(conn, this_week)
     report = build_muscle_report(actuals, targets)
 
-    # Which muscles have personal landmark overrides (fitted to Rob's data)?
-    personal_muscles: set[str] = {
-        r[0]
-        for r in conn.execute(
-            "SELECT muscle_group FROM muscle_volume_targets WHERE mesocycle_id = ?",
-            [state.id],
-        ).fetchall()
-    }
-
     # Per-muscle volume table (anatomical; primary 1.0 + secondary 1.0 credit).
-    # Landmarks marked with * are fitted to Rob's own data; others are RP population defaults.
+    # Landmarks are RP population defaults.
     vol_rows: list[str] = []
     for r in report:
         if r.mev is None:
             mav_str, landmarks = "—", "untargeted"
         else:
-            fitted = "*" if r.muscle in personal_muscles else ""
             mav_str = str(r.mav)
-            landmarks = f"{r.mev}/{r.mrv}{fitted}"
+            landmarks = f"{r.mev}/{r.mrv}"
         vol_rows.append(
             f"| {r.muscle:<12} | {r.actual_sets:>6.1f} | {mav_str:>6} | "
             f"{landmarks:>9} | {r.status} |"
@@ -1108,8 +1046,6 @@ def mesocycle_context_block(
         else f"Week {state.week_number} of {state.planned_weeks} (accumulation)"
     )
     # Self-learning summary line
-    n_personal = len(personal_muscles)
-    n_total = sum(1 for r in report if r.mev is not None)
     try:
         from shc.training.self_learning import read_acwr_bands
 
@@ -1154,10 +1090,9 @@ def mesocycle_context_block(
         if r.mev is None:
             mav_str, landmarks, status = "—", "untargeted", r.status
         else:
-            fitted = "*" if r.muscle in personal_muscles else ""
             mav_str = str(r.mav)
             # Show the floor this muscle is actually judged against.
-            landmarks = f"{mv}/{r.mrv}{fitted}" if maintaining else f"{r.mev}/{r.mrv}{fitted}"
+            landmarks = f"{mv}/{r.mrv}" if maintaining else f"{r.mev}/{r.mrv}"
             status = (
                 ("at MV — hold" if r.actual_sets >= mv else f"below MV ({mv}) — top up")
                 if maintaining
@@ -1177,11 +1112,9 @@ def mesocycle_context_block(
         f"- Block status: {block_label}",
         f"- Block started: {state.started_on}",
         f"- Weeks remaining in accumulation: {state.weeks_remaining}",
-        f"- Self-learning: {n_personal}/{n_total} muscles have personal landmarks (*); "
-        f"ACWR gates from {acwr_src}",
+        f"- Set ranges are published defaults, not fitted to Rob; ACWR gates from {acwr_src}",
         "",
-        "## PER-MUSCLE VOLUME THIS WEEK (sets; primary 1.0 + secondary 1.0; "
-        "* = fitted to Rob's data)",
+        "## PER-MUSCLE VOLUME THIS WEEK (sets; primary 1.0 + secondary 1.0)",
         "GROW-tier muscles are judged against MEV and are where weekly volume belongs.",
         "MAINTAIN-tier muscles are judged against **MV**, not MEV — a maintain muscle at "
         "or above MV is DONE, not deficient, and is not where the weekly budget goes. But "

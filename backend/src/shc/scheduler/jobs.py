@@ -31,11 +31,11 @@ async def _recompute_scores() -> None:
 
     After recompute, the nightly path mirrors the manual recompute (#7): if the
     engine's prescription accuracy is degrading, re-fit the self-learning bands
-    and landmarks so the next plan is built on refreshed parameters. The API
+    so the next plan is built on refreshed parameters. The API
     endpoint covers manual recompute; this covers the unattended path.
     """
     from shc.db.schema import write_ctx
-    from shc.training.mesocycle import compute_all_scores, ensure_active_mesocycle
+    from shc.training.mesocycle import compute_all_scores
     from shc.training.self_learning import (
         acwr_fit_data_changed_since_last_fit,
         detect_accuracy_degradation,
@@ -47,7 +47,7 @@ async def _recompute_scores() -> None:
         deg = detect_accuracy_degradation(conn)
         if deg.get("degrading"):
             if acwr_fit_data_changed_since_last_fit(conn):
-                fit_all(conn, ensure_active_mesocycle(conn).id)
+                fit_all(conn)
                 log.warning(
                     "engine accuracy degradation — re-fit triggered: %s", deg.get("message")
                 )

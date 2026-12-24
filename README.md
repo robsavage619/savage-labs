@@ -128,10 +128,10 @@ The backend serves a context packet, accepts a plan back over an authenticated e
 
 Early on the model composed every session from scratch, and that freedom is where the recurring failures lived: hand-computed ceilings, loads between plates, a day renamed and restructured every morning. Behaviour requested in prose never stuck, because each morning's planner starts with no memory of the request. So each decision got one owner in code, and no owner may make another's decision.
 
-- **Dose.** Sets per muscle come from volume landmarks fit to the subject's own productive weeks, scored by outcome trend. A muscle that is measurably progressing is never frozen by low confidence.
+- **Dose.** Sets per muscle start from published weekly set ranges and move with the subject's own outcome trend. A muscle that is measurably progressing is never frozen by low confidence.
 - **Structure.** Days rotate by sessions executed, so a missed day does not skip a template. Each day's anchor lift is held for the block so overload shows up on the same movement week over week.
 - **Arithmetic.** Double progression off the last logged exposure, snapped to weights the gym can produce, learned from the log. An audit of 25 stored plans found 53 of 144 weighted prescriptions landing between two weights that had ever been used. A lift with no recent history gets an effort target, never an invented number.
-- **Feedback.** Executed sessions re-score every lift, grade last week's calls against what happened, and refit the landmarks the next plan reads.
+- **Feedback.** Executed sessions re-score every lift, and grade last week's calls against what happened.
 
 The model keeps selection and arrangement inside that envelope, plus the written rationale. The thresholds behind each stage are deliberately not published here.
 

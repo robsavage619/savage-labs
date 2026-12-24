@@ -214,3 +214,15 @@ def test_no_prior_cannot_be_shrunk(conn) -> None:
         )
     with pytest.raises(KeyError):
         rob_model.update_parameter(conn, "missing", [])
+
+
+def test_a_default_set_range_is_never_reported_as_robs_own(conn, seed) -> None:
+    """The stored ranges are published defaults, however many weeks he has logged."""
+    for week in range(12):
+        day = date.today() - timedelta(weeks=week)
+        seed.workout(day, "Overhead Triceps Extension (Cable)", [(40.0, 10)] * 3)
+    rob_model.refresh(conn)
+    rows = conn.execute(
+        "SELECT status, n_evidence, post_mean FROM rob_parameters WHERE key LIKE 'landmark.%'"
+    ).fetchall()
+    assert rows and set(rows) == {("prior only", 0, None)}

@@ -83,9 +83,8 @@ def classify_exercise(name: str) -> tuple[str, list[str]] | None:
     # The adductors are abduction's ANTAGONIST, not a synergist — they lengthen
     # under the movement rather than working against it. Crediting them here put
     # 45 phantom sets into the adductor ledger (58 Hip Abduction (Machine) + 32
-    # Machine Hip Abductor sets at 0.5), which both inflates weekly volume and
-    # biases the fitted MEV/MAV/MRV, since landmarks are refitted from this same
-    # credit path over 104 weeks of history.
+    # Machine Hip Abductor sets at 0.5), which inflates weekly
+    # volume.
     if "abduction" in n or "abductor" in n:
         return "glutes", []
     if "hip thrust" in n or "glute bridge" in n or "glute" in n or "kickback" in n:

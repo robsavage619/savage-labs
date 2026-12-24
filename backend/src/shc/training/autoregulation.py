@@ -624,15 +624,6 @@ def _decide(
     recovery protection.
     """
 
-    # Append landmark source to reason for auditing — tells the planner (and Rob)
-    # whether the MEV/MRV boundaries come from personal data or RP population norms.
-    def _src_tag() -> str:
-        if landmark_source == "personal":
-            return f" [personal MEV={mev}/MRV={mrv}]"
-        if landmark_source == "personal_floored":
-            return f" [personal MEV={mev}, MRV={mrv}↑ floored — may be undertrained]"
-        return ""
-
     if deload:
         cur0 = round(current)
         # The tier is an explicit human decision (invariant 10) and a deload must
@@ -909,7 +900,6 @@ def _decide(
         action=action,
         reason=(
             reason
-            + _src_tag()
             + hedge_note
             + f" [final weekly target: {round(current, 1):g}→{target} sets ({delta:+d})]"
         ),
@@ -1901,8 +1891,7 @@ def muscle_science_report(conn: duckdb.DuckDBPyConnection, muscle: str | None = 
     except Exception as exc:  # noqa: BLE001 — signal cache optional
         log.debug("signal cache unavailable for science report: %s", exc)
         sq = {}
-    state = active_mesocycle(conn)
-    targets = volume_targets(conn, state.id if state else "")
+    targets = volume_targets(conn)
     menus = evidence_menu(conn, muscles)
 
     out: list[dict] = []
@@ -2623,9 +2612,8 @@ def _weekly_deload_context(
 
     today = today or pacific_today()
     state = active_mesocycle(conn, today)
-    meso_id = state.id if state else ""
     this_week = _iso_week_start(today)
-    targets = volume_targets(conn, meso_id)
+    targets = volume_targets(conn)
     actuals = weekly_muscle_volume(conn, this_week)
     report = build_muscle_report(actuals, targets)
     targeted = [r for r in report if r.mev is not None and r.mav is not None and r.mrv is not None]

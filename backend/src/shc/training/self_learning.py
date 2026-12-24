@@ -1,16 +1,10 @@
-"""Phase 3 self-learning: fit personal volume landmarks and ACWR bands from Rob's data.
+"""Phase 3 self-learning: fit personal ACWR and sleep bands from Rob's data.
 
-Two fitted outputs:
-  1. Personal MEV/MRV landmarks per muscle — replaces population-default rows in
-     muscle_volume_targets (scoped to the active mesocycle so global defaults are
-     never mutated and the controller always has a fallback).
-
-  2. Personal ACWR gate thresholds — replaces the heuristic priors in metrics.py
-     (RES_ACWR_REST/LOW/MOD, COND_ACWR_FORBID_LEGS) with percentiles of Rob's own
-     historical weekly load-ratio distribution.
-
-Both functions gate on minimum sample size and report loudly when a personal
+Each fit gates on minimum sample size and reports loudly when a personal
 parameter overrides a population default (audit trail).
+
+Weekly set ranges (MEV/MAV/MRV) are not fitted. The retired fit took percentiles
+of Rob's usual volume, which measures habit: see ENGINE_INVARIANTS.md 29.
 """
 
 from __future__ import annotations
@@ -22,268 +16,7 @@ from typing import Any
 
 import duckdb
 
-from shc.training.volume import muscle_weekly_volume_series
-
 log = logging.getLogger(__name__)
-
-# ── Volume landmark fitting ───────────────────────────────────────────────────
-
-# Minimum (muscle, scored-week) observations needed to fit personal landmarks.
-_LANDMARK_MIN_WEEKS = 10
-# Minimum spread of observed weekly volumes (in sets) required for a valid fit.
-_LANDMARK_MIN_SPREAD = 4
-# Minimum observations per volume bin before we trust the bin's median perf.
-_BIN_MIN_SAMPLES = 3
-# Bin width (sets) for the volume→performance histogram.
-_BIN_WIDTH = 2
-
-
-def fit_volume_landmarks(
-    conn: duckdb.DuckDBPyConnection,
-    muscle: str,
-    min_weeks: int = _LANDMARK_MIN_WEEKS,
-    lookback_weeks: int = 104,  # ~2 years — use recent consistent data, not 7-year archive
-) -> dict[str, int] | None:
-    """Estimate MEV/MAV/MRV for ``muscle`` from recent training data.
-
-    Approach:
-      1. Collect (weekly_primary_sets, avg_perf_score) from the last ``lookback_weeks``.
-      2. Separate productive weeks (avg_perf ≥ 3.0) from unproductive ones.
-      3. MEV = P20 of productive-week volumes (bottom of the effective range).
-         MRV = P80 of productive-week volumes (top of the effective range).
-         MAV = midpoint.
-
-    Using distribution percentiles rather than extreme bins makes the estimate
-    robust to outlier weeks (early-career high-volume sprints, deload gaps, etc.).
-
-    Returns ``{mev, mav, mrv}`` (all ints) or None when sample size or volume
-    spread is insufficient — caller keeps population defaults.
-    """
-    # Correctly-credited weekly volume using the same warmup/rep/RPE gates and
-    # primary+secondary credit rates as weekly_muscle_volume — so fitted landmarks
-    # and the live controller are on the same scale.
-    vol_series = muscle_weekly_volume_series(conn, muscle, lookback_weeks)
-
-    # Perf signal (exercise-level trend, set-weighted) — unchanged.
-    perf_rows = conn.execute(
-        """
-        SELECT
-            e.week_start,
-            SUM(e.perf_score * e.work_sets) / NULLIF(SUM(e.work_sets), 0) AS weighted_perf
-        FROM exercise_weekly_e1rm e
-        JOIN exercise_muscle_map m ON e.exercise = m.exercise_name
-        WHERE m.primary_muscle = ?
-          AND e.perf_score IS NOT NULL
-          AND e.work_sets  IS NOT NULL
-          AND e.week_start >= (CURRENT_DATE - INTERVAL (? || ' weeks'))
-        GROUP BY e.week_start
-        """,
-        [muscle, str(lookback_weeks)],
-    ).fetchall()
-    perf_by_week: dict[str, float] = {str(r[0]): float(r[1]) for r in perf_rows}
-
-    # Deload weeks — intentionally reduced volume, must not anchor the MRV floor.
-    deload_weeks: set[str] = {
-        str(r[0])
-        for r in conn.execute(
-            """
-            SELECT DISTINCT week_start
-            FROM muscle_prescription_log
-            WHERE muscle = ? AND action = 'deload'
-            """,
-            [muscle],
-        ).fetchall()
-    }
-
-    if len(vol_series) < min_weeks:
-        log.debug(
-            "fit_volume_landmarks(%s): only %d credited-volume weeks in lookback (need %d) — skip",
-            muscle,
-            len(vol_series),
-            min_weeks,
-        )
-        return None
-
-    # Merge volume + perf, skipping deload weeks.
-    volumes: list[float] = []
-    perfs: list[float] = []
-    for week_str, credited_sets in vol_series:
-        if week_str in deload_weeks:
-            continue
-        perf = perf_by_week.get(week_str)
-        if perf is None:
-            continue
-        volumes.append(credited_sets)
-        perfs.append(perf)
-
-    if len(volumes) < min_weeks:
-        log.debug(
-            "fit_volume_landmarks(%s): only %d weeks after deload exclusion (need %d) — skip",
-            muscle,
-            len(volumes),
-            min_weeks,
-        )
-        return None
-
-    vol_range = max(volumes) - min(volumes)
-    if vol_range < _LANDMARK_MIN_SPREAD:
-        log.debug(
-            "fit_volume_landmarks(%s): volume spread %.1f < min %d — skip",
-            muscle,
-            vol_range,
-            _LANDMARK_MIN_SPREAD,
-        )
-        return None
-
-    # Productive weeks: average perf ≥ 3.0 (not regressing on average).
-    productive_vols = sorted(v for v, p in zip(volumes, perfs, strict=True) if p >= 3.0)
-
-    if len(productive_vols) < 4:  # need at least 4 to get meaningful percentiles
-        log.debug(
-            "fit_volume_landmarks(%s): only %d productive weeks — skip",
-            muscle,
-            len(productive_vols),
-        )
-        return None
-
-    mev = max(0, round(_percentile(productive_vols, 0.20)))
-    mrv = round(_percentile(productive_vols, 0.80))
-    if mrv <= mev:
-        mrv = mev + _BIN_WIDTH
-    mav = (mev + mrv) // 2
-
-    # vmax = highest weekly volume ever attempted (productive or not) — lets
-    # the caller distinguish "fitted low because he fails at higher volume"
-    # from "fitted low because higher volume was never tried".
-    return {"mev": mev, "mav": mav, "mrv": mrv, "vmax": round(max(volumes))}
-
-
-def persist_volume_landmarks(
-    conn: duckdb.DuckDBPyConnection,
-    meso_id: str,
-    min_weeks: int = _LANDMARK_MIN_WEEKS,
-) -> int:
-    """Fit and persist personal MEV/MRV for every muscle into muscle_volume_targets.
-
-    Writes mesocycle-scoped rows (keyed by ``meso_id``) so population defaults
-    (mesocycle_id = '') are preserved as a fallback.  Returns the number of
-    muscles where a personal override was stored.
-    """
-    muscles = [
-        r[0]
-        for r in conn.execute("SELECT DISTINCT primary_muscle FROM exercise_muscle_map").fetchall()
-    ]
-
-    stored = 0
-    for muscle in muscles:
-        result = fit_volume_landmarks(conn, muscle, min_weeks=min_weeks)
-        if result is None:
-            continue
-
-        # Read the population default to log the delta and apply MRV floor.
-        default = conn.execute(
-            "SELECT mev_sets, mav_sets, mrv_sets FROM muscle_volume_targets "
-            "WHERE muscle_group = ? AND mesocycle_id = ''",
-            [muscle],
-        ).fetchone()
-
-        mrv = result["mrv"]
-        mev = result["mev"]
-        floored = False
-        mev_floored = False
-        if default:
-            pop_mev, pop_mrv = default[0], default[2]
-            if mrv < pop_mrv and result["vmax"] < pop_mrv:
-                # Fitted MRV is below population AND no week ever reached the
-                # population MRV: the fit reflects historical habit, not a
-                # recoverability ceiling — a percentile of volumes never tried
-                # can't measure a limit. Floor at population MRV so the engine
-                # can prescribe into the unexplored range. A genuine personal
-                # limit (high-volume weeks attempted and unproductive) keeps
-                # its fitted value because vmax >= pop_mrv in that case.
-                log.warning(
-                    "UNDERTRAINED %s: fitted MRV=%d (max week ever %d) below "
-                    "population MRV=%d with no evidence of failure at higher "
-                    "volume — flooring to population",
-                    muscle,
-                    mrv,
-                    result["vmax"],
-                    pop_mrv,
-                )
-                mrv = pop_mrv
-                floored = True
-            # MEV is the ADAPTATION FLOOR (vault: ~10 hard sets/wk for most muscles;
-            # "volume below MEV maintains fitness but does not produce new
-            # hypertrophy"). A personal MEV fitted below population reflects a
-            # low-volume HABIT, not a lower growth threshold — and would silently
-            # park the muscle below the volume that grows it (it reads "in range"
-            # while actually starved). Unlike MRV (a ceiling that only floors when
-            # the higher range was never tried), MEV floors ALWAYS: dropping below
-            # the growth floor is never the right call for a hypertrophy goal.
-            if mev < pop_mev:
-                log.info(
-                    "MEV floor %s: fitted MEV=%d below population MEV=%d — flooring "
-                    "(below-MEV habit would starve the muscle)",
-                    muscle,
-                    mev,
-                    pop_mev,
-                )
-                mev = pop_mev
-                mev_floored = True
-
-        # MAV is the midpoint of the (possibly floored) MEV/MRV.
-        mav = (mev + mrv) // 2
-
-        conn.execute(
-            """
-            INSERT INTO muscle_volume_targets
-                (muscle_group, mev_sets, mav_sets, mrv_sets, mesocycle_id, updated_at)
-            VALUES (?, ?, ?, ?, ?, now())
-            ON CONFLICT (muscle_group, mesocycle_id) DO UPDATE SET
-                mev_sets   = excluded.mev_sets,
-                mav_sets   = excluded.mav_sets,
-                mrv_sets   = excluded.mrv_sets,
-                updated_at = now()
-            """,
-            [muscle, mev, mav, mrv, meso_id],
-        )
-        stored += 1
-
-        if default:
-            notes = []
-            if floored:
-                notes.append("MRV FLOORED — likely undertrained")
-            if mev_floored:
-                notes.append("MEV FLOORED to growth floor")
-            floor_note = f" [{'; '.join(notes)}]" if notes else ""
-            log.info(
-                "personal landmark %s: MEV %d→%d  MAV %d→%d  MRV %d→%d%s  (meso %s)",
-                muscle,
-                default[0],
-                mev,
-                default[1],
-                mav,
-                default[2],
-                mrv,
-                floor_note,
-                meso_id[:8],
-            )
-        else:
-            log.info(
-                "personal landmark %s: MEV=%d MAV=%d MRV=%d (no population default)",
-                muscle,
-                mev,
-                mav,
-                mrv,
-            )
-
-    log.info(
-        "persist_volume_landmarks: stored personal landmarks for %d/%d muscles",
-        stored,
-        len(muscles),
-    )
-    return stored
-
 
 # ── ACWR band fitting ─────────────────────────────────────────────────────────
 
@@ -927,9 +660,8 @@ def read_sleep_bands(conn: duckdb.DuckDBPyConnection) -> dict[str, float] | None
 # ── Orchestrator ──────────────────────────────────────────────────────────────
 
 
-def fit_all(conn: duckdb.DuckDBPyConnection, meso_id: str) -> None:
-    """Run both fitting pipelines and persist results.  Called from compute_all_scores."""
-    landmarks_stored = persist_volume_landmarks(conn, meso_id)
+def fit_all(conn: duckdb.DuckDBPyConnection) -> None:
+    """Run every fitting pipeline and persist results.  Called from compute_all_scores."""
     bands_stored = persist_acwr_bands(conn)
     sleep_bands_stored = persist_sleep_bands(conn)
     deload_cal = calibrate_deload_trigger(conn)
@@ -937,8 +669,7 @@ def fit_all(conn: duckdb.DuckDBPyConnection, meso_id: str) -> None:
     # inputs is detectable as a change rather than as "nothing new".
     record_fit_inputs(conn)
     log.info(
-        "fit_all: %d personal volume landmarks, ACWR bands %s, sleep bands %s, deload threshold %s",
-        landmarks_stored,
+        "fit_all: ACWR bands %s, sleep bands %s, deload threshold %s",
         "stored" if bands_stored else "skipped (insufficient data)",
         "stored" if sleep_bands_stored else "skipped (insufficient data)",
         deload_cal.get("status"),
@@ -1962,7 +1693,7 @@ def detect_accuracy_degradation(
     accuracy of the older half of the window against the recent half. A material
     drop is surfaced as a structured degradation signal with a suggested
     remediation, so the training-router agent can act (widen the feedback-lag
-    windows, flag personal landmarks for a re-fit) without re-deriving the trend.
+    windows, flag the personal bands for a re-fit) without re-deriving the trend.
 
     The cron wiring lives elsewhere — this function only computes and returns the
     signal; it has no side effects.

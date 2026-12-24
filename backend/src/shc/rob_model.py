@@ -201,31 +201,23 @@ def _slug(text: str) -> str:
 
 
 def _landmarks(conn: duckdb.DuckDBPyConnection) -> list[Parameter]:
-    from shc.training.self_learning import _LANDMARK_MIN_WEEKS
-    from shc.training.volume import muscle_weekly_volume_series
-
+    """List each muscle's set range as unknown: the engine runs on published defaults."""
     rows = conn.execute(
-        "SELECT muscle_group, mev_sets, mrv_sets FROM muscle_volume_targets "
-        "WHERE mesocycle_id = '' ORDER BY muscle_group"
+        "SELECT muscle_group FROM muscle_volume_targets WHERE mesocycle_id = '' "
+        "ORDER BY muscle_group"
     ).fetchall()
-    out: list[Parameter] = []
-    for muscle, mev, mrv in rows:
-        n = len(muscle_weekly_volume_series(conn, muscle, 104))
-        gated = n >= _LANDMARK_MIN_WEEKS
-        name = str(muscle).replace("_", " ")
-        for kind, value, words in (
-            ("mev", mev, "fewest weekly sets that still grow"),
-            ("mrv", mrv, "most weekly sets he recovers from"),
-        ):
-            out.append(
-                Parameter(
-                    f"landmark.{muscle}.{kind}", "training", f"{name}: {words}",
-                    "sets/week", None, None, NO_PRIOR,
-                    float(value) if gated else None, None, "fitted", n,
-                    "muscle_volume_targets", _LANDMARK_MIN_WEEKS,
-                )
-            )  # fmt: skip
-    return out
+    return [
+        Parameter(
+            f"landmark.{muscle}.{kind}", "training", f"{str(muscle).replace('_', ' ')}: {words}",
+            "sets/week", None, None, NO_PRIOR, None, None, "fitted", 0,
+            "muscle_volume_targets", 1,
+        )
+        for (muscle,) in rows
+        for kind, words in (
+            ("mev", "fewest weekly sets that still grow"),
+            ("mrv", "most weekly sets he recovers from"),
+        )
+    ]  # fmt: skip
 
 
 def _acwr(conn: duckdb.DuckDBPyConnection) -> list[Parameter]:

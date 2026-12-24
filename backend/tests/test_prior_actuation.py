@@ -104,7 +104,7 @@ def test_confirmed_prior_changes_a_concrete_prescribed_number(conn, seed) -> Non
 
     from shc.training.mesocycle import volume_targets
 
-    vt = volume_targets(conn, "")["chest"]
+    vt = volume_targets(conn)["chest"]
     expected = max(vt.mev, min(vt.mrv, round(chest_before.target_sets * 1.10)))
 
     assert "confirmed prior" in chest_after.reason
@@ -163,7 +163,7 @@ def test_actuation_never_breaches_mrv(conn, seed) -> None:
 
     from shc.training.mesocycle import volume_targets
 
-    vt = volume_targets(conn, "")
+    vt = volume_targets(conn)
     mrv = vt["chest"].mrv if "chest" in vt else None
     assert mrv is not None, "fixture must have a chest MRV to make this check meaningful"
     assert chest.target_sets <= mrv
@@ -184,7 +184,7 @@ def test_actuation_never_breaches_mev(conn, seed) -> None:
 
     from shc.training.mesocycle import volume_targets
 
-    vt = volume_targets(conn, "")
+    vt = volume_targets(conn)
     mev = vt["chest"].mev if "chest" in vt else None
     assert mev is not None, "fixture must have a chest MEV to make this check meaningful"
 
