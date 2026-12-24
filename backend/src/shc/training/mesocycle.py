@@ -164,6 +164,9 @@ WEEKLY_DIRECT_SET_BUDGET: dict[str, int] = {
     "hamstrings": 3,
 }
 SESSION_SET_TARGET = 16
+# Who gives up the sets if the block raises biceps, fixed 2026-12-23 before the look. Chest
+# and glutes are the only lines above their minimum that are not a focus muscle.
+BICEPS_RAISE_PAID_BY: dict[str, int] = {"chest": 4, "glutes": 2}
 
 
 def direct_set_budget(
@@ -181,13 +184,28 @@ def direct_set_budget(
     sets = action["weekly_sets"]
     if sets is None or sets == budget["biceps"]:
         return budget, {}
-    note = f" (LAB RESULT: was {budget['biceps']}; left-against-right block, {action['reason']})"
+    notes = {
+        "biceps": f" (LAB RESULT: was {budget['biceps']}; left-against-right block, "
+        f"{action['reason']}; count direct curls only, rows and pulldowns do not use these up; "
+        "program two-arm curls, a one-arm set takes a full session slot)"
+    }
     budget["biceps"] = sets
-    return budget, {"biceps": note}
+    for muscle, cut in BICEPS_RAISE_PAID_BY.items():
+        notes[muscle] = f" (LAB RESULT: was {budget[muscle]}; gives {cut} to biceps)"
+        budget[muscle] -= cut
+    return budget, notes
+
+
+def lab_direct_sets(conn: duckdb.DuckDBPyConnection, week_start: date) -> dict[str, int]:
+    """Direct weekly sets a finished lab result asks for, for the muscles it raised."""
+    budget, notes = direct_set_budget(conn, week_start)
+    return {m: budget[m] for m in notes if budget[m] > WEEKLY_DIRECT_SET_BUDGET[m]}
 
 
 def weekly_budget_block(conn: duckdb.DuckDBPyConnection, week_start: date) -> list[str]:
     """Context lines showing the direct-set budget against this week's logged sets."""
+    from shc.training.autoregulation import _resolve_emphasis, load_emphasis
+
     done = dict(
         conn.execute(
             f"""
@@ -201,19 +219,22 @@ def weekly_budget_block(conn: duckdb.DuckDBPyConnection, week_start: date) -> li
             [week_start.isoformat()],
         ).fetchall()
     )
+    budgets, lab_notes = direct_set_budget(conn, week_start)
+    emphasis = _resolve_emphasis(load_emphasis(conn))
+    focus = [m for m in budgets if m in emphasis]
     lines = [
         "\n## WEEKLY DIRECT-SET BUDGET (Rob's allocation; use it to choose among muscles)",
         f"Write at most {SESSION_SET_TARGET} working sets, the amount he finishes (a one-arm "
-        "set counts in full; the validator rejects more), and spend them on the largest "
-        "remaining lines first. Gates, rest locks, deloads and engine caps still "
-        "win. On a capped day, do less rather than force the budget. Where it differs from the "
+        "set counts in full; the validator rejects more). Fill the focus muscles first "
+        f"({', '.join(focus)}), then the largest remaining lines. Gates, rest locks, "
+        "deloads and engine caps still win. On a capped day, do less rather than force the budget. Where it differs from the "
         "order or targets in the prescription below, the budget decides how sets are divided, "
         "and those targets act as upper limits.",
     ]
-    budgets, lab_notes = direct_set_budget(conn, week_start)
-    for muscle, budget in budgets.items():
+    for muscle in sorted(budgets, key=lambda m: m not in focus):
+        budget = budgets[muscle]
         logged = float(done.get(muscle, 0))
-        note = GLUTE_DIRECT_NOTE if muscle == "glutes" else lab_notes.get(muscle, "")
+        note = lab_notes.get(muscle, "") + (GLUTE_DIRECT_NOTE if muscle == "glutes" else "")
         lines.append(
             f"- {muscle}: {logged:g}/{budget} done, {max(budget - logged, 0):g} left{note}"
         )

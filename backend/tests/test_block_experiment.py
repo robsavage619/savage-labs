@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from datetime import date, timedelta
 
 from shc import block_experiment as be
 from shc.ai.workout_planner import _planned_primary_sets_by_muscle, build_training_context
-from shc.training.mesocycle import weekly_budget_block
+from shc.training.autoregulation import weekly_prescription
+from shc.training.mesocycle import (
+    WEEKLY_DIRECT_SET_BUDGET,
+    direct_set_budget,
+    weekly_budget_block,
+)
 
 AFTER = date(2027, 2, 8)
+TRAINING_WEEK = date(2027, 2, 22)  # the cycle built below deloads for two weeks after the block
 L, R = be.EXERCISE["left"], be.EXERCISE["right"]
 BASE_KG = 20.0
 
@@ -65,6 +72,60 @@ def test_clear_result_raises_the_biceps_budget_only_after_the_look(conn, seed) -
     assert be.score(conn, AFTER)["action"]["weekly_sets"] == 14
     assert "/14 done" in _biceps_budget(conn, AFTER) and "LAB RESULT" in _biceps_budget(conn, AFTER)
     assert "/8 done" in _biceps_budget(conn, be.LAST_WEEK)
+
+
+def _winning_block(seed) -> None:
+    _build(seed, placebo=(0.0, 0.0), dose_gap=5.0, final_gap=7.5)
+
+
+def test_the_raise_is_paid_by_chest_and_glutes_and_no_one_else(conn, seed) -> None:
+    _winning_block(seed)
+    budget, notes = direct_set_budget(conn, AFTER)
+    base = WEEKLY_DIRECT_SET_BUDGET
+    changed = {m: (base[m], n) for m, n in budget.items() if n != base[m]}
+    assert changed == {"biceps": (8, 14), "chest": (10, 6), "glutes": (6, 4)}
+    assert sum(budget.values()) == sum(base.values()) and set(notes) == set(changed)
+    assert direct_set_budget(conn, be.LAST_WEEK) == (base, {})
+    glutes = next(x for x in weekly_budget_block(conn, AFTER) if x.startswith("- glutes:"))
+    assert "0/4 done" in glutes and "hip abduction" in glutes and "LAB RESULT" in glutes
+
+
+def test_focus_muscles_lead_the_budget(conn) -> None:
+    conn.execute("DELETE FROM muscle_emphasis")
+    conn.execute(
+        "INSERT INTO muscle_emphasis (muscle) "
+        "VALUES ('biceps'), ('side_delts'), ('rear_delts'), ('front_delts')"
+    )
+    lines = [x for x in weekly_budget_block(conn, AFTER) if x.startswith("- ")]
+    names = [x[2:].split(":")[0] for x in lines]
+    assert set(names[:4]) == {"biceps", "side_delts", "rear_delts", "front_delts"}
+    assert len(names) == len(WEEKLY_DIRECT_SET_BUDGET)
+
+
+def _biceps_rx(conn, day: date):
+    return next(
+        m for m in weekly_prescription(conn, planning_date=day).muscles if m.muscle == "biceps"
+    )
+
+
+def test_indirect_work_does_not_use_up_the_lab_sets(conn, seed) -> None:
+    _winning_block(seed)
+    for arm in (L, R):
+        seed.workout(TRAINING_WEEK, arm, [(20.0, 10)] * 3, rpe=None)
+    seed.workout(TRAINING_WEEK, "Lat Pulldown (Cable)", [(60.0, 10)] * 4, rpe=None)
+    rx = _biceps_rx(conn, TRAINING_WEEK + timedelta(days=1))
+    assert rx.current_sets == 7.0, "3 direct plus 4 from the pulldown"
+    assert (rx.target_sets, rx.direct_owed) == (14, 11)
+
+
+def test_a_back_off_beats_the_lab_sets(conn, seed) -> None:
+    _winning_block(seed)
+    assert _biceps_rx(conn, TRAINING_WEEK).target_sets == 14
+    deload = _biceps_rx(conn, AFTER)
+    assert deload.rule == "volume_deload" and max(deload.target_sets, deload.direct_owed) < 14
+    seed.checkin(TRAINING_WEEK, muscle_soreness=json.dumps({"biceps": 3}))
+    sore = _biceps_rx(conn, TRAINING_WEEK)
+    assert sore.rule == "volume_under_recovered" and max(sore.target_sets, sore.direct_owed) < 14
 
 
 def test_supported_within_one_rep_of_noise_moves_no_sets(conn, seed) -> None:

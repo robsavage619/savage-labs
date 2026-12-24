@@ -11,6 +11,7 @@ index.
 ## December 2026
 
 - **2026-12-23** [Weekly set ranges go back to published defaults](docs/decisions/2026-12.md#2026-12-23-weekly-set-ranges-go-back-to-published-defaults)
+- **2026-12-23** [Chest and glutes pay for extra biceps sets, and focus muscles fill first](docs/decisions/2026-12.md#2026-12-23-chest-and-glutes-pay-for-extra-biceps-sets-and-focus-muscles-fill-first)
 - **2026-12-23** [The biceps block's result moves the weekly budget, through a second noise check](docs/decisions/2026-12.md#2026-12-23-the-biceps-blocks-result-moves-the-weekly-budget-through-a-second-noise-check)
 
 ## November 2026

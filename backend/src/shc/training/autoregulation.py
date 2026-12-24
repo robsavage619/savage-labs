@@ -46,6 +46,7 @@ from shc.training.mesocycle import (
     _iso_week_start,
     active_mesocycle,
     direct_sets_by_week,
+    lab_direct_sets,
     score_exercise,
     volume_targets,
 )
@@ -226,6 +227,9 @@ def _direct_floor(rx: MusclePrescription, mev: float | None) -> float:
     floor = float(mev) if mev is not None else _DIRECT_FLOOR_MV_SETS
     return min(floor, float(rx.target_sets))
 
+
+# Decisions a lab result may not override: each one is recovery asking for less.
+_BACK_OFF_RULES = frozenset({"volume_deload", "volume_regressing", "volume_under_recovered"})
 
 # Number of muscles that must independently signal fatigue to trigger a deload.
 DELOAD_MUSCLE_THRESHOLD = 3
@@ -2797,6 +2801,7 @@ def weekly_prescription(
     except Exception as exc:  # noqa: BLE001 — accuracy optional → unweighted
         log.debug("read_muscle_prescription_accuracy unavailable: %s", exc)
 
+    lab_sets = lab_direct_sets(conn, this_week)
     muscle_rx: list[MusclePrescription] = []
     # Captured for the direct-work floor below, which is judged on DIRECT sets.
     landmark_floor: dict[str, float] = {}
@@ -2866,6 +2871,13 @@ def weekly_prescription(
                 )
                 rx.delta += adjusted - rx.target_sets
                 rx.target_sets = adjusted
+        if rx.rule in _BACK_OFF_RULES:
+            lab_sets.pop(r.muscle, None)
+        elif (lab := lab_sets.get(r.muscle)) is not None and lab > rx.target_sets:
+            rx.reason += f" [lab result: {rx.target_sets}→{lab} sets]"
+            rx.delta += lab - rx.target_sets
+            rx.target_sets = lab
+            rx.action = "add" if rx.delta > 0 else "cut" if rx.delta < 0 else "hold"
         muscle_rx.append(rx)
 
     # Emphasis first, then the muscles being grown, then the rest.
@@ -2944,7 +2956,10 @@ def weekly_prescription(
         )
         for m in muscle_rx:
             direct = direct_now.get(m.muscle, 0.0)
-            floor = _direct_floor(m, landmark_floor.get(m.muscle))
+            lab = lab_sets.get(m.muscle)
+            floor = (
+                float(lab) if lab is not None else _direct_floor(m, landmark_floor.get(m.muscle))
+            )
             if direct >= floor:
                 continue
             # Only muscles that LOOK covered are "short on direct work". A muscle
@@ -2952,7 +2967,8 @@ def weekly_prescription(
             # emitting ADD; flagging it too would put all 17 on the banner every
             # Monday and make the signal worthless. The distinction is the whole
             # point of the flag: credited volume says done, direct work says no.
-            if m.current_sets < m.target_sets:
+            # A lab result was measured in direct sets, so it is owed in direct sets all week.
+            if m.current_sets < m.target_sets and lab is None:
                 continue
             direct_short.add(m.muscle)
             # The floor BINDS, it does not merely annotate. With secondary credit
