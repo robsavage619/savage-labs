@@ -264,3 +264,38 @@ button.td-sig:hover { background: oklch(1 0 0 / 0.025); }
   .td-wu-tabs button { min-height: 44px; }
   #checkin :is(button, input), #midday-session button { min-height: 44px; }
 }
+
+/* The morning log: weigh in and tap, above the call. */
+.ml-card {
+  display: grid; grid-template-columns: max-content minmax(160px, 1fr) max-content; gap: 12px 32px; align-items: center;
+  padding: 16px 20px; margin-bottom: -20px; border: 1px solid var(--hairline); border-top-color: var(--hairline-strong); border-radius: 6px; background: var(--sl-bezel);
+}
+.ml-card small, .ml-dim { font: 500 11px/1.4 var(--font-data); color: var(--text-dim); }
+.ml-weigh, .ml-feel { display: grid; gap: 6px; min-width: 0; }
+.ml-weigh > div { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ml-weigh input {
+  width: 5.2ch; padding: 0; border: 0; border-bottom: 2px solid var(--hairline-strong); border-radius: 0; background: transparent;
+  font: 700 32px/1.2 var(--font-data); font-variant-numeric: tabular-nums; color: var(--text-primary);
+}
+.ml-weigh input::placeholder { color: var(--text-faint); opacity: .6; }
+.ml-weigh input:focus-visible { outline: none; border-color: var(--sl-accent); }
+.ml-weigh em { font: 500 13px var(--font-data); color: var(--text-dim); }
+.ml-strip { display: grid; gap: 4px; min-width: 0; }
+.ml-strip svg { display: block; }
+.ml-feel > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.ml-btn {
+  min-height: 36px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: 4px; background: transparent;
+  font: 600 12px var(--font-data); color: var(--text-muted);
+}
+.ml-btn[aria-pressed="true"] { color: var(--bg); background: var(--series-1); border-color: transparent; }
+.ml-btn.ml-warn[aria-pressed="true"] { background: var(--negative); }
+.ml-sick { color: var(--negative); }
+.ml-msg { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--negative); }
+.ml-msg:empty { display: none; }
+.ml-msg p { margin: 0; }
+.ml-done { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 10px; font: 500 13px var(--font-data); color: var(--text-muted); }
+.ml-done b { color: var(--text-primary); }
+.ml-done .ml-btn { margin-left: auto; }
+@media (max-width: 1100px) { .ml-card:not(.ml-done) { grid-template-columns: max-content minmax(0, 1fr); } .ml-feel { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .ml-card { gap: 12px 20px; padding: 14px; } .ml-feel > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px), (pointer: coarse) { .ml-btn { min-height: 44px; } }

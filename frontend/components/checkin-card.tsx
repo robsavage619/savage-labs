@@ -32,7 +32,6 @@ export function CheckinCard() {
   const today = useQuery({ queryKey: ["checkin-today"], queryFn: api.checkinToday });
 
   const [propranolol, setPropranolol] = useState<boolean | null>(null);
-  const [weightLbs, setWeightLbs] = useState<string>("");
   const [soreness, setSoreness] = useState<number | null>(null);
   const [sleepQ, setSleepQ] = useState<number | null>(null);
   const [energy, setEnergy] = useState<number | null>(null);
@@ -44,16 +43,15 @@ export function CheckinCard() {
   const [muscleSoreness, setMuscleSoreness] = useState<Soreness>({});
   const [editing, setEditing] = useState<boolean>(false);
   const [undo, setUndo] = useState<CheckinPayload | null>(null);
-  const notesTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Edits wait here until they settle, then go out as one write. A slider drag used to
+  // send a request per step, and a refetch landing mid-edit overwrote the form.
+  const pending = useRef<CheckinPayload>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const t = today.data;
-    if (!t) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- seeds the form from the fetched check-in
+    if (!today.data) return;
+    const t = { ...today.data, ...pending.current };
     setPropranolol(t.propranolol_taken ?? null);
-    setWeightLbs(
-      t.body_weight_kg != null ? Math.round(t.body_weight_kg * 2.20462).toString() : "",
-    );
     setSoreness(t.soreness_overall ?? null);
     setSleepQ(t.sleep_quality_1_10 ?? null);
     setEnergy(t.energy_1_10 ?? null);
@@ -94,32 +92,35 @@ export function CheckinCard() {
     return () => clearTimeout(id);
   }, [undo]);
 
-  function commitWeight() {
-    const v = parseFloat(weightLbs);
-    if (!Number.isFinite(v) || v <= 0) return;
-    send({ body_weight_kg: v / 2.20462 });
+  function queue(patch: CheckinPayload) {
+    Object.assign(pending.current, patch);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const settled = pending.current;
+      pending.current = {};
+      send(settled);
+    }, 600);
   }
 
-  function handleNotesChange(v: string) {
-    setNotes(v);
-    if (notesTimer.current) clearTimeout(notesTimer.current);
-    notesTimer.current = setTimeout(() => send({ notes: v || null }), 800);
-  }
+  // Leaving the page inside that window must not drop the edit.
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      const rest = pending.current;
+      pending.current = {};
+      if (Object.keys(rest).length) void api.checkinSubmit(rest).catch((e) => console.error("check-in edit not saved", e));
+    },
+    [],
+  );
 
-  const complete =
-    propranolol !== null &&
-    weightLbs.trim() !== "" &&
-    soreness !== null &&
-    sleepQ !== null &&
-    energy !== null &&
-    stress !== null &&
-    motivation !== null;
+  // Judged on what is saved, so dragging the last slider can't collapse the card under the finger.
+  const t = today.data;
+  const complete = [t?.soreness_overall, t?.sleep_quality_1_10, t?.energy_1_10, t?.stress_1_10, t?.motivation_1_10].every((v) => v != null);
 
   if (complete && !editing) {
     return (
       <CheckinLogged
         propranolol={propranolol}
-        weightLbs={weightLbs}
         soreness={soreness}
         sleepQ={sleepQ}
         energy={energy}
@@ -136,7 +137,7 @@ export function CheckinCard() {
   return (
     <div className="shc-card shc-enter p-4 space-y-4">
       <div className="flex items-baseline justify-between">
-        <Eyebrow>Today&apos;s check-in</Eyebrow>
+        <Eyebrow>Full check-in</Eyebrow>
         {submit.isPending ? (
           <span className="text-[10px] text-[var(--text-faint)]">saving…</span>
         ) : submit.isSuccess ? (
@@ -167,50 +168,36 @@ export function CheckinCard() {
         />
       </Field>
 
-      {/* Weight — small inline input */}
-      <Field label="Weight" suffix="lbs">
-        <input
-          type="number"
-          step="1"
-          inputMode="numeric"
-          className="bg-transparent border border-[var(--hairline)] rounded-sm px-2 py-1 w-[64px] text-[12.5px] tabular-nums text-right text-[var(--text-primary)] focus:border-[var(--hairline-strong)] focus:outline-none"
-          value={weightLbs}
-          onChange={(e) => setWeightLbs(e.target.value)}
-          onBlur={commitWeight}
-          onKeyDown={(e) => e.key === "Enter" && commitWeight()}
-        />
-      </Field>
-
       {/* Soreness slider */}
       <Slider
         label="Soreness"
         value={soreness}
-        onChange={(v) => { setSoreness(v); send({ soreness_overall: v }); }}
+        onChange={(v) => { setSoreness(v); queue({ soreness_overall: v }); }}
       />
 
       {/* Sleep quality slider */}
       <Slider
         label="Sleep quality"
         value={sleepQ}
-        onChange={(v) => { setSleepQ(v); send({ sleep_quality_1_10: v }); }}
+        onChange={(v) => { setSleepQ(v); queue({ sleep_quality_1_10: v }); }}
       />
 
       {/* Energy / Stress / Motivation */}
       <Slider
         label="Energy"
         value={energy}
-        onChange={(v) => { setEnergy(v); send({ energy_1_10: v }); }}
+        onChange={(v) => { setEnergy(v); queue({ energy_1_10: v }); }}
       />
       <Slider
         label="Stress"
         value={stress}
-        onChange={(v) => { setStress(v); send({ stress_1_10: v }); }}
+        onChange={(v) => { setStress(v); queue({ stress_1_10: v }); }}
         invertColor
       />
       <Slider
         label="Motivation"
         value={motivation}
-        onChange={(v) => { setMotivation(v); send({ motivation_1_10: v }); }}
+        onChange={(v) => { setMotivation(v); queue({ motivation_1_10: v }); }}
       />
 
       {/* Sick / Traveling state pills */}
@@ -233,7 +220,11 @@ export function CheckinCard() {
         placeholder="Any context for today…"
         rows={2}
         value={notes}
-        onChange={(e) => handleNotesChange(e.target.value)}
+        onChange={(e) => {
+          setNotes(e.target.value);
+          // An empty string clears the note; null would mean "no change".
+          queue({ notes: e.target.value });
+        }}
         className="w-full bg-transparent border border-[var(--hairline)] rounded-sm px-2.5 py-1.5 text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--hairline-strong)] focus:outline-none resize-none"
       />
       </div>
@@ -244,7 +235,7 @@ export function CheckinCard() {
           value={muscleSoreness}
           onChange={(next) => {
             setMuscleSoreness(next);
-            send({ muscle_soreness: next });
+            queue({ muscle_soreness: next });
           }}
         />
       </div>
@@ -261,7 +252,6 @@ export function CheckinCard() {
 
 function CheckinLogged({
   propranolol,
-  weightLbs,
   soreness,
   sleepQ,
   energy,
@@ -273,7 +263,6 @@ function CheckinLogged({
   onEdit,
 }: {
   propranolol: boolean | null;
-  weightLbs: string;
   soreness: number | null;
   sleepQ: number | null;
   energy: number | null;
@@ -285,8 +274,7 @@ function CheckinLogged({
   onEdit: () => void;
 }) {
   const stats: { label: string; value: string }[] = [
-    { label: "Propranolol", value: propranolol ? "Yes" : "No" },
-    { label: "Weight", value: `${weightLbs} lbs` },
+    { label: "Propranolol", value: propranolol == null ? "not logged" : propranolol ? "Yes" : "No" },
     { label: "Soreness", value: `${soreness}/10` },
     { label: "Sleep", value: `${sleepQ}/10` },
     { label: "Energy", value: `${energy}/10` },
@@ -355,12 +343,11 @@ function CheckinLogged({
   );
 }
 
-function Field({ label, suffix, children }: { label: string; suffix?: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-[11.5px] text-[var(--text-muted)]">
         {label}
-        {suffix ? <span className="text-[10px] text-[var(--text-faint)] ml-1">{suffix}</span> : null}
       </span>
       {children}
     </div>

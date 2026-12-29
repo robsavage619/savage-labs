@@ -18,18 +18,16 @@ const REGIONS: [string, string][] = [
 const LEVEL = ["", "twinge", "limited a lift", "stopped a lift"];
 const TONE = ["", "clear", "soft", "hard"];
 
-const WHERE: Record<string, string> = { scale: "/body#composition", tape: "/body#composition" };
-
 /** On Today the one failure presentation is the data status above; a nudge never vanishes silently. */
 function Unavailable({ what }: { what: string }) {
   return <p className="td-err">Unavailable: {what}. Details are in the data status above.</p>;
 }
 
-/** What the Feb 1 growth review still needs. Stays up until every item is current. */
+/** What the growth review still needs beyond the scale, which the morning log already asks for. */
 export function MeasurementsDue() {
   const { data, isError } = useQuery({ queryKey: ["measurements-due"], queryFn: api.measurementsDue });
   if (isError && !data) return <Unavailable what="the measurements due" />;
-  const due = data?.items.filter((i) => i.due) ?? [];
+  const due = data?.items.filter((i) => i.due && i.key !== "scale") ?? [];
   if (!data || !due.length || data.days_to_review < 0) return null;
   return (
     <section className="wk-card">
@@ -38,7 +36,7 @@ export function MeasurementsDue() {
       </p>
       <div className="wk-grid">
         {due.map((i) => (
-          <a key={i.key} href={WHERE[i.key]} className="wk-cell" data-status="worse">
+          <a key={i.key} href="/body#log" className="wk-cell" data-status="worse">
             <span className="wk-label">{i.label}</span>
             <span className="wk-status">{i.detail}</span>
           </a>

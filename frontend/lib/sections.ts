@@ -58,7 +58,8 @@ export const SECTIONS: readonly Section[] = [
   { id: "session", label: "The session", surface: "today", keywords: ["workout", "plan", "hevy", "lifts", "sets", "reps", "push"] },
   { id: "midday", label: "Midday session", surface: "today", keywords: ["lunch", "nike", "second"] },
   { id: "report", label: "Daily report", surface: "today", keywords: ["narrative", "claude", "prompt"] },
-  { id: "checkin", label: "Check-in", surface: "today", keywords: ["soreness", "weight", "energy", "stress", "log"] },
+  { id: "morning", label: "Log the morning", surface: "today", keywords: ["weigh in", "weight", "scale", "energy", "sick", "log"] },
+  { id: "checkin", label: "Full check-in", surface: "today", keywords: ["soreness", "sleep quality", "stress", "motivation", "notes", "log"] },
 
   // ── Training + Recovery (split from Week, 2026-11-09) ────────────────────
   { id: "sleep-need", label: "Sleep need", surface: "recovery", keywords: ["need", "debt", "strain", "how much sleep"] },
