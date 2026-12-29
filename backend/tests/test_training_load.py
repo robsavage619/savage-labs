@@ -230,11 +230,31 @@ def test_body_weight_trend_anchors_to_today(conn, today: date) -> None:
             ["whoop", "body_mass_kg", ts, kg, f"w{days_ago}", f"w{days_ago}"],
         )
 
-    _weight(1, 80.0)  # latest weight
-    _weight(40, 100.0)  # past anchor: only qualifies if cutoff = today - 28d
+    for n in (1, 5):
+        _weight(n, 80.0)
+    for n in (35, 40):  # prior window: only qualifies if it is anchored to today
+        _weight(n, 100.0)
     m = _checkin(conn, today)
-    # current_date cutoff (~today+30 − 28d) would pick the recent 80 → ~0%.
+    # A current_date anchor (~today+30) would find no weigh-ins in its recent window.
     assert m.body_weight_trend_4wk == -20.0
+
+
+def test_body_weight_trend_is_unknown_not_flat_when_the_scale_went_quiet(conn, today: date) -> None:
+    """One old row used to be compared with itself and reported as exactly 0.0%."""
+    conn.execute(
+        "INSERT INTO measurements (source, metric, ts, value_num, external_id, content_hash) "
+        "VALUES ('manual', 'body_mass_kg', ?, 90.0, 'w', 'w')",
+        [datetime.combine(ago(today, 45), datetime.min.time())],
+    )
+    assert _checkin(conn, today).body_weight_trend_4wk is None
+
+
+def test_body_weight_trend_reads_checkin_weigh_ins(conn, today: date) -> None:
+    for n, kg in ((2, 99.0), (9, 97.0), (30, 101.0), (38, 99.0)):
+        conn.execute(
+            "INSERT INTO daily_checkin (date, body_weight_kg) VALUES (?, ?)", [ago(today, n), kg]
+        )
+    assert _checkin(conn, today).body_weight_trend_4wk == -2.0
 
 
 def test_no_chronic_28d_key_survives_in_serialized_daily_state(conn) -> None:

@@ -320,7 +320,7 @@ class CheckinMetrics:
     date: str | None = None
     propranolol_taken: bool | None = None
     body_weight_kg: float | None = None
-    body_weight_trend_4wk: float | None = None  # % change vs 28d ago
+    body_weight_trend_4wk: float | None = None  # % change, 14d mean vs 28d earlier
     soreness_overall: int | None = None
     sleep_quality: int | None = None  # 1-10
     energy: int | None = None  # 1-10
@@ -1396,6 +1396,35 @@ def _age_today(conn) -> int | None:
     return _ROB_AGE
 
 
+_WEIGHT_WINDOW_DAYS = 14
+_WEIGHT_MIN_WEIGH_INS = 2
+
+
+def _body_weight_trend_4wk(conn, today: date) -> float | None:
+    """Percent change in mean weight: the last 14 days vs the same window 28 days earlier.
+
+    Reads the scale and the check-in together, as /body/trend does. None when either
+    window has too few weigh-in days, because a missing trend must not read as flat.
+    """
+    rows = conn.execute(
+        """
+        SELECT day, AVG(kg) FROM (
+            SELECT ts::DATE AS day, value_num AS kg FROM measurements
+            WHERE metric = 'body_mass_kg' AND value_num IS NOT NULL
+            UNION ALL
+            SELECT date, body_weight_kg FROM daily_checkin WHERE body_weight_kg IS NOT NULL
+        ) WHERE day > $start AND day <= $today GROUP BY day
+        """,
+        {"start": today - timedelta(days=28 + _WEIGHT_WINDOW_DAYS), "today": today},
+    ).fetchall()
+    now = [kg for day, kg in rows if (today - day).days < _WEIGHT_WINDOW_DAYS]
+    prior = [kg for day, kg in rows if (today - day).days >= 28]
+    if min(len(now), len(prior)) < _WEIGHT_MIN_WEIGH_INS:
+        return None
+    base = sum(prior) / len(prior)
+    return round((sum(now) / len(now) - base) / base * 100.0, 2)
+
+
 def _checkin(conn, today: date) -> CheckinMetrics:
     row = conn.execute(
         """
@@ -1432,27 +1461,7 @@ def _checkin(conn, today: date) -> CheckinMetrics:
                     str(k): int(v) for k, v in raw.items() if isinstance(v, (int, float))
                 }
 
-    # Body-weight trend (4-week %): prefer manual checkin, fall back to
-    # measurements table.
-    today_kg = m.body_weight_kg
-    if today_kg is None:
-        latest = conn.execute(
-            "SELECT value_num FROM measurements WHERE metric IN ('body_mass_kg', 'body_mass', 'weight') "
-            "AND value_num IS NOT NULL ORDER BY ts DESC LIMIT 1"
-        ).fetchone()
-        today_kg = float(latest[0]) if latest and latest[0] else None
-    past = conn.execute(
-        """
-        SELECT value_num FROM measurements
-        WHERE metric IN ('body_mass_kg', 'body_mass', 'weight') AND value_num IS NOT NULL
-          AND ts <= $cutoff
-        ORDER BY ts DESC LIMIT 1
-        """,
-        {"cutoff": (today - timedelta(days=28)).isoformat()},
-    ).fetchone()
-    past_kg = float(past[0]) if past and past[0] else None
-    if today_kg and past_kg:
-        m.body_weight_trend_4wk = round((today_kg - past_kg) / past_kg * 100.0, 2)
+    m.body_weight_trend_4wk = _body_weight_trend_4wk(conn, today)
     return m
 
 
