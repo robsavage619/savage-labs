@@ -193,6 +193,10 @@ def _anchor_gated(conn: Any, anchor: str, gates: dict) -> bool:
     muscles = set(gates.get("forbid_muscles") or [])
     if is_hinge(anchor) and "pull" in groups:
         return True
+    from shc.training.autoregulation import unavailable_exercises
+
+    if anchor in unavailable_exercises(conn):
+        return True
     prim = _primary_muscles(conn, anchor)
     return bool(prim & muscles) or any(MUSCLE_TO_GROUP.get(m) in groups for m in prim)
 

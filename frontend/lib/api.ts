@@ -683,6 +683,40 @@ export interface CheckinToday extends CheckinPayload {
   date: string;
 }
 
+export interface JournalMed {
+  name: string;
+  dose: string | null;
+  frequency: string | null;
+  started: string | null;
+  as_needed: boolean;
+}
+
+export interface JournalMedException {
+  name: string;
+  kind: "skipped" | "extra" | "taken";
+  day: string;
+}
+
+export interface JournalQuestion {
+  key: string;
+  /** null until answered, which is not the same as "no". */
+  answer: number | boolean | Record<string, number> | null;
+  text?: string;
+  date?: string;
+  muscles?: string[];
+  about?: string[];
+  exceptions?: { name: string; kind: JournalMedException["kind"]; about_date: string }[];
+}
+
+export interface JournalToday {
+  date: string;
+  questions: JournalQuestion[];
+  regimen: JournalMed[];
+  proposals: { key: string; text: string; purpose: string; end_date: string }[];
+  travel: boolean | null;
+  notes: string | null;
+}
+
 export interface WarmupItem {
   name: string;
   sets?: number;
@@ -1806,6 +1840,25 @@ export const api = {
       attribution: string;
     }>(`/api/training/monotony?weeks=${weeks}`),
   checkinToday: () => get<CheckinToday>("/api/checkin/today"),
+  journalToday: () => get<JournalToday>("/api/journal/today"),
+  journalAnswer: async (body: { key: string; value?: number; exceptions?: JournalMedException[] }) => {
+    const r = await fetch(`${BASE}/api/journal/answer`, {
+      method: "POST",
+      headers: mutHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `journalAnswer ${r.status}`);
+    return r.json();
+  },
+  journalDecide: async (key: string, approve: boolean) => {
+    const r = await fetch(`${BASE}/api/journal/questions/${key}/decision`, {
+      method: "POST",
+      headers: mutHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ approve }),
+    });
+    if (!r.ok) throw new Error(`journalDecide ${r.status}`);
+    return r.json();
+  },
   painDue: () => get<{ due: boolean; date: string | null }>("/api/checkin/pain-due"),
   pickleballHrCost: () =>
     get<

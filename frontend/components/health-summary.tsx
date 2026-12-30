@@ -40,6 +40,7 @@ const PLAIN: Record<string, string> = {
   "measurements-due": "measurements due",
   "pain-due": "pain check",
   "checkin-today": "today's check-in",
+  "journal-today": "today's journal",
   "midday-session": "midday session",
   "coach-job": "coach run status",
   progression: "lift progression",

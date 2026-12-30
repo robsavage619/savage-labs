@@ -708,8 +708,8 @@ VALIDATOR_RULES: dict[str, Rule] = {
         _v(
             "validate_equipment_available",
             "gate",
-            "A plan may not name equipment recorded as unavailable at Rob's gym.",
-            "Driven by the equipment_unavailable table; a missing row means the machine is assumed present.",
+            "A plan may not name equipment recorded as unavailable, or a lift that loads a joint reported hurting.",
+            "equipment_unavailable rows, plus journal pain of 2/3 or worse in the last 3 days.",
             "Refuse a plan naming an unavailable movement.",
         ),
         _v(

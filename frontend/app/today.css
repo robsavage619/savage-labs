@@ -262,7 +262,7 @@ button.td-sig:hover { background: oklch(1 0 0 / 0.025); }
   .td-chip, .td-ex-cue, .td-why-btn { display: inline-flex; align-items: center; min-height: 44px; }
   .td-ex-name { min-height: 44px; align-content: center; }
   .td-wu-tabs button { min-height: 44px; }
-  #checkin :is(button, input), #midday-session button { min-height: 44px; }
+  #journal .td-chip, #midday-session button { min-height: 44px; }
 }
 
 /* The morning log: weigh in and tap, above the call. */
@@ -271,7 +271,7 @@ button.td-sig:hover { background: oklch(1 0 0 / 0.025); }
   padding: 16px 20px; margin-bottom: -20px; border: 1px solid var(--hairline); border-top-color: var(--hairline-strong); border-radius: 6px; background: var(--sl-bezel);
 }
 .ml-card small, .ml-dim { font: 500 11px/1.4 var(--font-data); color: var(--text-dim); }
-.ml-weigh, .ml-feel { display: grid; gap: 6px; min-width: 0; }
+.ml-weigh { display: grid; gap: 6px; min-width: 0; }
 .ml-weigh > div { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .ml-weigh input {
   width: 5.2ch; padding: 0; border: 0; border-bottom: 2px solid var(--hairline-strong); border-radius: 0; background: transparent;
@@ -282,20 +282,29 @@ button.td-sig:hover { background: oklch(1 0 0 / 0.025); }
 .ml-weigh em { font: 500 13px var(--font-data); color: var(--text-dim); }
 .ml-strip { display: grid; gap: 4px; min-width: 0; }
 .ml-strip svg { display: block; }
-.ml-feel > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .ml-btn {
   min-height: 36px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: 4px; background: transparent;
   font: 600 12px var(--font-data); color: var(--text-muted);
 }
 .ml-btn[aria-pressed="true"] { color: var(--bg); background: var(--series-1); border-color: transparent; }
 .ml-btn.ml-warn[aria-pressed="true"] { background: var(--negative); }
-.ml-sick { color: var(--negative); }
 .ml-msg { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--negative); }
 .ml-msg:empty { display: none; }
 .ml-msg p { margin: 0; }
 .ml-done { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 10px; font: 500 13px var(--font-data); color: var(--text-muted); }
 .ml-done b { color: var(--text-primary); }
 .ml-done .ml-btn { margin-left: auto; }
-@media (max-width: 1100px) { .ml-card:not(.ml-done) { grid-template-columns: max-content minmax(0, 1fr); } .ml-feel { grid-column: 1 / -1; } }
-@media (max-width: 480px) { .ml-card { gap: 12px 20px; padding: 14px; } .ml-feel > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .ml-card { gap: 12px 20px; padding: 14px; } .jn-card { padding: 14px; } }
 @media (max-width: 480px), (pointer: coarse) { .ml-btn { min-height: 44px; } }
+
+/* The journal, directly under the morning log. */
+.jn-card { display: grid; gap: 14px; padding: 16px 20px; margin-bottom: -20px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--sl-bezel); }
+.jn-row { display: grid; gap: 6px; min-width: 0; }
+.jn-row > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.jn-row small { font: 500 11px/1.4 var(--font-data); color: var(--text-dim); }
+.jn-meds { flex-basis: 100%; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.jn-meds li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.jn-meds li span { flex: 1 1 220px; min-width: 0; }
+.jn-note { flex: 1 1 220px; min-height: 36px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 4px; background: transparent; font-size: 13px; color: var(--text-primary); }
+.jn-done { display: flex; align-items: center; gap: 18px; padding-block: 10px; }
+.jn-done .ml-btn { margin-left: auto; }

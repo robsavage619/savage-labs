@@ -24,6 +24,7 @@ from shc.api.routers import (
     freshness,
     healthspan,
     hevy,
+    journal,
     location,
     model,
     phone,
@@ -85,6 +86,7 @@ app.include_router(block_experiments.router, prefix="/api")
 app.include_router(healthspan.router, prefix="/api")
 app.include_router(phone.router, prefix="/api")
 app.include_router(model.router, prefix="/api")
+app.include_router(journal.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
 app.include_router(freshness.router, prefix="/api")
 app.include_router(hevy.router, prefix="/api")

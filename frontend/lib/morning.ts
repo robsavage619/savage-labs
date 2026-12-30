@@ -1,4 +1,4 @@
-/** Shared by the morning log: weight parsing, the 28-day weigh-in strip, and the one-tap energy scale. */
+/** Shared by the morning log: weight parsing, the 28-day weigh-in strip, and the energy scale. */
 
 const LB_PER_KG = 2.20462;
 
@@ -27,14 +27,12 @@ export function weighDays(points: { date: string; lbs: number }[], asOf: string,
   });
 }
 
-/** Five taps on the check-in's own 1-10 energy scale. */
+/** Three taps, stored on the 1-10 energy column so older ratings stay comparable. */
 export const ENERGY = [
-  { v: 2, label: "Drained" },
   { v: 4, label: "Low" },
-  { v: 6, label: "OK" },
-  { v: 8, label: "Good" },
-  { v: 10, label: "Charged" },
+  { v: 7, label: "Normal" },
+  { v: 9, label: "High" },
 ] as const;
 
-/** The tap a 1-10 rating falls under, so a 7 from the full check-in lights "Good". */
-export const energyTap = (v: number | null | undefined) => (v == null ? null : (ENERGY.find((e) => v <= e.v) ?? null));
+/** The tap an older 1-10 rating falls under. */
+export const energyTap = (v: number | null | undefined) => (v == null ? null : (ENERGY.find((e) => v <= e.v) ?? ENERGY[2]));

@@ -255,6 +255,63 @@ FEATURES: dict[str, Feature] = {
                 "SELECT date, MAX(value_avg) FROM v_daily_metrics WHERE metric = 'walking_speed_m_s' GROUP BY date"
             ),
         ),
+        # Self-report from the morning journal; a day without an answer is absent, never 0.
+        Feature(
+            "self_energy",
+            "Energy, self-rated",
+            "1-10",
+            "morning",
+            "Journal",
+            _q("SELECT date, energy_1_10 FROM daily_checkin WHERE energy_1_10 IS NOT NULL"),
+        ),
+        Feature(
+            "self_sick",
+            "Feeling sick",
+            "yes=1",
+            "morning",
+            "Journal + WHOOP journal",
+            # Both key the answer to the wake date, so the old history joins on.
+            _q(
+                "SELECT date, MAX(v) FROM ("
+                "SELECT date, illness_flag::INT AS v FROM daily_checkin "
+                "WHERE illness_flag IS NOT NULL UNION ALL "
+                "SELECT date, answered_yes::INT AS v FROM whoop_journal "
+                "WHERE question = 'Feeling sick or ill?') GROUP BY date"
+            ),
+        ),
+        Feature(
+            "self_pain",
+            "Worst joint pain",
+            "0-3",
+            "morning",
+            "Journal",
+            _q(
+                "SELECT date, COALESCE(list_max(list_transform(json_keys(joint_pain_by_region_json), "
+                "k -> CAST(json_extract(joint_pain_by_region_json, '$.' || k) AS INT))), 0) "
+                "FROM daily_checkin WHERE joint_pain_by_region_json IS NOT NULL"
+            ),
+        ),
+        Feature(
+            "self_soreness",
+            "Worst muscle soreness",
+            "0-3",
+            "morning",
+            "Journal",
+            _q(
+                "SELECT date, COALESCE(list_max(list_transform(json_keys(muscle_soreness), "
+                "k -> CAST(json_extract(muscle_soreness, '$.' || k) AS INT))), 0) "
+                "FROM daily_checkin WHERE muscle_soreness IS NOT NULL"
+            ),
+        ),
+        Feature(
+            "med_exception",
+            "Medication differed",
+            "yes=1",
+            "day",
+            "Journal",
+            # Answered the next morning, about the day before.
+            _q("SELECT date - 1, value FROM journal_answer WHERE key = 'meds_different'"),
+        ),
         # Goal outcomes: what the training is for, not just how recovered it left you.
         Feature(
             "strength_emphasis_pct14",
@@ -419,7 +476,9 @@ def feature(name: str) -> Feature | None:
         label, unit, timing, source = _PARAMETRIC[kind]
         return Feature(name, f"{label}: {arg.replace('_', ' ')}", unit, timing, source)
     if kind == "journal" and arg:
-        return Feature(name, arg, "yes=1", "day", "WHOOP journal")
+        return Feature(name, arg, "yes=1", "day", "Journal")
+    if kind == "med" and arg:
+        return Feature(name, f"On {arg}", "yes=1", "day", "Medication list")
     return None
 
 
@@ -597,15 +656,53 @@ _DERIVED_KINDS: dict[str, Callable[[duckdb.DuckDBPyConnection, str], dict[date, 
 }
 
 
+def _med_days(conn: duckdb.DuckDBPyConnection, med: str) -> dict[date, float]:
+    """1/0 per day from the first listed start: on the list, less any marked skip.
+
+    Assumed taken, so this is the intended regimen rather than proof of a dose. An
+    as-needed medication counts only the days it was marked taken.
+    """
+    periods = conn.execute(
+        "SELECT started, stopped, frequency FROM medications "
+        "WHERE name = ? AND started IS NOT NULL ORDER BY started",
+        [med],
+    ).fetchall()
+    if not periods:
+        return {}
+    marked = dict(
+        conn.execute(
+            "SELECT about_date, kind FROM medication_exception WHERE name = ?", [med]
+        ).fetchall()
+    )
+    as_needed = all("PRN" in (f or "").upper() for _, _, f in periods)
+    first, today = periods[0][0], date.today()
+    out: dict[date, float] = {}
+    for offset in range((today - first).days + 1):
+        day = first + timedelta(days=offset)
+        listed = any(s <= day and (e is None or day < e) for s, e, _ in periods)
+        if as_needed:
+            out[day] = float(marked.get(day) == "taken")
+        else:
+            out[day] = float(listed and marked.get(day) != "skipped")
+    return out
+
+
 def series(conn: duckdb.DuckDBPyConnection, name: str) -> dict[date, float]:
     """One feature as {date: value}. `journal:<question>` gives 1/0 per answered day."""
     if name.startswith("journal:"):
+        question = name.partition(":")[2]
         return _rows(
             conn,
-            "SELECT date, MAX(CASE WHEN answered_yes THEN 1 ELSE 0 END) FROM whoop_journal "
-            "WHERE question = ? GROUP BY date",
-            [name.partition(":")[2]],
+            "SELECT date, MAX(v) FROM ("
+            "SELECT date, CASE WHEN answered_yes THEN 1 ELSE 0 END AS v FROM whoop_journal "
+            "WHERE question = ? UNION ALL "
+            "SELECT a.date, a.value AS v FROM journal_answer a "
+            "JOIN journal_question q ON q.key = a.key WHERE q.text = ?"
+            ") GROUP BY date",
+            [question, question],
         )
+    if name.startswith("med:"):
+        return _med_days(conn, name.partition(":")[2])
     if name.startswith("custom:"):
         # Imported here: research_team imports this module for note() and goal_of().
         from shc import research_team
@@ -626,9 +723,15 @@ def known_feature(conn: duckdb.DuckDBPyConnection, name: str) -> bool:
     if name.startswith("journal:"):
         q = name.partition(":")[2]
         return (
-            conn.execute("SELECT 1 FROM whoop_journal WHERE question = ? LIMIT 1", [q]).fetchone()
+            conn.execute(
+                "SELECT 1 FROM whoop_journal WHERE question = ? "
+                "UNION ALL SELECT 1 FROM journal_question WHERE text = ? LIMIT 1",
+                [q, q],
+            ).fetchone()
             is not None
         )
+    if name.startswith("med:"):
+        return bool(_med_days(conn, name.partition(":")[2]))
     kind, _, arg = name.partition(":")
     if kind in _PARAMETRIC:
         return bool(arg) and arg in _muscles(conn)
@@ -709,6 +812,11 @@ def dictionary(conn: duckdb.DuckDBPyConnection) -> list[dict]:
                 "stale": (today - last).days > 7,
             }
         )
+    for (med,) in conn.execute(
+        "SELECT DISTINCT name FROM medications WHERE started IS NOT NULL ORDER BY 1"
+    ).fetchall():
+        f = Feature(f"med:{med}", f"On {med}", "yes=1", "day", "Medication list")
+        out.append(_entry(f, _med_days(conn, med), today))
     from shc import research_team
 
     out.extend(research_team.custom_dictionary(conn))

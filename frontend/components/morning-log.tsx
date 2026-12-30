@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useWidth } from "@/components/kit";
 import { api, type CheckinPayload } from "@/lib/api";
-import { ENERGY, energyTap, kgToLbs, lbsToKg, weighDays, type WeighDay } from "@/lib/morning";
+import { kgToLbs, lbsToKg, weighDays, type WeighDay } from "@/lib/morning";
 
 const REFRESH = ["checkin-today", "daily-state", "readiness-today", "body-trend", "measurements-due"];
 
@@ -39,10 +39,7 @@ function WeighStrip({ days }: { days: WeighDay[] }) {
   );
 }
 
-/**
- * The ten-second check-in: step on the scale, tap how you feel. It writes the same
- * row as the full check-in below; everything there is optional detail on top.
- */
+/** Step on the scale. The journal card below asks how you feel. */
 export function MorningLog() {
   const qc = useQueryClient();
   const today = useQuery({ queryKey: ["checkin-today"], queryFn: api.checkinToday });
@@ -67,8 +64,6 @@ export function MorningLog() {
   const text = draft ?? logged ?? "";
   const kg = lbsToKg(text);
   const dirty = draft != null && draft.trim() !== "" && draft !== logged;
-  const tap = energyTap(c.energy_1_10);
-  const sick = c.illness_flag === true;
   const last = trend.data?.filter((p) => p.date < c.date).at(-1);
   const scale = due.data?.items.find((i) => i.key === "scale");
   const typo = save.error instanceof Error && /off your last/.test(save.error.message);
@@ -76,15 +71,13 @@ export function MorningLog() {
     if (kg != null) save.mutate({ body_weight_kg: kg, ...(force ? { force_weight: true } : {}) });
   };
 
-  const done = logged != null && tap != null && !editing && !save.isError;
+  const done = logged != null && !editing && !save.isError;
   return (
     <section className={`ml-card scroll-mt-24${done ? " ml-done" : ""}`} id="morning" aria-label="Morning log">
       {done ? (
         <>
           <span className="td-label">Logged this morning</span>
           <b>{logged} lb</b>
-          <span>Energy {c.energy_1_10}/10</span>
-          {sick && <span className="ml-sick">Sick</span>}
           {scale && <span className="ml-dim">{scale.detail}</span>}
           <button type="button" className="ml-btn" onClick={() => setEditing(true)}>
             Edit
@@ -122,6 +115,11 @@ export function MorningLog() {
               )}
             </div>
             <small>{scale ? scale.detail : due.isError ? "Weigh-in count unavailable" : "Counting weigh-ins"}</small>
+            {editing && (
+              <button type="button" className="ml-btn" onClick={() => setEditing(false)}>
+                Done
+              </button>
+            )}
           </form>
           {trend.data ? (
             <WeighStrip days={weighDays(trend.data, c.date)} />
@@ -130,26 +128,6 @@ export function MorningLog() {
           ) : (
             <div className="ml-strip" />
           )}
-          <div className="ml-feel">
-            <span className="td-label" id="ml-energy">
-              Energy
-            </span>
-            <div role="group" aria-labelledby="ml-energy">
-              {ENERGY.map((e) => (
-                <button key={e.v} type="button" className="ml-btn" aria-pressed={tap?.v === e.v} disabled={save.isPending} onClick={() => save.mutate({ energy_1_10: e.v })}>
-                  {e.label}
-                </button>
-              ))}
-              <button type="button" className="ml-btn ml-warn" aria-pressed={sick} disabled={save.isPending} title="Being sick makes today a rest day" onClick={() => save.mutate({ illness_flag: !sick })}>
-                Sick
-              </button>
-              {editing && (
-                <button type="button" className="ml-btn" onClick={() => setEditing(false)}>
-                  Done
-                </button>
-              )}
-            </div>
-          </div>
           <div role="status" aria-live="polite" className="ml-msg">
             {dirty && kg == null && <p>Enter a weight like 180.4.</p>}
             {save.isError && <p>{typo ? `${text} lb is more than 25% off your last weigh-in, so it was not saved.` : `Not saved: ${save.error.message}`}</p>}

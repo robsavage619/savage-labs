@@ -1579,17 +1579,27 @@ def loggable_names(conn: duckdb.DuckDBPyConnection) -> set[str]:
 
 
 def unavailable_exercises(conn: duckdb.DuckDBPyConnection) -> dict[str, str]:
-    """``exercise name -> note`` for equipment Rob's gym does not have (migration 0103).
+    """``exercise name -> note`` for lifts that cannot be programmed right now.
+
+    Equipment Rob's gym does not have (migration 0103), plus lifts that load a joint
+    he reported hurting.
 
     Loggable is not the same as available: the Hevy catalog lists machines his
     gym lacks. Exact-name match, like ``loggable_names``.
     """
+    out: dict[str, str] = {}
     try:
         rows = conn.execute("SELECT exercise_name, note FROM equipment_unavailable").fetchall()
+        out = {r[0]: r[1] or "" for r in rows}
     except Exception as exc:  # noqa: BLE001 — pre-migration DB degrades to no exclusions
         log.warning("equipment_unavailable unavailable — exclusions not applied: %s", exc)
-        return {}
-    return {r[0]: r[1] or "" for r in rows}
+    try:
+        from shc.journal import pain_excluded
+
+        out.update(pain_excluded(conn))
+    except Exception as exc:  # noqa: BLE001 — fail visibly, but never drop the rows above
+        log.warning("pain exclusions not applied: %s", exc)
+    return out
 
 
 def unloggable_curated(conn: duckdb.DuckDBPyConnection) -> list[str]:

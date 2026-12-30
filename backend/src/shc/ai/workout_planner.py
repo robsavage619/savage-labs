@@ -630,6 +630,10 @@ def build_training_context(conn, planning_date: date | None = None) -> tuple[str
         _held = []
     lines.extend(benchmark_hold_lines(_held))
 
+    from shc.journal import pain_lines
+
+    lines.extend(pain_lines(conn, date.today()))
+
     # Confirmed n-of-1 experiment priors — CAUSAL, self-tested effects the plan may
     # lean on. Read-only guidance (effect + CI shown so the model can weigh it), and
     # governed: only CONFIRMED studies emit a prior, and a study that stops
@@ -2276,7 +2280,7 @@ def validate_plan(
         if named:
             detail = "; ".join(f"{n} ({absent[n]})" if absent[n] else n for n in named)
             raise GateViolation(
-                f"Exercise(s) not available at Rob's gym: {detail}. Pick a movement "
+                f"Exercise(s) blocked by joint pain or not available at Rob's gym: {detail}. Pick a movement "
                 "from THIS WEEK'S PRESCRIPTION menu instead (see equipment_unavailable).",
                 code="validate_equipment_available",
             )

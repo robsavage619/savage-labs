@@ -1,7 +1,7 @@
 "use client";
 
 import "./today.css";
-import { CheckinCard } from "@/components/checkin-card";
+import { JournalCard } from "@/components/journal-card";
 import { HealthSummary } from "@/components/health-summary";
 import { CoachRun } from "@/components/coach-run";
 import { MiddaySessionCard } from "@/components/midday-session-card";
@@ -14,7 +14,7 @@ import { MeasurementsDue, PainTap } from "@/components/today-nudges";
 /**
  * TODAY: should I push, what do I do, and why.
  *
- * A morning brief, read top to bottom once: weigh in and tap, then the call with
+ * A morning brief, read top to bottom once: weigh in and answer, then the call with
  * the evidence beside it, the session as a working sheet, four weeks of mornings on one tape, then
  * how you feel and whether the load can take it. The written report sits last.
  */
@@ -24,6 +24,7 @@ export default function TodayPage() {
       <div className="td-page">
         <HealthSummary />
         <MorningLog />
+        <JournalCard />
         <TheCall />
         <PainTap />
         <MeasurementsDue />
@@ -34,12 +35,9 @@ export default function TodayPage() {
         <Block n="03" title="Four weeks of mornings" sub="Each night's HRV against your normal band, resting HR, WHOOP recovery, sleep, and the training that came before it. Hover or drag across a day to read it.">
           <Tape />
         </Block>
-        <Block n="04" title="How you feel, and what the load says" sub="Optional detail on top of the morning log, for the things the wearables can't see. The load ratios are what the gates lock on.">
+        <Block n="04" title="What the load says" sub="The midday read, and the load ratios the gates lock on.">
           <div className="td-lower">
             <div className="td-lower-l">
-              <div id="checkin" className="scroll-mt-24">
-                <CheckinCard />
-              </div>
               <div id="midday" className="scroll-mt-24">
                 <MiddaySessionCard />
               </div>
