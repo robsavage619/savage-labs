@@ -24,6 +24,8 @@
     <!-- OAuth tokens rotate on every refresh, so they need a writable store: an owner-only file. -->
     <key>SHC_TOKEN_FILE</key><string>__HOME__/Projects/savage-health-center/backend/data/secrets.json</string>
   </dict>
+  <!-- Daemons don't download evicted iCloud files by default; the Shortcut inbox needs it. -->
+  <key>MaterializeDatalessFiles</key><true/>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>StandardOutPath</key><string>__HOME__/Library/Logs/shc-api.log</string>

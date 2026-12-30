@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -53,3 +54,16 @@ async def test_inbox_quarantines_bad_file(conn, monkeypatch, tmp_path: Path) -> 
 
 async def test_inbox_missing_dir_is_noop(tmp_path: Path) -> None:
     assert await apple.ingest_shortcut_inbox(tmp_path / "absent") == 0
+
+
+async def test_inbox_keeps_unreadable_file_for_retry(monkeypatch, tmp_path: Path) -> None:
+    def _evicted(self: Path) -> bytes:
+        raise OSError(errno.EDEADLK, "Resource deadlock avoided")
+
+    (tmp_path / "2026-11-08.json").write_text("{}")
+    monkeypatch.setattr(Path, "read_bytes", _evicted)
+
+    assert await apple.ingest_shortcut_inbox(tmp_path) == 0
+
+    assert (tmp_path / "2026-11-08.json").exists()
+    assert not (tmp_path / "failed").exists()

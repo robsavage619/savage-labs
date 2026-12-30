@@ -209,7 +209,11 @@ async def ingest_shortcut_inbox(inbox: Path) -> int:
     for path in sorted(inbox.glob("*.json")):
         try:
             result = await _store_shortcut(json.loads(path.read_bytes()))
-        except (ValueError, OSError) as exc:
+        except OSError as exc:
+            # Unreadable is not bad: iCloud may not have downloaded it yet.
+            log.error("shortcut inbox: %s unreadable (%s), will retry", path.name, exc)
+            continue
+        except ValueError as exc:
             log.error("shortcut inbox: %s failed (%s), moved to failed/", path.name, exc)
             _archive(path, inbox / "failed")
             continue
