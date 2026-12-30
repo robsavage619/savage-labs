@@ -121,3 +121,15 @@ def test_lab_questions_are_asked_only_once_approved(conn) -> None:
     assert research.series(conn, "journal:Ate late?")[TODAY] == 1
     assert "journal:Ate late?" in [e["name"] for e in research.dictionary(conn)]
     assert journal.question_history(conn)[0]["yes"] == 1
+
+
+def test_a_full_morning_still_asks_both_lab_questions(conn) -> None:
+    _med(conn, "m1", "Testol", "daily", TODAY - timedelta(days=3))
+    _pain(conn, "knee", 2)
+    for key in ("lab_one", "lab_two"):
+        conn.execute(
+            "INSERT INTO journal_question (key, text, purpose, start_date, end_date, status) "
+            "VALUES (?, ?, 'study', ?, ?, 'approved')",
+            [key, key, YESTERDAY, TODAY],
+        )
+    assert {"side_effects", "pain", "lab_one", "lab_two"} <= set(_keys(conn))
