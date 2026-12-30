@@ -812,6 +812,15 @@ def dictionary(conn: duckdb.DuckDBPyConnection) -> list[dict]:
                 "stale": (today - last).days > 7,
             }
         )
+    for (text,) in conn.execute(
+        "SELECT DISTINCT q.text FROM journal_answer a "
+        "JOIN journal_question q ON q.key = a.key ORDER BY 1"
+    ).fetchall():
+        name = f"journal:{text}"
+        # A question reworded from the WHOOP journal shares its name, and series() joins them.
+        out = [e for e in out if e["name"] != name]
+        f = Feature(name, text, "yes=1", "day", "Journal")
+        out.append(_entry(f, series(conn, name), today))
     for (med,) in conn.execute(
         "SELECT DISTINCT name FROM medications WHERE started IS NOT NULL ORDER BY 1"
     ).fetchall():

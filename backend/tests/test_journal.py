@@ -119,3 +119,5 @@ def test_lab_questions_are_asked_only_once_approved(conn) -> None:
     assert "lab_late_meal" in _keys(conn)
     journal.save_answer(conn, TODAY, "lab_late_meal", 1)
     assert research.series(conn, "journal:Ate late?")[TODAY] == 1
+    assert "journal:Ate late?" in [e["name"] for e in research.dictionary(conn)]
+    assert journal.question_history(conn)[0]["yes"] == 1

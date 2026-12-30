@@ -215,6 +215,18 @@ def today_journal(conn: Any, today: date) -> dict:
     }
 
 
+def question_history(conn: Any) -> list[dict]:
+    """Every lab question with how often it was answered and how often yes."""
+    rows = conn.execute(
+        "SELECT q.key, q.text, q.purpose, q.start_date, q.end_date, q.status, "
+        "COUNT(a.date), COUNT(a.date) FILTER (WHERE a.value = 1) "
+        "FROM journal_question q LEFT JOIN journal_answer a ON a.key = q.key "
+        "GROUP BY ALL ORDER BY q.start_date, q.key"
+    ).fetchall()
+    cols = ("key", "text", "purpose", "start_date", "end_date", "status", "days", "yes")
+    return [dict(zip(cols, row, strict=True)) for row in rows]
+
+
 def save_answer(conn: Any, today: date, key: str, value: float) -> None:
     conn.execute(
         "INSERT INTO journal_answer (date, key, value) VALUES (?, ?, ?) "

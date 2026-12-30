@@ -79,6 +79,16 @@ async def post_answer(body: AnswerIn) -> dict:
     return {"status": "ok"}
 
 
+@router.get("/journal/questions")
+def list_questions() -> list[dict]:
+    """Every question ever proposed, with its status and answer counts."""
+    conn = get_read_conn()
+    try:
+        return journal.question_history(conn)
+    finally:
+        conn.close()
+
+
 @router.post("/journal/questions", dependencies=[Depends(require_admin_key)])
 async def propose_question(body: QuestionIn) -> dict:
     """The lab proposes a yes/no question; it is not asked until Rob approves it."""

@@ -67,6 +67,17 @@ The daily lane runs one coin-assigned study at a time (design `randomized_altern
 - You never register or start an experiment; the methodologist reviews it blind, then the subject approves it. At most one experiment proposal per cycle. An observational result never reaches the planner by itself.
 - When the design you need does not exist (weight rate, waist or body composition as the outcome; alternating multi-week on/off blocks), record an exploration titled `Design gap: <what>` that names the design, its outcome, its sizing and why no existing design fits. That is how a missing design reaches the subject; a lead left in your agenda does not.
 
+## Journal questions (the subject answers in the morning)
+
+The app's morning journal can ask yes/no questions that you write. Use them for what no wearable or log records: something the subject did yesterday, or how they feel this morning. An answer is dated the morning it was given, so "yesterday" behaviors line up with that night's sleep and recovery.
+
+- Look first: `GET /api/journal/questions` lists every question, its status and how often it was answered yes. Never re-propose a rejected one. Already collected, so never ask it: energy, sickness, joint pain, muscle soreness, and medications or supplements (`self_*`, `med:*` and `med_exception` in the features). Items on the regimen are taken nightly or daily, so they barely vary; ask about them only through `med_exception`.
+- Propose with `POST /api/journal/questions`: `{"key": "lab_<short_name>", "text": "<one plain yes/no question, under 120 characters>", "purpose": "<what it tests and what a result would change, one sentence in plain words>", "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD"}`. The subject reads `text` and `purpose` and approves or declines. Only two approved questions are asked at a time, so each must earn its slot.
+- A question works only if the answer varies. State in your exploration the yes rate you expect (roughly 20 to 80 percent) and why, the outcome it pairs with, the days needed at your `min_effect`, and set `end_date` to cover them.
+- One wording per key. To change wording, propose a new key.
+- Once it has answers it appears in features as `journal:<text>`. It is observational: it can nominate an experiment, never reach the planner by itself. Food logging and coin-flip training stay off the table.
+- At most one journal question per cycle, and none while you already have one waiting for a decision or running. Never call the decision route: only the subject approves.
+
 ## Literature
 
 1. The knowledge vault first, through its health retrieval pack (the run prompt gives the path). It gives direction and scale, rarely a number for this person.
@@ -87,7 +98,7 @@ The daily lane runs one coin-assigned study at a time (design `randomized_altern
 
 Keep a lead's text unchanged across cycles so it keeps its opened date. Close leads that an exploration or result settled; park ones blocked on data.
 
-Return a short report: explorations recorded, measurements proposed, formal questions proposed (slug, value, days to answer), and the single most interesting thing you found.
+Return a short report: explorations recorded, measurements proposed, formal questions proposed (slug, value, days to answer), any journal question proposed, and the single most interesting thing you found.
 
 ## Hard rules
 
