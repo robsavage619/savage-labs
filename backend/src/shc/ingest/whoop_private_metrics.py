@@ -149,7 +149,9 @@ async def sync_sleeping_hr_baseline() -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def _stress_samples(payload: dict, day: _date) -> list[tuple[datetime, float | None, str | None]]:
+def _stress_samples(
+    payload: dict, day: _date, now: datetime
+) -> list[tuple[datetime, float | None, str | None]]:
     """Reconstruct the stress curve from the 24-hour graph's scrubber details.
 
     Each point's real value rides in `data_scrubber_details.value_display` with
@@ -196,15 +198,18 @@ def _stress_samples(payload: dict, day: _date) -> list[tuple[datetime, float | N
         # The window is not a fixed frame: a completed day comes back as a
         # calendar window (00:04 -> next 00:54), while the current day comes
         # back as a rolling 24h ending now (20:44 yesterday -> 20:34 today).
-        # Anchoring on either endpoint is right for one shape and a full day
-        # wrong for the other, so pick the whole-series shift that puts the
-        # most samples on `day` and let the data settle it.
-        best = max(
-            (-1, 0, 1),
-            key=lambda shift: sum(
-                1 for stamp, _, _ in samples if (stamp + timedelta(days=shift)).date() == day
-            ),
-        )
+        if day == now.date():
+            # Rolling window: its end is the latest date that is not in the
+            # future. Counting samples per day dated every pre-noon pull a day
+            # late, because most of the curve is then yesterday's.
+            best = (now - samples[-1][0]).days
+        else:
+            best = max(
+                (-1, 0, 1),
+                key=lambda shift: sum(
+                    1 for stamp, _, _ in samples if (stamp + timedelta(days=shift)).date() == day
+                ),
+            )
         if best:
             samples = [(stamp + timedelta(days=best), v, lvl) for stamp, v, lvl in samples]
     return samples
@@ -216,7 +221,7 @@ async def sync_stress(day: _date) -> dict:
 
     payload = await get(_STRESS_PATH.format(date=day.isoformat()))
     gauge = payload.get("gauge") or {}
-    samples = _stress_samples(payload, day)
+    samples = _stress_samples(payload, day, datetime.now(_LOCAL_TZ))
 
     levelled = [level for _, _, level in samples if level]
     high_pct = (
@@ -500,6 +505,10 @@ async def sync_private_metrics(days: int = 7) -> dict:
 
         for offset, day, stress in fetched:
             samples = stress.pop("samples", [])
+            # WHOOP re-serves the whole curve, so replace the day rather than
+            # merge: rows from an earlier rolling or misdated window must go.
+            if samples:
+                conn.execute("DELETE FROM whoop_stress_timeline WHERE date = ?", [day])
             for stamp, value, level in samples:
                 conn.execute(
                     """
