@@ -13,7 +13,9 @@ ts() { date +"%Y-%m-%d %H:%M:%S"; }
 log() { echo "[$(ts)] $*" >> "${LOG}"; }
 
 # Reachability check — bail quietly if the API isn't up.
-if ! curl -sS --max-time 3 -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/state/today | grep -qE "^(200|304)$"; then
+# /healthz, not a data endpoint: a 3s check against /api/state/today timed out on a
+# busy host and silently skipped every run for two days.
+if ! curl -sSf --max-time 30 -o /dev/null http://127.0.0.1:8000/healthz; then
   log "API not reachable on :8000 — skipping sync"
   exit 0
 fi
